@@ -133,11 +133,14 @@ describe('subclasses — whitespace tolerance — compilation', () => {
     `)).not.toThrow();
   });
 
-  it('<\\nT |\\nparams\\n> lineal with params after superclass', () => {
+  it('params after the superclass, on lines', () => {
     expect(() => compileSource(`
       T = (a Integer) -> *{}
-      U = T ^ (a Integer, b Integer
-        c: Text) -> *{
+      U = T ^ (
+        a Integer
+        b Integer
+        c: Text
+      ) -> *{
         super(a)
         @sum = () -> result: (a + b)
       }

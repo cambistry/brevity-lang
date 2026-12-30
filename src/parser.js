@@ -688,6 +688,44 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     while (peek().type === 'NEWLINE' || peek().type === 'BLOCK_SEP') take();
     return true;
   };
+  // A bracket's items are separated by commas or by line breaks, never both
+  // (notes/commas-or-line-breaks-2026-12-29.md). The first separator between two items sets the
+  // list's, and one of the other kind is refused, a trailing comma after a list of lines
+  // included. `open` is where the items start. `take()` takes a comma or line breaks, and says
+  // whether it took one; line breaks an item took count as its list's.
+  const LIST_CLOSERS = new Set(['RPAREN', 'RBRACKET', 'RBRACE', 'EOF']);
+  const LIST_BREAKS = new Set(['NEWLINE', 'BLOCK_SEP']);
+  const listItems = (open, what) => {
+    let by = null;
+    const separate = (kind, line) => {
+      by ??= kind;
+      if (by === kind) return;
+      throw new Error(kind === 'comma'
+        ? `Unexpected ',' (line ${line}): line breaks separate the ${what}`
+        : `Expected ',' at the end of the line (line ${line}): commas separate the ${what}`);
+    };
+    return {
+      comma() {
+        expectItemBeforeComma(open, what);
+        separate('comma', peek().line);
+        consume();
+      },
+      // Every separator and line break up to the next item: whether there were any.
+      takeAll() {
+        let took = false;
+        while (this.take()) took = true;
+        return took;
+      },
+      take() {
+        const broke = skipListBreaks();
+        if (peek().type === 'COMMA') { this.comma(); return true; }
+        let j = pos - 1;
+        while (j >= open && LIST_BREAKS.has(tokens[j]?.type)) j--;
+        if (j < pos - 1 && j >= open && tokens[j].type !== 'COMMA' && !LIST_CLOSERS.has(peek().type)) separate('line', tokens[j].line);
+        return broke;
+      },
+    };
+  };
   const expectListSeparator = (open, what) => {
     if (pos === open || peek().type === 'COMMA' || LIST_SEPARATORS.has(tokens[pos - 1]?.type)) return;
     throw new Error(`Expected ',' between ${what}, got ${shownToken(peek())}`);
@@ -1276,10 +1314,10 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     expect('LPAREN');
     const fields = [];
     const listOpen = pos;
+    const items = listItems(listOpen, 'fields');
     while (peek().type !== 'RPAREN' && peek().type !== 'EOF') {
-      if (skipListBreaks()) continue;
+      if (items.take()) continue;
       expectListSeparator(listOpen, 'fields');
-      if (peek().type === 'COMMA') { expectItemBeforeComma(listOpen, 'fields'); consume(); continue; }
       if (peek().type === 'IDENT' && tokens[pos + 1]?.type === 'COLON') {
         // name: Type — named field (trailing colon)
         const name = take().value;
@@ -1307,6 +1345,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     expect('LPAREN');
     const inputs = [];
     const listOpen = pos;
+    const items = listItems(listOpen, 'inputs');
     // 0 required positional, 1 its group, 2 required named, 3 its group.
     let stage = 0;
     const shapeError = () => new Error(`A function type's inputs go required positional, [optional positional], required named, [optional named] (line ${peek().line})`);
@@ -1329,9 +1368,8 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       return { type: parseTypeNode(), ...(optional && { optional }) };
     };
     while (peek().type !== 'RPAREN') {
-      if (skipListBreaks()) continue;
+      if (items.take()) continue;
       expectListSeparator(listOpen, 'inputs');
-      if (peek().type === 'COMMA') { expectItemBeforeComma(listOpen, 'inputs'); consume(); continue; }
       if (peek().type === 'LBRACKET') {
         take();
         const group = [];
@@ -1379,10 +1417,10 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       expect('LPAREN');
       const outputs = [];
       const listOpen = pos;
+      const items = listItems(listOpen, 'outputs');
       while (peek().type !== 'RPAREN') {
-        if (skipListBreaks()) continue;
+        if (items.take()) continue;
         expectListSeparator(listOpen, 'outputs');
-        if (peek().type === 'COMMA') { expectItemBeforeComma(listOpen, 'outputs'); consume(); continue; }
         if (peek().type === 'IDENT') {
           const name = peek().value;
           if (tokens[pos + 1]?.type === 'COLON') {
@@ -1640,10 +1678,10 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     const namedArgs = {};
     let hasNamed = false;
     const listOpen = pos;
+    const items = listItems(listOpen, 'args');
     while (peek().type !== 'RPAREN' && peek().type !== 'EOF') {
-      if (skipListBreaks()) continue;
+      if (items.take()) continue;
       expectListSeparator(listOpen, 'args');
-      if (peek().type === 'COMMA') { expectItemBeforeComma(listOpen, 'args'); consume(); continue; }
       if (isNamedArgKey()) {
         const key = take().value;
         take();
@@ -1678,10 +1716,10 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     bareFuncAllowed = true;
     const args = [];
     const listOpen = pos;
+    const items = listItems(listOpen, 'args');
     while (peek().type !== 'RPAREN' && peek().type !== 'EOF') {
-      if (skipListBreaks()) continue;
+      if (items.take()) continue;
       expectListSeparator(listOpen, 'args');
-      if (peek().type === 'COMMA') { expectItemBeforeComma(listOpen, 'args'); consume(); continue; }
       if (peek().type === 'SIGIL') {
         const name = take().value;
         let typeName = null;
@@ -1717,11 +1755,12 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   }
   function parseCtorProfileParams(where) {
     expect('LPAREN');
+    const items = listItems(pos, 'params');
     skipNewlines();
     const ctorParams = [];
     let separated = true;
     while (peek().type !== 'RPAREN' && peek().type !== 'EOF') {
-      if (peek().type === 'NEWLINE' || peek().type === 'COMMA') { if (peek().type === 'COMMA') expectItemBeforeComma(undefined, 'the list'); consume(); separated = true; continue; }
+      if (items.take()) { separated = true; continue; }
       if (!separated) throw new Error(`Expected ',' or a newline between params ${where}, got ${shownToken(peek())}`);
       const p = parseOneParam();
       if (p === null) break;
@@ -1833,10 +1872,10 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   function parseFunctionParamsParen() {
     expect('LPAREN');
     const params = [];
+    const items = listItems(pos, 'params');
     let separated = true;
     while (peek().type !== 'RPAREN' && peek().type !== 'EOF') {
-      if (skipListBreaks()) { separated = true; continue; }
-      if (peek().type === 'COMMA') { expectItemBeforeComma(undefined, 'the list'); consume(); separated = true; continue; }
+      if (items.take()) { separated = true; continue; }
       if (!separated) {
         throw new Error(`Expected ',' between params, got ${shownToken(peek())}`);
       }
@@ -2538,11 +2577,11 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   // The clauses of a paren group, up to its `)`.
   function parseClauseGroup() {
     const open = pos;
+    const items = listItems(open, 'clauses');
     const clauses = [];
     while (peek().type !== 'RPAREN' && peek().type !== 'EOF') {
-      if (skipListBreaks()) continue;
+      if (items.take()) continue;
       expectListSeparator(open, "an overload's clauses");
-      if (peek().type === 'COMMA') { expectItemBeforeComma(open, "an overload's clauses"); consume(); continue; }
       // A line of its own may be a clause of several bare heads: `0, y -> y`.
       const atLineStart = ['NEWLINE', 'BLOCK_SEP'].includes(tokens[pos - 1]?.type);
       // An overload holds only functions: a value among them makes the group a tuple, and a
@@ -3658,22 +3697,28 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
           skipListBreaks();
           inner = severalBareParamsAhead() ? parseFunction() : parseExpr();
           skipListBreaks();
-        } else if (peek().type === 'IDENT' && tokens[pos + 1]?.type === 'COLON') {
-          // A tuple led by a named field: \`(k: 1)\`, \`(k: 1, j: 2)\` (notes/tuple-is-a-form-2026-12-07.md).
-          inner = parseInlineObject();
         } else {
-          inner = bindAhead() ? { type: 'BindExpr', bind: parseBindStatement() } : parseExpr();
-          // \`(x as T)\`: the \`as\` is the grouped value's.
-          if (isTypeAttestation()) inner.attestedAs = consumeTypeAttestation();
-          // A comma after it: the parens build a tuple, \`(1, k: 2)\`; \`(x)\` is \`x\`.
-          if (peek().type === 'COMMA' && inner.type !== 'BindExpr') {
-            const type = inner.attestedAs ?? null;
-            delete inner.attestedAs;
-            take(); // ,
-            inner = parseInlineObject([{ positional: true, expr: inner, type }]);
-          } else if (inner.type === 'SpreadRead') {
-            // \`(...a)\`: a tuple of a's fields.
-            inner = AST.objectConstructor([spreadEntry({ positional: true, expr: inner, type: null })]);
+          const items = listItems(pos, 'items');
+          items.take();
+          if (peek().type === 'IDENT' && tokens[pos + 1]?.type === 'COLON') {
+            // A tuple led by a named field: \`(k: 1)\`, \`(k: 1, j: 2)\` (notes/tuple-is-a-form-2026-12-07.md).
+            inner = parseInlineObject([], items);
+          } else {
+            inner = bindAhead() ? { type: 'BindExpr', bind: parseBindStatement() } : parseExpr();
+            // \`(x as T)\`: the \`as\` is the grouped value's.
+            if (isTypeAttestation()) inner.attestedAs = consumeTypeAttestation();
+            // A comma or a line break after it: the parens build a tuple, \`(1, k: 2)\`; \`(x)\`
+            // is \`x\`.
+            const comma = peek().type === 'COMMA';
+            const broke = inner.type === 'BindExpr' ? skipListBreaks() : items.takeAll();
+            if (broke && inner.type !== 'BindExpr' && (comma || peek().type !== 'RPAREN')) {
+              const type = inner.attestedAs ?? null;
+              delete inner.attestedAs;
+              inner = parseInlineObject([{ positional: true, expr: inner, type }], items);
+            } else if (inner.type === 'SpreadRead') {
+              // \`(...a)\`: a tuple of a's fields.
+              inner = AST.objectConstructor([spreadEntry({ positional: true, expr: inner, type: null })]);
+            }
           }
         }
         bareFuncAllowed = _prevBare;
@@ -3697,10 +3742,10 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       } else if (tok.type === 'LBRACKET') {
         const elements = [];
         const listOpen = pos;
+        const items = listItems(listOpen, 'list elements');
         while (peek().type !== 'RBRACKET' && peek().type !== 'EOF') {
-          if (skipListBreaks()) continue;
+          if (items.take()) continue;
           expectListSeparator(listOpen, 'list elements');
-          if (peek().type === 'COMMA') { expectItemBeforeComma(listOpen, 'list elements'); consume(); continue; }
           // A line of its own may be a function of several bare params: `a, b -> a + b`.
           const atLineStart = ['NEWLINE', 'BLOCK_SEP'].includes(tokens[pos - 1]?.type);
           elements.push(atLineStart && severalBareParamsAhead() ? parseFunction() : parseExpr());
@@ -4367,6 +4412,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     const hasParen = peek().type === 'LPAREN' && !bindAheadAt(pos + 1) && parenListEndsReply() && !atClauseGroup();
     if (hasParen) take();
     const listOpen = pos;
+    const items = hasParen && listItems(listOpen, 'reply fields');
     // Fields are separated by a comma or a line break; a field directly after
     // another, on the same line, ends the list.
     let separated = 0;
@@ -4375,7 +4421,13 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       const before = pos;
       if (hasParen || !sameLine) skipNewlines();
       if (hasParen && peek().type === 'RPAREN') { consume(); closed = true; break; }
-      if (peek().type === 'COMMA') { expectItemBeforeComma(listOpen, 'reply fields'); consume(); separated = fields.length; continue; }
+      if (peek().type === 'COMMA') {
+        if (items) items.comma();
+        else { expectItemBeforeComma(listOpen, 'reply fields'); consume(); }
+        separated = fields.length;
+        continue;
+      }
+      if (items) items.take();
       if (fields.length > separated && pos === before) break;
       separated = fields.length;
       if (REPLY_LIST_ENDS.has(peek().type) || (peek().type === 'KEYWORD' && (peek().value === 'else' || peek().value === 'end'))) break;
@@ -4522,6 +4574,9 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   function parseDestructureItems(paren) {
     const pattern = [];
     let positionalIdx = 0;
+    // In parens, a list (listItems).
+    const items = paren && listItems(pos, 'names');
+    if (items) items.takeAll();
 
     while (true) {
       if (paren && peek().type === 'RPAREN') break;
@@ -4592,9 +4647,13 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         break;
       }
 
-      if (peek().type === 'COMMA') {
+      if (items) {
+        const comma = peek().type === 'COMMA';
+        if (!items.takeAll()) break;
+        if (comma && peek().type === 'RPAREN') throw new Error(`Expected a name after ',' in a destructure, got ${shownToken(peek())}`);
+      } else if (peek().type === 'COMMA') {
         take();
-        if ((paren && peek().type === 'RPAREN') || (!paren && peek().type === 'EQUALS')) {
+        if (peek().type === 'EQUALS') {
           throw new Error(`Expected a name after ',' in a destructure, got ${shownToken(peek())}`);
         }
       } else {
@@ -4614,9 +4673,9 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     } else if (atParenObject()) {
       // In parens, as bare.
       expect('LPAREN');
-      skipNewlines();
-      source = parseInlineObject();
-      skipNewlines();
+      const items = listItems(pos, 'items');
+      items.takeAll();
+      source = parseInlineObject([], items);
       expect('RPAREN');
     } else {
       // Disable bare-form here so `:a, :b = args -> result: a` keeps its
@@ -4637,10 +4696,12 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     return source;
   }
 
-  function parseInlineObject(args = []) {
+  function parseInlineObject(args = [], items = null) {
     // Parses `1 as Integer, n + 0, key: "v" as Text, ...` into an ObjectConstructor node; `args`,
-    // the items already read before a comma. `...a` spreads a tuple's fields into it.
+    // the items already read before a comma. `...a` spreads a tuple's fields into it. In parens,
+    // `items` is their list (listItems), its items separated by commas or by line breaks.
     while (true) {
+      if (items && peek().type === 'RPAREN') break;
       if (peek().type === 'ELLIPSIS') {
         take();
         args.push({ spread: true, expr: parseExpr() });
@@ -4671,6 +4732,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         if (isTypeAttestation()) typeName = consumeTypeAttestation();
         args.push({ positional: true, expr, type: typeName });
       }
+      if (items) { if (!items.takeAll()) break; continue; }
       if (peek().type === 'COMMA') { expectItemBeforeComma(undefined, 'the list'); consume(); } else { break; }
     }
     // A first item read before the comma as a value may be a spread.
@@ -4686,10 +4748,10 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     expect('LBRACKET');
     const pattern = [];
     const listOpen = pos;
+    const items = listItems(listOpen, 'list elements');
     while (peek().type !== 'RBRACKET' && peek().type !== 'EOF') {
-      if (skipListBreaks()) continue;
+      if (items.take()) continue;
       expectListSeparator(listOpen, 'list elements');
-      if (peek().type === 'COMMA') { expectItemBeforeComma(listOpen, 'list elements'); consume(); continue; }
       if (peek().type === 'ELLIPSIS') {
         take();
         if (peek().type === 'DISCARD') {
@@ -4870,11 +4932,16 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   }
 
   // \`(…)\` around a Tuple: what's inside, as the bare form reads it.
+  // In parens, its items are a list (listItems): \`parenItems\`, taken by the parseRHSValue it
+  // calls, and by no other.
+  let parenItems = null;
   function parseParenObject() {
     expect('LPAREN');
-    skipNewlines();
+    const items = listItems(pos, 'items');
+    items.takeAll();
+    parenItems = items;
     const value = parseRHSValue();
-    skipNewlines();
+    items.takeAll();
     expect('RPAREN');
     return value;
   }
@@ -4883,10 +4950,14 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     // Parses the RHS of a plain assign (name = ...). Returns the value node. \`name\` is the
     // binding's, which a lineal function's closer names.
     if (name) bindingAt = { name, pos };
+    const items = parenItems;
+    parenItems = null;
+    // The separator after the first item: whether there is one.
+    const separated = () => (items ? items.takeAll() : peek().type === 'COMMA' && (consume(), true));
     // Detects object literals: sigil-start, or expr followed by COMMA, or key-value pattern.
     if (atParenObject()) return parseParenObject();
     if (peek().type === 'SIGIL') {
-      return parseRHSObjectLiteral(null);
+      return parseRHSObjectLiteral(null, items);
     }
     const value = parseExpr();
     let firstType = null;
@@ -4903,19 +4974,12 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         kvType = consumeTypeAttestation();
       }
       const firstElem = { key: value.name, expr: kvExpr, type: kvType };
-      if (peek().type === 'COMMA') {
-        consume(); // COMMA
-        return parseRHSObjectLiteral(firstElem);
-      }
+      if (separated()) return parseRHSObjectLiteral(firstElem, items);
       // Single key-value → 1-element named object
       return AST.objectLiteral([firstElem]);
     }
     // Check for COMMA → object literal
-    if (peek().type === 'COMMA') {
-      const firstElem = { positional: true, expr: value, type: firstType };
-      consume(); // COMMA
-      return parseRHSObjectLiteral(firstElem);
-    }
+    if (separated()) return parseRHSObjectLiteral({ positional: true, expr: value, type: firstType }, items);
     // Single typed value with no comma: promote to TypedValue for caller to emit a declared bind
     if (firstType !== null) {
       return AST.typedValue(value, firstType);
@@ -4962,9 +5026,19 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     return t === 'NEWLINE' || t === 'BLOCK_SEP' || t === 'EOF' || t === 'RBRACE' || t === 'RPAREN';
   }
 
-  function parseRHSObjectLiteral(firstElem) {
-    // firstElem: already-parsed first element (or null if starting fresh)
+  function parseRHSObjectLiteral(firstElem, items = null) {
+    // firstElem: already-parsed first element (or null if starting fresh). In parens, `items`
+    // is their list, its separator after firstElem taken.
     const args = firstElem ? [firstElem] : [];
+    if (items) {
+      while (peek().type !== 'RPAREN' && peek().type !== 'EOF') {
+        const elem = parseRHSObjectElem();
+        if (elem === null) break;
+        args.push(elem);
+        if (!items.takeAll()) break;
+      }
+      return AST.objectLiteral(args.map(spreadEntry));
+    }
     while (true) {
       if (isRHSObjectLiteralTerminator()) break;
       if (peek().type === 'COMMA') { expectItemBeforeComma(undefined, 'the list'); consume(); continue; }
@@ -6064,10 +6138,10 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       expect('LPAREN');
       const params = [];
       const listOpen = pos;
+      const items = listItems(listOpen, 'params');
       while (peek().type !== 'RPAREN' && peek().type !== 'EOF') {
-        if (skipListBreaks()) continue;
+        if (items.take()) continue;
         expectListSeparator(listOpen, 'params');
-        if (peek().type === 'COMMA') { expectItemBeforeComma(listOpen, 'params'); consume(); continue; }
           const pName = expect('IDENT').value;
         let pType = null;
         if (peek().type === 'COLON') {
@@ -6089,10 +6163,10 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         expect('LPAREN');
         returns = [];
         const listOpen = pos;
+        const items = listItems(listOpen, 'returns');
         while (peek().type !== 'RPAREN' && peek().type !== 'EOF') {
-          if (skipListBreaks()) continue;
+          if (items.take()) continue;
           expectListSeparator(listOpen, 'returns');
-          if (peek().type === 'COMMA') { expectItemBeforeComma(listOpen, 'returns'); consume(); continue; }
           const rName = expect('IDENT').value;
           let rType = null;
           if (peek().type === 'COLON') {
@@ -6118,10 +6192,11 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   // actor reference given its interface: `name { @method: … }`.
   function parseConstructorParenParams() {
     const cParams = [];
+    const items = listItems(pos, 'params');
     skipNewlines();
     let separated = true;
     while (peek().type !== 'RPAREN' && peek().type !== 'EOF') {
-      if (peek().type === 'NEWLINE' || peek().type === 'COMMA') { if (peek().type === 'COMMA') expectItemBeforeComma(undefined, 'the list'); consume(); separated = true; continue; }
+      if (items.take()) { separated = true; continue; }
       if (!separated) {
         throw new Error(`Expected ',' or a newline between params, got ${shownToken(peek())}`);
       }
@@ -7536,8 +7611,9 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   function parseUseDestructure(isEnd, shown) {
     const entries = [];
     const readType = () => (isEnd() || ['COMMA', 'RPAREN', 'EQUALS'].includes(peek().type) || isBreakTok(peek()) ? null : parseUseType());
+    const items = listItems(pos, 'names');
     while (!isEnd() && peek().type !== 'EOF') {
-      if (peek().type === 'COMMA' || isBreakTok(peek())) { if (peek().type === 'COMMA') expectItemBeforeComma(undefined, 'the list'); consume(); continue; }
+      if (items.take()) continue;
       const t = peek();
       if (t.type === 'ELLIPSIS') { take(); entries.push({ spread: true }); continue; }
       if (t.type === 'SIGIL') {
@@ -7749,13 +7825,10 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     if (peek().type === 'LPAREN') {
       take();
       let last = -1;
+      const items = listItems(pos, 'fields');
       while (peek().type !== 'RPAREN' && peek().type !== 'EOF') {
         expectEntryEnd(last, () => peek().type === 'RPAREN', 'fields');
-        if (peek().type === 'COMMA' || peek().type === 'NEWLINE' || peek().type === 'BLOCK_SEP') {
-          if (peek().type === 'COMMA') expectItemBeforeComma(undefined, 'fields');
-          take();
-          continue;
-        }
+        if (items.take()) continue;
         last = pos;
         fields.push(parseTypeField(fields));
       }
@@ -7902,10 +7975,10 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   const ENTRY_END = ['RPAREN', 'COMMA', 'NEWLINE', 'BLOCK_SEP', 'EOF', 'RBRACE'];
   function parseFileHeaderEntries(isEnd) {
     let last = -1;
-    const listOpen = pos;
+    const items = listItems(pos, 'header entries');
     while (!isEnd() && peek().type !== 'EOF') {
       expectEntryEnd(last, isEnd, 'header entries');
-      if (peek().type === 'NEWLINE' || peek().type === 'BLOCK_SEP' || peek().type === 'COMMA') { if (peek().type === 'COMMA') expectItemBeforeComma(listOpen, 'header entries'); consume(); continue; }
+      if (items.take()) continue;
       last = pos;
       let path, alias, destructures = null;
       if (peek().type === 'SIGIL') {
@@ -7971,8 +8044,9 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
             (tokens[pos + 2]?.type === 'IDENT' || tokens[pos + 2]?.type === 'DISCARD'));
         if (isDestructure) {
           destructures = [];
+          const items = listItems(pos, 'names');
           while (peek().type !== 'RPAREN' && peek().type !== 'EOF') {
-            if (peek().type === 'COMMA' || peek().type === 'NEWLINE') { if (peek().type === 'COMMA') expectItemBeforeComma(undefined, 'the list'); consume(); continue; }
+            if (items.take()) continue;
             if (peek().type === 'ELLIPSIS') {
               take();
               destructures.push({ spread: true });

@@ -89,14 +89,14 @@ describe('unseparated input', () => {
   });
 
   it('a doubled comma in params', () => {
-    expect(() => compileTree('@f = (a Integer, , b Integer) -> a\n')).toThrow("Unexpected ',' in the list");
+    expect(() => compileTree('@f = (a Integer, , b Integer) -> a\n')).toThrow("Unexpected ',' in params");
   });
 
   it('a comma after a line break, which already separates entries', () => {
     expect(() => compileTree(`
       @f = (a Integer
         , b Integer) -> a
-    `)).toThrow("Unexpected ',' in the list: a line break already separates its entries");
+    `)).toThrow("Unexpected ',' in params: a line break already separates its entries");
   });
 
   it('params on one line with no comma', () => {
@@ -219,7 +219,7 @@ describe('where a parse error is', () => {
       @a = {
         x = (
       }
-    `)).toThrow('Unexpected token in expression: NEWLINE (line 3)');
+    `)).toThrow('Unexpected token in expression: RBRACE (line 4)');
   });
 
   it('inside a body, on the line of the token it names', () => {

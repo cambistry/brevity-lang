@@ -39,9 +39,17 @@ A trailing comma stays allowed after the last item where commas separate.
   same list.
 - One rule for every bracket: decided in one place in the parser, never once a list kind.
 
-## Open
+## Answered (the user, 2026-12-29)
 
-- A line holding several items in a list separated by line breaks (`a, b` then `c`): allowed, or
-  mixed?
-- A trailing comma after the last line of a list separated by line breaks: allowed, or mixed?
-- Braces (`{ … }`, a body or an interface) are out of scope here.
+- A line holding several items in a list separated by line breaks (`a, b` then `c`): mixed, an
+  error. A list of lines has no comma at its level. Commas inside one of its items are the
+  item's: a clause's bare params (`0, y -> y`), a nested bracket's.
+- A trailing comma after the last line of a list separated by line breaks: mixed, an error.
+
+## Scope
+
+Every list in parens or square brackets: a term's fields, a header's entries, a call's args, a
+function's and a constructor's params, a List, a tuple (replied, held, or a value), a List's and a
+tuple's destructure, a type's slots, a function type's inputs, an overload's clauses. Braces
+(`{ … }`, a body, an interface or a Map) are out of scope, as are lists in no bracket (a term's
+lineal fields, a bare tuple).
