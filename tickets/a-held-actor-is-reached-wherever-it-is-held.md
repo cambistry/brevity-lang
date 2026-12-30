@@ -1,6 +1,6 @@
 ---
 created: 2026-12-29
-children: a-set-on-a-held-actor-or-an-outer-cell-is-lost, a-held-actor-isn-t-asked-for-the-type-wanted, erlang-a-call-on-or-in-an-instance-fails-in-three-places, rust-a-call-on-a-replied-actor-or-a-writer-s-self-fails, an-instance-made-in-a-class-s-handler-and-replied-out-answers-wrongly, fix-a-self-slot-in-a-reply-is-typed-actor-not-its-class, a-chained-call-on-an-actor-s-reply-at-file-level-fails-at-load-in-the-browser
+children: a-set-on-a-held-actor-or-an-outer-cell-is-lost, a-held-actor-isn-t-asked-for-the-type-wanted, erlang-a-call-on-or-in-an-instance-fails-in-three-places, rust-a-call-on-a-replied-actor-or-a-writer-s-self-fails, an-instance-made-in-a-class-s-handler-and-replied-out-answers-wrongly, fix-a-self-slot-in-a-reply-is-typed-actor-not-its-class, a-chained-call-on-an-actor-s-reply-at-file-level-fails-at-load-in-the-browser, fix-a-pipe-s-condition-clause-beside-a-send-to-an-instance-fails-as-it-runs, an-overload-of-text-against-an-actor-type-fails
 ---
 # A held actor should be reached wherever it is held
 
