@@ -1,6 +1,5 @@
 ---
 created: 2026-12-29
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/rust-doesn-t-read-a-function-value-s-own-type
 ---
 # Fix: rust doesn't read a function value's own type
 
