@@ -42,19 +42,12 @@ describe("a builtin's pattern, a Text or a Regex", () => {
 });
 ```
 
-## Blocked
+## Decision (the user, 2026-12-30)
 
-**Question (what a value is, yours):** is a regex a value?
-
-- **A.** Yes: a value kind on every target, held in a name, passed, in a union with Text; `Regex` a type
-  a program writes. Each target's pattern methods run on a regex value, not a literal's text. Rust
-  needs a `Value` kind for it (today a regex is a bare `regex::Regex`, never a `Value`), and js's and
-  rust's anchored and replacing forms, now built from the literal's source, read the value's.
-- **B.** No: a pattern is written where it's used. A pattern chosen by an `if` is lowered by the front
-  end to an `if` of two calls (`if (c) Text.contains(t, "a") else Text.contains(t, /b+/)`), so every
-  call has one form, which the tree says; a regex bound to a name is refused.
-
-Leaning B: the test passes with no runtime form on any target, and nothing today can name the type
-a held regex would have. A is the larger language change. Nothing is built.
+A regex should be a value, but not in this ticket: **B** here. A pattern is written where it's
+used. A pattern chosen by an `if` is lowered by the front end to an `if` of two calls
+(`if (c) Text.contains(t, "a") else Text.contains(t, /b+/)`), so every call has one form, which the
+tree says; a regex bound to a name is refused. Regex as a value and a type is
+`regex-is-a-built-in-value-and-type` (notes/regex-is-a-value-2026-12-30.md).
 
 Branch: `t/a-dynamic-value-is-read-by-what-it-is`, as that parent's last child.
