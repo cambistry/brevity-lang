@@ -47,3 +47,7 @@ self returned by class `K`'s handler (`front/functions/return_types.front.test.j
 
 Tests: `front`: `types/call_reply_types.front.test.js`, "a self slot in a class's reply";
 `__tests__/classes/public_class.test.js`'s `@localPair` uncoerced, every target.
+
+## Decision (the user, 2026-12-30)
+
+A singleton's `self` stays `Actor`, as built: a call on it, replied as a slot, takes a coercion (`as`).

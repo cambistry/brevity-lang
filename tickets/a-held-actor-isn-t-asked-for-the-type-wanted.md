@@ -131,3 +131,66 @@ variables and actor references support '<-'"), as a call on one is (notes/a-send
 Tests: `__tests__/types/held_actor_as.test.js` (cell, union, lambda); `__tests__/keywords/self_as.test.js`
 (an `if`'s branches, an instance's call); `__tests__/types/a_send_needs_a_shape.test.js` (bound, typed,
 by way of `Actor`); `front`: `types/held_actor_as.front.test.js`, four cases.
+
+## Sent back from review (2026-12-30)
+
+A regression: a union cell holding an actor replies the actor through a `Text` bind. The new union rule in
+`holderOf` (src/as_check.js) asks `either` of a local (`Identifier`) only; for a cell (`RefRead`) it returns
+`null`, so the cell is neither asked nor checked.
+
+```brevity
+One = () -> *{
+  as Text = () -> "one"
+}
+K = () -> *{
+  u *One | Text = One()
+  @ucell = {
+    w Text = u
+    return w
+  }
+}
+k = K()
+@classCell = { return k.ucell() }
+u *One | Text = One()
+@fileCell = {
+  w Text = u
+  return w
+}
+```
+
+| | `main` (748ed2e87) | branch |
+|---|---|---|
+| `→ { id: '1', op: 'classCell', fr: 'c' }` | js `← { re: 'one', ty: 'Text' }`; erlang: the `$as` goes out, `to: null`; rust doesn't build | js, erlang `← { re: '#<:~One:1>', ty: ':~One' }`; rust `← { re: 'one/1', ty: 'Text' }` |
+| `→ { id: '2', op: 'fileCell', fr: 'c' }` | js `← { re: 'one', ty: 'Text' }`; erlang no reply | js, erlang `← { re: '#<:~One:2>', ty: ':~One' }`; rust `← { re: 'one/2', ty: 'Text' }` |
+
+Expected on every target: `← { re: 'one', ty: 'Text' }`.
+
+A gap left, rust: an `Actor` cell in a body, narrowed to its class.
+
+```brevity
+@Base = (n Integer) -> *{
+  @get = () -> { return n }
+}
+@narrowedLocal = {
+  a *Actor = @Base(4)
+  b @Base = a
+  return b.get()
+}
+```
+
+```
+→ { id: '1', op: 'narrowedLocal', fr: 'c' }
+js, erlang  ← { id: '1', re: 4, ty: 'Integer', to: 'c' }
+rust        ← { id: '1', re: null, ty: 'Integer', to: 'c' }      (main: ex on js and rust; erlang's $as went out)
+```
+
+The same narrowing of a file's `a *Actor` replies 4 on rust.
+
+The rust build failure of a lambda in a class's function given an instance as `Anything` is on `main` too:
+filed apart, `fix-rust-a-lambda-in-a-class-s-function-given-an-instance-as-anything-doesn-t-build`.
+
+Before readying again (a fixup of this child's commit on `t/a-held-actor-is-reached-wherever-it-is-held`):
+1. Ask the union rule of a cell (`RefRead`) as of a local, on every target; `classCell` and `fileCell` reply
+   `'one'`.
+2. Rust: the body's `Actor` cell narrowed to its class replies 4.
+3. Tests: both union cells and the body's `Actor` cell in `types/held_actor_as.test.js`, every target.

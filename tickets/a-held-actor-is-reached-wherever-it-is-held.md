@@ -24,3 +24,11 @@ Its 12 open bugs were merged into these 5 (2026-12-29): the front end and js fir
 | `fix-a-pipe-s-condition-clause-beside-a-send-to-an-instance-fails-as-it-runs` | added 2026-12-29 | js, erlang |
 
 `fix-a-bind-narrowing-an-actor-to-its-class-errors-at-run-time` and `rust-an-inlined-body-s-actor-set-reads-an-undefined-sctx` were merged in too (2026-12-29), and `fix-an-actor-built-through-a-coerced-class-or-a-singleton-held-as-anything-is-sent-wrong` split between the erlang and rust tickets.
+
+## Before landing (from the review of `a-chained-call-on-an-actor-s-reply-at-file-level-fails-at-load-in-the-browser`, 2026-12-30)
+
+Which kind of call a receiver is (a call whose reply is an actor, waited for and taken as its one value) is
+decided in each codegen from the AST shape: js `isSendCode` and `awaitSendValue`
+(src/codegen/javascript/expressions.js), rust `instancePackedReplies`, erlang `packedReplies`. That child's
+Cause put it in the front end (`to`); notes/codegen-decides-nothing-2026-12-22.md. It is lowered to the front
+end, every target reading it, before this parent lands.
