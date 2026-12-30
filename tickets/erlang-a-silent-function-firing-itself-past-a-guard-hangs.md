@@ -1,5 +1,6 @@
 ---
 created: 2026-12-29
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/erlang-a-silent-function-firing-itself-past-a-guard-hangs
 ---
 # Fix: erlang: a silent function firing itself past a guard hangs
 
