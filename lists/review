@@ -9,3 +9,4 @@ a-call-through-a-function-param-reaches-another-name-than-the-param-s
 a-dynamic-value-is-read-by-its-slot-s-type
 erlang-doesn-t-read-a-function-value-s-own-type
 rust-doesn-t-read-a-function-value-s-own-type
+a-rest-param-s-profile-in-a-function-tag
