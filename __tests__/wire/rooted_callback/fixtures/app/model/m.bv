@@ -1,0 +1,7 @@
+use S = "/model/s"
+
+K = () -> *{
+  @k = () : Integer -> S.f(() -> 9)
+}
+kk = K()
+@passed = () : Integer -> kk.k()

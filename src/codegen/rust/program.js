@@ -3033,6 +3033,13 @@ fn bv_from_wire_caller(from: &str) -> bool {
     !matches!(from, "__parent" | "__self" | "__test" | "__loop" | "__dep")
 }
 
+// Whether a function's reply goes back with its tags (wire_tag): to the wire, and to a call at a
+// function whose value has left us (\`__loop\`), whose reply goes out on it.
+#[allow(dead_code)]
+fn bv_tags_out(from: &str) -> bool {
+    bv_from_wire_caller(from) || from == "__loop"
+}
+
 // Whether a request is to a function value's address of ours (\`:rep:@0\`): its arm answers it.
 // A private function's own address (\`:~helper\`) isn't one: it's ours to pass down (ownFnArms).
 #[allow(dead_code)]
@@ -4241,8 +4248,86 @@ ${(G.ctx.armMethods || []).join('\n\n')}
         true
     }`}
 
+    // A request from outside to a function value of an actor in the file, by its root path
+    // (\`:~Box:1:mk:@0\`): run in that actor (bv_rooted_owner), its reply sent back with its tags. One
+    // naming an actor of ours with no such function is unhandled. False for any other, and in a
+    // file with no actor in it.
+    #[allow(dead_code)]
+    fn bv_rooted_request(&mut self, message: &Value) -> bool {
+${G.ctx.readsOuter ? `        let Some(to) = message.get("to").and_then(|v| v.as_str()).filter(|t| t.starts_with(':')).map(String::from) else { return false };
+        let from = message.get("fr").and_then(|v| v.as_str()).unwrap_or("").to_string();
+        if from.is_empty() || from.starts_with("__") || message.get("op").is_none() { return false; }
+        let toks = bv_local_tokens(&to);
+        if toks.len() < 2 || bv_lambda_arm("", &format!(":{}", toks.join(":"))).is_some() { return false; }
+        // A call at a function's address names it as its op (\`@0\` at \`:~Box:1:mk:@0\`): any other
+        // (an intrinsic at a cell) goes as it's routed.
+        let op_last = message.get("op").and_then(|o| o.as_str().map(String::from).or_else(|| o.as_array().and_then(|a| a.last()).and_then(|v| v.as_str()).map(String::from)));
+        if op_last.as_deref() != toks.last().map(|t| t.as_str()) { return false; }
+        let Some((owner, rest)) = (1..toks.len()).rev().find_map(|n| self.bv_rooted_owner(&toks[..n].join(":")).map(|o| (o, toks[n..].join(":")))) else { return false };
+        let id = message.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
+        let op_val = message.get("op").cloned().unwrap_or(Value::Null);
+        let wire_op = op_val.as_str().map(String::from).or_else(|| op_val.as_array().and_then(|a| a.last()).and_then(|v| v.as_str()).map(String::from)).unwrap_or_default();
+        let class = bv_class_key(owner.split_once('/').map(|(c, _)| c).unwrap_or(""));
+        let mut resp = Map::new();
+        resp.insert("id".to_string(), json!(id));
+        // A lambda's address, or a function whose value has left us (fn_out), is called; any other
+        // of the actor's is not there.
+        let lambda = rest.rsplit(':').next().is_some_and(|t| t.starts_with('@'));
+        let admitted = lambda || self.fn_out.contains(&toks.join(":"));
+        let arm = bv_lambda_arm(&class, &format!(":{}", rest)).filter(|_| admitted);
+        // A lambda's address no arm answers (a hole's) goes on to the actor, routed as any request.
+        if arm.is_none() && lambda { return false; }
+        match arm {
+            None => {
+                let mut ex = Map::new();
+                ex.insert(wire_op, json!("unhandled"));
+                resp.insert("ex".to_string(), Value::Object(ex));
+                resp.insert("fr".to_string(), json!(to));
+            }
+            Some(arm) => {
+                // Its arg and tags go in as a call's message, read where it's dispatched (bv_call_of),
+                // as a request to an instance we published does.
+                let args = message.get("op").and_then(|o| o.as_array()).filter(|a| a.len() > 1).map(|a| a[0].clone()).unwrap_or(json!([]));
+                let payload = bv_call_of(&args, bv_op_ty(message));
+                let saved_msg = std::mem::replace(&mut self.wire_msg, message.clone());
+                self.wire_tag = None;
+                self.last_self_ty = None;
+                // A call at a function whose value has left us (\`__loop\`, bv_fn_admit), made there.
+                let re = if owner.contains('/') && !owner.starts_with("self/") && !self.outer_states.iter().any(|(o, _)| *o == owner) { self.child_dispatch(&owner, arm, &payload, &id, "__loop") } else { self.send_to_owner(&owner, arm, &payload) };
+                self.wire_msg = saved_msg;
+                let tag = self.wire_tag.take().or_else(|| self.last_self_ty.take());
+                // An actor replied (a writer's self, its handle as the owner it ran in) goes out by its
+                // address, as its tag names it.
+                let own_class = owner.split_once('/').map(|(c, _)| c).unwrap_or(owner.as_str()).to_string();
+                let own = |v: &Value| match v { Value::String(h) if h.split_once('/').is_some_and(|(c, i)| c == own_class && i.parse::<u32>().is_ok()) => Some(bv_actor(h.clone())), Value::Actor(..) => Some(v.clone()), _ => None };
+                let lone = match &re { Value::Array(a) if a.len() == 1 => own(&a[0]), v => own(v) };
+                // The actor the call ran in is at the address it was reached by.
+                let base = toks[..toks.len() - rest.split(':').count()].join(":");
+                let (re, tag) = match lone {
+                    Some(a) => {
+                        // An instance's self (a writer's) is tagged by its class, as its self-return
+                        // asked at its address is (bv_addr_class); a singleton's is \`*\`.
+                        let inst = base.rsplit(':').next().is_some_and(|n| !n.is_empty() && n.chars().all(|ch| ch.is_ascii_digit()));
+                        let t = match &a { Value::Actor(h, _) if *h == owner && inst => json!(bv_addr_class(base.trim_start_matches(':'))), Value::Actor(_, t) => (**t).clone(), _ => json!("*") };
+                        let w = match &a { Value::Actor(h, _) if *h == owner => json!(format!("#<:{}>", base)), _ => ${publishesClasses ? 'self.bv_wire_own(&a)' : 'a.clone()'} };
+                        (w, Some(t))
+                    }
+                    None => (re, tag),
+                };
+                let (re_arr, ty) = bv_reply(re, tag);
+                resp.insert("re".to_string(), re_arr);
+                if let Some(t) = ty { resp.insert("ty".to_string(), t); }
+            }
+        }
+        resp.insert("to".to_string(), json!(from));
+        let _ = self.binding.send(Value::Object(resp));
+        true` : `        let _ = message;
+        false`}
+    }
+
     fn dispatch(&mut self, message: &Value) {
         if self.bv_use_relay(message) { return; }
+        if self.bv_rooted_request(message) { return; }
         let _entry_msg = bv_entry_msg(message);
         let message: &Value = _entry_msg.as_ref().unwrap_or(message);
         let id = message.get("id").and_then(|v| v.as_str()).unwrap_or("");

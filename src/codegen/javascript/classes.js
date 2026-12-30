@@ -1428,6 +1428,18 @@ ${actor.spawnable ? `
     return root !== this && root._callRooted(at, msg, true);
   }
 
+  // The actor under us a root path names (\`:~Box:1:mk:@0\`): the longest of its paths that's one,
+  // and the rest, its function's path there; or null.
+  _rootedHeld(at) {
+    const toks = at.slice(1).split(':');
+    for (let n = toks.length - 1; n > 0; n--) {
+      const under = ':' + toks.slice(0, n).join(':');
+      const held = this.#_heldAt(under)${publishesClasses ? ` ?? this.#_instances.get(under.slice(1)) ?? this.#_bornAt.get(under.slice(1))` : ''};
+      if (held) return { held, rest: toks.slice(n).join(':') };
+    }
+    return null;
+  }
+
   // The op of ours that answers a function value's path under us (\`~f\`, \`give:@0\`), or undefined.
   _armOf(at) {
     const arms = ${ownArmsJs};
@@ -1990,6 +2002,20 @@ ${homeExt ? homeExt.methods : ''}${publishesClasses ? `  // An actor made by \`#
     return { re: _addr_map_bracketed(reply.re, (a) => _addr_under(a, label)), ty: _addr_under(reply.ty, label) };
   }
 
+  // A tag an actor of ours published at \`addr\`, its class tagged \`tag\`, sends, as we hold it, on
+  // every way out of it: what it posts, and its reply to a call at its root path (_callRooted).
+  // \`ty\` has no brackets. \`:*\` is the sender's class (\`self::class\`): to us it's
+  // \`<addr>:*\`, and we know that class, so we reduce it. A type's tag names its
+  // authority from the file actor (\`:Point\`, \`:W:X\`), which is where the
+  // instance found it: it stays as it is. Any other relative tag goes under it.
+  #_localTy(v, tag, addr) {
+    if (v === ':*') return tag;
+    if (typeof v === 'string') return _bv_type_name(v) ? v : _addr_under(v, addr);
+    if (Array.isArray(v)) return v.map(x => this.#_localTy(x, tag, addr));
+    if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, this.#_localTy(x, tag, addr)]));
+    return v;
+  }
+
   // Publish an actor of ours under the tokens \`addr\`, its class tagged \`tag\`:
   // \`C:N\` / \`:C\` for one made by \`#new\`, \`s\` / \`*\` for a singleton (no \`new\` built it).
   #_publishAt(addr, tag, inst) {
@@ -2007,17 +2033,7 @@ ${homeExt ? homeExt.methods : ''}${publishesClasses ? `  // An actor made by \`#
       if (v && typeof v === 'object' && Object.getPrototypeOf(v) === Object.prototype) return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, local(x)]));
       return v;
     };
-    // \`ty\` has no brackets. \`:*\` is the sender's class (\`self::class\`): to us it's
-    // \`<addr>:*\`, and we know that class, so we reduce it. A type's tag names its
-    // authority from the file actor (\`:Point\`, \`:W:X\`), which is where the
-    // instance found it: it stays as it is. Any other relative tag goes under it.
-    const localTy = (v) => {
-      if (v === ':*') return tag;
-      if (typeof v === 'string') return _bv_type_name(v) ? v : _addr_under(v, addr);
-      if (Array.isArray(v)) return v.map(localTy);
-      if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, localTy(x)]));
-      return v;
-    };
+    const localTy = (v) => this.#_localTy(v, tag, addr);
     // A self-return says "me" with \`#<:>\`, tagged \`:\`.
     // A call it makes through the file actor (\`lift\`) is translated here and
     // by each parent above us, but its \`fr\` is the file actor's.
@@ -2186,6 +2202,33 @@ ${homeExt ? homeExt.methods : ''}${publishesClasses ? `  // An actor made by \`#
     }
 ${actor.name ? '' : `    // A call through a function value of ours that has left us (#_fnOut), at its address: the
     // holder calls it as we would (notes/functions-as-values-2026-11-27.md).
+    // One of an actor in the file (\`:~Box:1:mk:@0\`, \`:~A:~h\`), by its root path: called in that actor
+    // (_callRooted), its reply sent back from the address it went to. Only a lambda's address, or a
+    // function whose value has left us, is called so; any other function of that actor is
+    // unhandled, never one of ours of its name.
+    if ('op' in message && typeof message.to === 'string' && message.to.startsWith(':') && typeof message.fr === 'string' && !message.fr.startsWith('__')
+        && (Array.isArray(message.op) ? message.op[message.op.length - 1] : message.op) === message.to.split(':').pop() && this._armOf(message.to.slice(1)) === undefined) {
+      const _found = this._rootedHeld(message.to);
+      if (_found) {
+        const { to: _at, ...call } = message;
+        const _out = message._route || ((m) => this.#binding.post(m));
+        const _back = message._replyTo || message.fr;
+        const _lambda = _found.rest.split(':').pop().startsWith('@');
+        // Its reply goes out as from that actor: an address of its own (\`#<:>\`, a writer's self) at its root path.
+        const _base = _at.slice(0, _at.length - _found.rest.length - 1);
+        const _rooted = (re) => (typeof re === 'string' && re.startsWith('#<:') && re.endsWith('>') ? '#<' + _base + (re.length > 4 ? ':' + re.slice(3, -1) : '') + '>' : re);
+        // Its tags as that actor's every message out is (#_localTy), published or as it was born: a
+        // writer's self (\`:*\`), its class.
+        const _ty = ${publishesClasses ? `((pub) => (pub ? (t) => this.#_localTy(t, pub.tag, pub.addr) : (t) => t))(this.#_tyOf.has(_found.held) ? { tag: this.#_tyOf.get(_found.held), addr: this.#_addrOf.get(_found.held) } : this.#_bornAddr.get(_found.held))` : '(t) => t'};
+        if ((_lambda || this.#_fnOut.has(_at.slice(1))) && this._callRooted(_at, { ...call, fr: '__parent', _route: (m) => _out({ ...m, ...('re' in m && { re: _rooted(m.re) }), ...('ty' in m && { ty: _ty(m.ty) }), to: _back, fr: _at }) })) return;
+        // A lambda's address no arm answers (a hole's) goes on to the actor, routed as any request.
+        if (!_lambda) {
+          const _op = Array.isArray(message.op) ? message.op[message.op.length - 1] : message.op;
+          _out({ id: message.id, ex: { [_op]: 'unhandled' }, to: _back, fr: _at });
+          return;
+        }
+      }
+    }
     if ('op' in message && typeof message.to === 'string' && message.to.startsWith(':') && typeof message.fr === 'string' && !message.fr.startsWith('__')
         && this.#_fnOut.has(message.to.slice(1)) && (Array.isArray(message.op) ? message.op[message.op.length - 1] : message.op) === message.to.split(':').pop()) {
       const { to: _fnAt, ...call } = message;
