@@ -50,3 +50,33 @@ tree says; a regex bound to a name is refused. Regex as a value and a type is
 `regex-is-a-built-in-value-and-type` (notes/regex-is-a-value-2026-12-30.md).
 
 Branch: `t/a-dynamic-value-is-read-by-what-it-is`, as that parent's last child.
+
+## Done
+
+B, in the front end: src/regex_patterns.js `settleRegexPatterns`, run after parsing (src/parser.js),
+before the clause passes.
+
+- A built-in pattern method's pattern (arg 2 of `contains`, `starts_with`, `ends_with`, `index_of`,
+  `before`, `after`, `split`, `replace`, `replace_first`, on Text, Blob and GraphemeText) chosen by
+  an `if` whose choices include a regex: the call becomes an `if` of calls, each with one choice as
+  its pattern, an `else if` chain included. Each call is its own copy, so no node is in two calls.
+  The condition now runs before the call's other args.
+- A regex anywhere else is refused: "a regex (/b+/) is written where it's used, a pattern method's
+  pattern …: it isn't a value". That covers a regex bound to a name, replied, passed to a function,
+  or as `replace`'s replacement; validate let that one through as a Text arg.
+- No codegen changes: each call's arg 2 is a literal of one form, which the codegens already read.
+- Tests: `__tests__/core_types/regex_patterns.test.js` (the ticket's, plus a `replace` across an
+  `else if` chain), `__tests__/front/core_types/regex_patterns.front.test.js` (the lowered shape;
+  the refusals; a branch of statements refused).
+
+### Probed
+
+| Form | js | erlang | rust |
+|---|---|---|---|
+| `Text.contains(t, if (c) "a" else /b+/)`, c false / true | true / false | true / false | true / false |
+| `Text.replace(t, if (n > 1) "x" else if (n > 0) "b" else /b+/, "-")`, n 2 / 1 / 0 | `-bb-` / `x--x` / `x-x` | same | same |
+| `r = /b+/`, `return /b+/`, `f(/b+/)`, `Text.replace("ab", "a", /b/)` | refused | refused | refused |
+| `if (c) { "a" } else /b+/` (a braced branch of one value) | lowered | lowered | lowered |
+
+Found: `if (c) /b+/ else "a"` doesn't parse, because the lexer reads the `/` after `)` as a
+division. Filed `fix-a-regex-just-after-an-if-s-condition-is-read-as-a-division` in Exterminate.
