@@ -2,7 +2,6 @@ a-call-used-as-a-value-is-its-one-value
 a-function-value-reaches-the-function-it-names
 a-dynamic-value-is-read-by-what-it-is
 a-held-actor-is-reached-wherever-it-is-held
-erlang-a-call-on-or-in-an-instance-fails-in-three-places
 rust-a-call-on-a-replied-actor-or-a-writer-s-self-fails
 an-instance-made-in-a-class-s-handler-and-replied-out-answers-wrongly
 fix-a-self-slot-in-a-reply-is-typed-actor-not-its-class
