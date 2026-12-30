@@ -21,7 +21,6 @@ fix-a-coercion-s-interface-is-read-by-another-syntax-at-file-and-class-level
 fix-a-self-slot-in-a-reply-is-typed-actor-not-its-class
 fix-a-local-function-s-name-rebound-is-unchecked
 a-file-or-class-name-with-no-star-can-be-written
-a-set-on-a-held-actor-or-an-outer-cell-is-lost
 a-held-actor-isn-t-asked-for-the-type-wanted
 erlang-a-call-on-or-in-an-instance-fails-in-three-places
 rust-a-call-on-a-replied-actor-or-a-writer-s-self-fails

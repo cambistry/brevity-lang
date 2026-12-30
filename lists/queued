@@ -1,5 +1,4 @@
 fix-a-pattern-that-may-be-a-text-or-a-regex-fails-as-it-runs
-a-held-actor-is-reached-wherever-it-is-held
 the-test-harness-ends-and-caches-truly
 every-name-and-call-has-its-type-the-rest
 a-value-that-doesn-t-fit-is-refused-as-it-compiles
