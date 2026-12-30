@@ -158,3 +158,67 @@ Compiled on js, erlang and rust, on `main` (a2e511fa6) and the branch; run on al
 Gate: the 3,345 template sources the test files hold, compiled on each target on `main` and the branch.
 Beside the new tests' own, 4 differ, of the kinds above: a silent guard's `return` gone (its rest the
 `else`), a js lambda's launch sent, and a silent function with no `return` inlined (`silent_dot`).
+
+## Sent back from review (2026-12-29)
+
+Problem: `lowerSilentBody` (src/branch_order.js) lowers a silent function's guard only where the
+`if`'s `then` exits and its chain's last `if` has no `else`. Every other shape is left as written,
+so erlang and rust still decide where the call ends, against Expect 3 (and
+notes/codegen-decides-nothing-2026-12-22.md). Done names two of them (more than one branch falling
+through, a loop's body), files nothing, and leaves out the `else`-side guard and the guard nested in
+a `then`.
+
+```brevity
+n *Integer = 0
+@elseGuard. = (c Boolean) -> {
+  if (c) { n <- 1 } else { return }
+  n <- n + 10
+}
+@inner. = (c Boolean, d Boolean) -> {
+  if (c) { if (d) { return } }
+  n <- n + 100
+}
+@twoFall. = (k Integer) -> {
+  if (k == 1) { return } else if (k == 2) { n <- 5 } else { n <- 7 }
+  n <- n + 1
+}
+@inLoop. = (k Integer) -> {
+  i *Integer = 0
+  repeat while (i < k) {
+    i <- i + 1
+    if (i == 2) { return }
+    n <- n + 1
+  }
+  n <- n + 1000
+}
+```
+
+The same on `main` (a2e511fa6) and the branch: each step's own effect on `n`.
+
+| Step | Expect | js | erlang | rust |
+|---|---|---|---|---|
+| `elseGuard.(false)` | nothing runs, no reply | right | replies `[]`, runs `+10` | runs `+10` |
+| `inner.(true, true)` | nothing runs, no reply | right | replies `[]`, runs `+100` | runs `+100` |
+| `twoFall.(1)` | nothing runs, no reply | right | replies `[]`, runs `+1` | runs `+1` |
+| `twoFall.(2)`, `twoFall.(3)` | `n` 6, then 8 | right | `+1` dropped (5, 7) | `+1` dropped |
+| `inLoop.(5)` | `n` 1, no reply | right | replies `[]` | replies `[]` |
+
+Expect: a silent function's bare `return` ends the call in every shape, lowered once in the front
+end.
+
+1. In `lowerSilentBody`, lower each shape above: what follows the `if` goes into each branch that
+   falls through (an `else` given one where there's none, a nested `if`'s fall-through included),
+   and a `return` in a loop's body ends the call (lowered to an exit no target decides).
+2. A runtime test of each, every target, in `__tests__/functions/body_ends.test.js`; a front test of
+   each lowered form in `__tests__/front/functions/body_ends.front.test.js`.
+3. src/codegen/rust/statements.js: `withoutTailReturns` sits between `genRustOverLoop` and its doc
+   comment ("An `over` whose value is unused…"): put the comment back on its function.
+4. The parent's `children:` names only this ticket and
+   `rust-a-return-a-launch-or-a-destructure-has-no-code-in-some-bodies`: add
+   `erlang-a-silent-function-firing-itself-past-a-guard-hangs` and
+   `rust-a-writer-lambda-ending-in-a-statement-if-is-refused`, so the landing moves them to Done.
+5. A fixup of this child's commit ("Where a body ends is decided once") on
+   `t/a-body-ends-alike-on-every-target`, autosquashed, and the branch readied again (the full suite).
+
+Open to the user: `falls(false)` replies `2` (a bind's value, notes/what-a-bind-evaluates-to-2026-12-06.md),
+where Expect 1 says `()`.
