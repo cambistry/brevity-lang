@@ -1,6 +1,5 @@
 ---
 created: 2026-12-29
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/rust-a-local-function-s-reply-is-lost-or-doesn-t-build
 ---
 # Fix: rust loses a local function's reply, or doesn't build it
 
