@@ -2,3 +2,7 @@ a-call-used-as-a-value-is-its-one-value
 a-function-value-reaches-the-function-it-names
 a-dynamic-value-is-read-by-what-it-is
 a-held-actor-is-reached-wherever-it-is-held
+the-test-harness-ends-and-caches-truly
+every-name-and-call-has-its-type-the-rest
+a-value-that-doesn-t-fit-is-refused-as-it-compiles
+a-write-is-allowed-or-refused-alike-wherever-it-is

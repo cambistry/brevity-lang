@@ -1,7 +1,4 @@
 a-send-is-checked-against-its-shape
-a-write-is-allowed-or-refused-alike-wherever-it-is
-a-value-that-doesn-t-fit-is-refused-as-it-compiles
-every-name-and-call-has-its-type-the-rest
 the-targets-agree
 a-subscription-and-a-relay-reach-their-subscriber
 an-actor-literal-is-a-value-anywhere
@@ -9,7 +6,6 @@ parse-errors-and-diagnostics-say-what-is-wrong
 the-page-takes-its-elements-and-live-texts
 the-ticket-scripts-do-what-work-md-says
 the-board-reads-and-shows-what-is-there
-the-test-harness-ends-and-caches-truly
 fix-js-replies-a-value-catch-s-value-wrapped-in-a-list
 fix-a-pipe-s-condition-clause-beside-a-send-to-an-instance-fails-as-it-runs
 fix-a-read-or-a-silent-call-on-an-actor-compiles-without-a-shape
