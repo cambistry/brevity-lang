@@ -1,5 +1,6 @@
 ---
 created: 2026-12-29
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-typed-bind-of-a-function-refuses-one-with-a-param-it-can-do-without
 ---
 # Fix: a typed bind of a function refuses one with a param it can do without
 
