@@ -57,3 +57,31 @@ Tests: a runtime test of each on every target.
 - `js-a-function-param-named-with-a-bang-generates-invalid-code`
 
 Each holds its own history.
+
+## Done
+
+On `t/a-function-value-reaches-the-function-it-names`, this child's commit, on `main` 45ea535e2.
+
+1. **`&f` of a param passes the value it holds,** on rust. The front end marks each `&` by what it
+   reaches (`FnRef.reaches`, src/names.js: `function`, `lambda` or `value`). Rust's inlining of a call
+   with a function arg read every `&f` as a function of that spelling: `self.f_fn(…)`, or no build
+   where there's none. It now reads `reaches`, and a `&` of a value is called through the value it
+   binds (src/codegen/rust/statements.js, both inlining sites).
+2. **A param named with a `!` or a `.` is bound by the name it's called by,** on js. Its binding wrote
+   the name as spelled (`const [f!] = …`) while its reads go through `jsIdent` (`f$w`). Every binding
+   in `genDestructure` now goes through `jsIdent`, and a named param's wire key stays as spelled
+   (src/codegen/javascript/expressions.js).
+
+Tests: `__tests__/functions/function_param_passed_on.test.js`: `&f` of a param given `&one` (with an own
+function `f` in the file), given a lambda, and from a class's function; `f!` called twice; `g.` called
+silent. On every target.
+
+### Probed
+
+Before this child: rust and js's failures from the branch's generated code (d18fc84d4), the rest as the
+ticket recorded them on `main`; after it, by the test:
+
+| | js | erlang | rust |
+|---|---|---|---|
+| `t` | `3` | `3` | no build (`f_fn`) → `3` |
+| `go!`, then `a` | no load (`const [f!]`) → `2` | not run → `2` | not run → `2` |
