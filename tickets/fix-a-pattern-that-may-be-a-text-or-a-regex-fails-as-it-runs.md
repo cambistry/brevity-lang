@@ -1,6 +1,5 @@
 ---
 created: 2026-12-30
-blocked: design
 ---
 # Fix: a pattern that may be a Text or a Regex fails as it runs
 
