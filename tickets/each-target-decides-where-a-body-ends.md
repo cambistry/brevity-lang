@@ -223,3 +223,12 @@ end.
 
 Open to the user: `falls(false)` replies `2` (a bind's value, notes/what-a-bind-evaluates-to-2026-12-06.md),
 where Expect 1 says `()`.
+
+## Blocked (2026-12-29)
+
+After `fix-a-catch-s-body-has-less-code-than-a-body-on-every-target`. Step 1 of the send-back lowers a
+bare `return` that lowerSilentBody leaves to a `catch` the body is (`catch #return { … #return … }`,
+src/branch_order.js `exitByLabel`, at the user's word, 2026-12-29), so the body's lines go through
+each target's `catch` code, which has less than a body's. The lowering is on the local branch
+`wip/each-target-catch` (447109884), off `t/a-body-ends-alike-on-every-target`: the four sent-back
+shapes reply right on every target with it; a rebind, a destructure or a launch in the body doesn't.

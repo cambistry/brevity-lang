@@ -19,3 +19,5 @@ Its 9 open bugs were merged into these 2 (2026-12-29): the front end and js firs
 | `rust-a-return-a-launch-or-a-destructure-has-no-code-in-some-bodies` | 5 | rust |
 
 `rust-a-writer-lambda-ending-in-a-statement-if-is-refused` was merged in too (2026-12-29), and `erlang-a-silent-function-firing-itself-past-a-guard-hangs` into `each-target-decides-where-a-body-ends`.
+
+`fix-a-catch-s-body-has-less-code-than-a-body-on-every-target` (2026-12-29) blocks `each-target-decides-where-a-body-ends`'s send-back, and goes on this branch before its fixup.
