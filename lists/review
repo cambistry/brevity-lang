@@ -4,3 +4,4 @@ erlang-a-silent-function-firing-itself-past-a-guard-hangs
 rust-a-writer-lambda-ending-in-a-statement-if-is-refused
 a-typed-bind-of-a-function-refuses-one-with-a-param-it-can-do-without
 each-target-decides-where-a-body-ends
+fix-a-catch-s-body-has-less-code-than-a-body-on-every-target
