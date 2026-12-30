@@ -1,5 +1,6 @@
 ---
 created: 2026-12-29
+blocked: design
 ---
 # Fix: a local function's name isn't bound as other names are: a rebind unchecked, one bound after it callable
 
