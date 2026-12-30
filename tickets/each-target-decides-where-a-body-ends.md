@@ -1,5 +1,6 @@
 ---
 created: 2026-12-29
+commit: https://github.com/cambistry/brevity-lang/commit/278a7effad13ea6341f862a45ed6462eb9cfdc79
 ---
 # Fix: each target decides where a body ends, and which of its lines run
 
