@@ -1,7 +1,6 @@
 ---
 created: 2026-12-29
-assigned: Chriss-Mac-mini
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/fix-a-bracket-s-items-mix-commas-and-line-breaks
+commit: https://github.com/cambistry/brevity-lang/commit/4c4a553b4430d444ac708725af1873b6b4e3f709
 ---
 # Fix: a bracket's items mix commas and line breaks
 
