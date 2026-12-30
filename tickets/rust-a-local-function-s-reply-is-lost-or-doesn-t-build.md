@@ -78,3 +78,37 @@ deleted when this ticket lands, not before.
 | Branch | Commit | Holds |
 |---|---|---|
 | `t/rust-a-list-element-or-a-default-in-a-lambda-doesn-t-build` | `e09e0a4dc482` | `__tests__/functions/function_from_list.test.js`, `src/codegen/rust/types.js` |
+
+## Done
+
+On `t/a-call-used-as-a-value-is-its-one-value`, this child's commit, above
+`in-the-page-a-call-isn-t-its-value`'s. All in rust's codegen, js and erlang right already.
+
+1. **A `??`'s value is read into its own type** where that's a native one (`m ?? 4`, a BigInt), at the
+   `??` itself, flagged `CONVERTED` as a typed call through a function value is: one path for every slot
+   (the function's whole value, its `return`, arithmetic, a param's, a capture's). `givesValue`, the Text
+   join and the condition read it as a Value only when it's left one. The draw-on branch's code-text
+   regex in `toJsonValue` isn't taken.
+2. **A destructure's inlined function replies by its `Reply`** as by its `Return` (`f = () -> (5, 6)`).
+3. **A body of nothing bound replies the empty tuple** (`...f()` of `() -> ()`), not no binding.
+4. **A function is inlined at its calls only when its value is its one expression** (`oneExpr`, one rule
+   for a nested function, a function arg and a `&name` of one). A nested one of statements was inlined as
+   its implicit return, which it hasn't, giving `Value::Null` (`@twice`'s `[]`); it's called through its
+   value.
+
+`return g()` of `g = () -> ()` stays refused.
+
+Tests: `__tests__/functions/local_function_reply.test.js`, every target (the draw-on branch's
+`pick(n), pick(n) + 1` folded into `@element`).
+
+### Probed
+
+Run on rust; `main` as the ticket's head says. js and erlang gave each value on both.
+
+| Shape | main | branch |
+|---|---|---|
+| `@tuple` | "a 'Reply' statement … has no code" | 11 |
+| `@empty` | doesn't build, `asraw1_r` | `[]` |
+| `@twice` | `[]` | `[1, {k: "a"}]` |
+| `@fallback`, `@element`, `@whole`, `@nullable`, `@captured` | E0308 | 1, 5, 9, 4, 7 |
+| `@element`'s `pick(n) + 1` | E0308 | 6 |
