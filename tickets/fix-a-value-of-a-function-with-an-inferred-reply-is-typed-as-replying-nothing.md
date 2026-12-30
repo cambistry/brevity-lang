@@ -36,3 +36,12 @@ The file's own goes out right because its reply is tagged by `replyTag`. An inst
 
 Expect: a value of `h` is typed `() -> (Integer)` everywhere it's typed, the type of a function replying
 it included. That test's `ty` becomes `['%f', { re: ['Integer'], writes: false }]`.
+
+## Fixed on `t/a-dynamic-value-is-read-by-what-it-is`
+
+By `rust-doesn-t-read-a-function-value-s-own-type`'s commit (858e78733, in Review): the typer types a
+function's value by its clauses' replies, settled first (src/typing.js, `FnAddress`). On that branch
+each type above is `() -> (Integer)`, `A.give`'s and `@ownF`'s `() -> (() -> (Integer))`, and
+`@given` replies `ty: ['%f', { re: ['Integer'], writes: false }]` on every target;
+`__tests__/cam/rooted_addresses.test.js` (`aH` and the rest) holds `re: ['Integer']`. It lands with
+that branch.
