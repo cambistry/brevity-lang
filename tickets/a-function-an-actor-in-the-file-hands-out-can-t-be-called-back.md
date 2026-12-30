@@ -63,3 +63,42 @@ deleted when this ticket lands, not before.
 | Branch | Commit | Holds |
 |---|---|---|
 | `t/a-request-to-an-instance-s-function-value-runs-the-file-s-lambda` | `725c1c52f18f` | `__tests__/cam/rooted_requests.test.js`, `src/codegen/erlang/preambles.js`, `src/codegen/erlang/program.js`, `src/codegen/javascript/classes.js`, `src/codegen/rust/handlers.js`, `src/codegen/rust/program.js` |
+
+## Done
+
+On `t/a-function-value-reaches-the-function-it-names`, this child's commit, on `main` 45ea535e2. Drawn
+from `t/a-request-to-an-instance-s-function-value-runs-the-file-s-lambda` (725c1c52f), its erlang and rust
+routes taken as they were.
+
+- **A request from outside at a root path naming an actor in the file is a call there** (its op is that
+  address's last token): a lambda's address, or a function whose value has left the file, is called in
+  the actor holding it, its reply sent back from that address. js does it in the file actor's receive
+  (`_rootedHeld`, then `_callRooted`), erlang in `bv_route_held_` (`_bv_fn`, read by `bv_wire_from_`),
+  rust in `bv_rooted_request` (in a file with actors in it), which tags the reply of a call made there
+  (`bv_tags_out`).
+- **Any other function of that actor is unhandled**: one never handed out (`~k`), an address no
+  function answers (`:~Box:1:nope:@0`). On js, a lambda's address no arm answers goes on to the actor,
+  routed as any request, so a hole's (`:~Shown:1:@0`) is answered as before.
+- **`passed`** replies `9`. The lambda already went out at the instance's root path; the route above is
+  what was missing.
+
+Tests:
+- `__tests__/cam/rooted_requests.test.js`: each row, the file's own, and the refusals
+- `__tests__/wire/rooted_callback`: `passed`, from `/model/m` and through the root, on every target
+
+The functions in the cam test have declared replies. With inferred ones (`h = { 5 }`), an inner actor's
+and an instance's value goes out typed `re: []`: filed as
+`fix-a-value-of-a-function-with-an-inferred-reply-is-typed-as-replying-nothing`.
+`S.w!(() -> { return 4 })` errors from the file's actor as much as from an instance, and isn't one of
+these rows: filed as `fix-a-lambda-that-writes-nothing-given-to-another-file-s-writing-param-errors`.
+
+### Probed
+
+Before this child (08223cf3a) → with it, on js, erlang and rust alike:
+
+| | before | with it |
+|---|---|---|
+| `boxed`, then `{ '@0': 5 }` at `:~Box:1:mk:@0` | `ex: { '@0': 'unhandled' }` | `15` |
+| `given`, then `~h` at `:~A:~h` | unhandled | `5` |
+| `passed` | `ex: { passed: 'error' }` (rust panics) | `9` |
+| `~k` at `:~A:~k`, never handed out | unhandled | unhandled |
