@@ -1,5 +1,6 @@
 ---
 created: 2026-12-29
+after: fix-a-bracket-s-items-mix-commas-and-line-breaks
 ---
 # Fix: a term of a `use`'s name compiles
 
