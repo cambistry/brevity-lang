@@ -155,3 +155,49 @@ a `front` test of 2's descriptor and 3's node.
 
 Each holds its own history, probes and send-backs. What is listed above was rechecked on `main`
 (6e6837d42, 2026-12-29), but where it says otherwise.
+
+## Done
+
+On `t/a-dynamic-value-is-read-by-what-it-is`, this child's commit, on `main` 45ea535e2. Breaks erlang
+and rust in one test, `function_value_own_tag`; their ports are the next two children.
+
+1. **A function value is tagged by its own type** (src/slot_tags.js). A slot of a function type may
+   hold a function of a narrower type (a reply narrower than a union, args wider), so every function
+   slot is `fn`: the value's own tag, which js reads (`_bvFn`'s). `members` come only where the
+   declared type admits Anything; elsewhere null, and erlang and rust send the declared tag, as before.
+   A List written out whose element is Anything or a union holds each element as an arg to such a
+   param is (`ListLiteral.elementsHeld`); js writes a held lambda with its tag, as for an arg.
+2. **A `List[Anything]` refuses a null element.** Its `as` descriptor is `{ l: 'Anything' }`, any value
+   but null, which every target's matcher has; a bare `List` keeps `{ l: null }` (src/as_check.js).
+   At a param, js and rust left a List of Anything out of their type match (js `List[Anything]`, rust
+   any List of Anything): both now match it, as erlang did, so `[1, null]` is `unhandled` everywhere.
+3. **An `==` with a dynamic operand compares by value** (`BinaryExpr.byValue`, src/slot_tags.js): two
+   numbers as numbers, values of different kinds unequal. js `_bv_num_op`, erlang
+   `bv_eq_by_value_`, rust `bv_eq`, each where the node says. Rust compared `Integer | Text` with `2` by
+   converting the value to an Integer.
+- **From `a-forwarded-reply-of-a-union-is-tagged-by-its-value`:** already right on `main` 45ea535e2 on
+  every target (`return_shapes.test.js` "in a class", twice; its stale comment corrected).
+- **From `an-untyped-bind-of-anything-is-tagged-only-on-rust`:** already right on `main` 45ea535e2 on
+  every target; a test added.
+- **From `a-pattern-that-may-be-a-text-or-a-regex-fails-as-it-runs`:** split into
+  `fix-a-pattern-that-may-be-a-text-or-a-regex-fails-as-it-runs`, parked on whether a regex is a
+  value (rust has no `Value` for one, and `Regex` isn't a type a program writes).
+
+Tests: `__tests__/cam/function_value_own_tag.test.js`, `core_types/list_of_anything_null.test.js`,
+`operators/equality_of_a_dynamic_value.test.js`, `values/untyped_bind_of_anything.test.js`, each on
+every target; `front`: `values/slot_tags.front.test.js` (elements held), `operators/equality.front.test.js`
+(by value), `types/held_actor_as.front.test.js` (a List's descriptor).
+
+### Probed
+
+On `main` 45ea535e2 → with this child (js, erlang, rust):
+
+| | before | after |
+|---|---|---|
+| `union`, `args` | the declared tag, all three | own tag on js; declared on erlang, rust (their children) |
+| `inList(3)` | address escaped, `Text`, all three | own `%f` on js; erlang, rust as before |
+| `door([1, null])` | js, rust `2`; erlang `unhandled` | `unhandled`, all three |
+| `as` of `[1, null]` | `2`, all three | refused, all three |
+| `a == 2.5`, `a` a Text | js, erlang error; rust `false` | `false`, all three |
+| `unionEq("2")` | not probed before | `false`, all three |
+| `untyped` | `{ r: 'Text' }`, all three | the same |
