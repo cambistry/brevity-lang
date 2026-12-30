@@ -21,5 +21,8 @@ Its 14 open bugs were merged into these 5 (2026-12-29): the front end and js fir
 | `a-local-ref-cell-holding-a-lambda-written-calls-the-first-lambda` | kept as it is | front, rust |
 | `a-call-through-a-function-param-reaches-another-name-than-the-param-s` | 2 | js, rust |
 | `a-constructor-given-as-an-arg-is-called-as-the-function-it-is` | added 2026-12-29 | front, js, erlang, rust; waits on its design question |
+| `fix-a-local-function-s-name-rebound-is-unchecked` | added 2026-12-29 | front |
+| `fix-a-local-function-calling-one-bound-after-it-compiles-and-fails-on-every-target` | added 2026-12-29 | front |
+| `a-file-level-tuple-of-function-values-destructured-leaves-its-names-untyped` | added 2026-12-29 | front |
 
 `rust-a-function-param-passed-on-by-reference-to-another-function-doesn-t-build` and `js-a-function-param-named-with-a-bang-generates-invalid-code` were added and merged into `a-call-through-a-function-param-reaches-another-name-than-the-param-s` (2026-12-29).
