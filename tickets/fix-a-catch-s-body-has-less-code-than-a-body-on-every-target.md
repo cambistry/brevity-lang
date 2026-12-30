@@ -102,3 +102,46 @@ Run on js, erlang and rust, on `main` (a2e511fa6) and the branch; `n`, or the re
 | a value `catch`'s rebind, destructure and launch, bound and as a body's value (`val!(3)`, `val!(10)`, `tail(3)`, `tail(10)`) | refused each (the destructure) | `8`, `1`, `6`, `0` |
 | a destructure and a launch in a branch holding the exit (`exitBranch!`) | refused each | `4`, `100` |
 | the `catch` tests (`keywords/catch`, `label`) | | pass, every target |
+
+## Sent back from review (2026-12-29)
+
+Problem: on rust, a lambda bound in a value `catch`, or in a branch of an `if` holding the label's
+exit, has no code: the build fails, "cannot find value `h` in this scope". `genRustCatchBodyStmt`
+sends each line to `genRustBodyStatement` alone, which analyses one line at a time, so a lambda bound
+on one line and called on another is taken for an inlined definition and dropped. The void `catch`
+is written as one body (`genRustLocals`); a value one's lines (src/codegen/rust/expressions.js ~341)
+and `genRustBranchAsStmts` still go line by line. On `main` the old per-line `Assign` case covered them.
+
+```brevity
+@val = (m Integer) -> {
+  r Integer = catch #a {
+    h = (j Integer) -> j * 10
+    if (m > 9) #a(h(1))
+    h(m)
+  }
+  return r
+}
+@inBranch. = (m Integer) -> {
+  catch #a {
+    if (m > 1) {
+      h = (j Integer) -> j * 10
+      x = h(m)
+      #a
+    }
+  }
+}
+```
+
+| Shape | `main` js / erlang / rust | branch js / erlang / rust |
+|---|---|---|
+| `val(3)`, `val(10)` | `30`, `10` each (js `re: [30]`, filed apart) | `30`, `10` / `30`, `10` / the build fails |
+| `inBranch.` | builds each | builds / builds / the build fails |
+
+Expect: a lambda bound in any `catch`'s lines, or a branch holding its exit, has code on every target.
+
+1. Rust writes a value `catch`'s lines but its last, and a branch holding the exit, as one body
+   (`genRustLocals`), as it writes a void one; `genRustCatchBodyStmt`'s `let _ =` case (a value no
+   one reads, decided in codegen) goes with it.
+2. Both shapes in `__tests__/keywords/catch.test.js`, every target.
+3. A fixup of "A catch's body is a body" on `t/a-body-ends-alike-on-every-target`, child 1's
+   commit rebased on it, and the branch readied again (the full suite).

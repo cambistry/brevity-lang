@@ -1,3 +1,4 @@
+fix-js-replies-a-value-catch-s-value-wrapped-in-a-list
 fix-a-pipe-s-condition-clause-beside-a-send-to-an-instance-fails-as-it-runs
 fix-a-read-or-a-silent-call-on-an-actor-compiles-without-a-shape
 fix-a-coercion-s-interface-is-read-by-another-syntax-at-file-and-class-level
