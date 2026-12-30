@@ -25,3 +25,19 @@ exact = (g Function) -> {
 
 Expect: a value that is an `Anything` (a `Function`'s reply, a name taken from one) keeps being one
 through a reply, so a bind of it is kept untyped as any `Anything` is.
+
+## Done
+
+On `t/a-dynamic-value-is-read-by-what-it-is`, this child's commit: a test only. `main` (45ea535e2)
+already keeps it.
+
+The ticket's example now stops a step earlier, by a later rule: `a, b = g()` of a `Function`'s
+reply asks for its names' types (`'a' needs a type: nothing gives its slot one`,
+notes/every-name-is-typed-2026-12-08.md). Written `a Integer, b Anything = g()`, the bind
+`x = exact(&two)` compiles untyped, and `pass(exact(&two))` through a second function too; each
+replies tagged by what it holds, on every target.
+
+`__tests__/destructure/positional_count.test.js`'s `exact` takes a typed `g` now
+(`() -> (Integer, Integer, extra: Integer)`), so its `x Integer` is the reply's own type, no stand-in.
+
+Tests: `__tests__/values/anything_replied_through_a_function.test.js`, every target.
