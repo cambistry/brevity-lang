@@ -10,3 +10,4 @@ erlang-doesn-t-read-a-function-value-s-own-type
 rust-doesn-t-read-a-function-value-s-own-type
 a-rest-param-s-profile-in-a-function-tag
 an-anything-replied-through-a-function-stays-an-anything
+a-set-on-a-held-actor-or-an-outer-cell-is-lost
