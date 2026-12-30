@@ -1,6 +1,5 @@
 ---
 created: 2026-12-29
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-function-an-actor-in-the-file-hands-out-can-t-be-called-back
 ---
 # Fix: a function an actor in the file hands out can't be called back
 
