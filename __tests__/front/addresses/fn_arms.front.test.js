@@ -214,6 +214,6 @@ describe("a function value's row, its type", () => {
   `);
 
   it("is a hidden overload's as its value's, each clause's args its own", () => {
-    expect(printContract(tree).split('\n').filter(l => l.startsWith(':mk:@0 '))).toEqual([':mk:@0 Box ~__clauses0 ((Integer) -> (Integer), (Anything) -> (Integer))']);
+    expect(printContract(tree).split('\n').filter(l => l.startsWith(':mk:@0 '))).toEqual([':mk:@0 Box ~__clauses0 ((Integer) -> (Integer), (...Anything) -> (Integer))']);
   });
 });

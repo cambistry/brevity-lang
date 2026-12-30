@@ -11,6 +11,7 @@ import { resolveSuperclassChain } from './subclass.js';
 import { buildsBase } from './super_calls.js';
 import { returnShapes, withTailReply } from './return_shapes.js';
 import { fnReply } from './type_enc.js';
+import { REST } from './fn_forms.js';
 import { typeShown } from './type_shown.js';
 import { _addr_quote as quote } from './codegen/wire_tokens.js';
 
@@ -24,6 +25,9 @@ const untrackedCell = (actor, name) => (actor.stateVarDecls || []).some(d => d.u
 function shapeParam(p) {
   // A published type has to have an encoding.
   if (p.typeUnencoded) throw new Error(p.typeUnencoded);
+  // A rest (an else clause's, src/clause_lists.js) takes any args, of any number, or none: a run,
+  // as its function's type has it (src/fn_forms.js fnSignatureForm).
+  if (p.rest) return { name: null, typeEnc: REST, positional: true };
   const optional = !!(p.defaultValue || p.optional);
   return { name: p.positional ? null : (p.key || p.name), typeEnc: encOrAny(p, 'type'), positional: !!p.positional, ...(optional && { optional }) };
 }

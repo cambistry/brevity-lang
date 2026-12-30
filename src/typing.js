@@ -23,7 +23,7 @@ import { docReturnShapes } from './return_shapes.js';
 import { sortsByKey } from './list_methods.js';
 import { claimedAs, typeByRules, joinedType, joinBranchTypes, withoutNull, nullableElement, mapLiteralType, bodyValue, bodyTail, isSilentFn, fallsThroughLoneIf, fallsOutOfIf, endsSilent } from './type_infer.js';
 import { returnsOnlySelf } from './chains.js';
-import { fnValueForm } from './fn_forms.js';
+import { fnValueForm, REST } from './fn_forms.js';
 import { slotTy } from './shape_holds.js';
 import { assignable } from './assignable.js';
 import {
@@ -300,8 +300,8 @@ class Typer {
     const pos = [];
     const named = {};
     for (const p of params || []) {
-      // An else clause's param (src/clause_lists.js) takes whatever comes, and types no slot.
-      if (p.rest) continue;
+      // An else clause's param (src/clause_lists.js) takes whatever comes: a run of Anything.
+      if (p.rest) { pos.push(intern(REST)); continue; }
       const own = this.paramTy(p);
       const t = optional && own !== undefined && p.defaultValue !== undefined ? optionalOf(own) : own;
       if (p.positional === false) named[p.key || p.name] = t; else pos.push(t);
@@ -1485,12 +1485,17 @@ const signatureParams = (sig) => (sig.args || []).flatMap(a => (isNamedEntries(a
 const fitsArgs = (sig, args, may = false) => {
   const list = Array.isArray(args) ? args : args ? [args] : [];
   if (list.some(a => a?.type === 'NamedArgsBag' || a?.spread || (!a?.type && typeof a?.name === 'string' && !a.positional))) return false;
-  const want = signatureParams(sig);
-  if (want.some(p => !p.positional) || (sig.rest ? want.length > list.length : want.length !== list.length)) return false;
-  return list.slice(0, want.length).every((a, i) => {
+  const all = signatureParams(sig);
+  // A run (\`['%many', T]\`, a rest's) takes the args past the slots before it, any number of them.
+  const run = all.findIndex(p => p.positional && isRun(p.typeEnc));
+  const want = run === -1 ? all : all.slice(0, run);
+  const rest = sig.rest || run !== -1;
+  if (want.some(p => !p.positional) || (rest ? want.length > list.length : want.length !== list.length)) return false;
+  const slot = (i) => (i < want.length ? want[i].typeEnc : runType(all[run].typeEnc));
+  return list.slice(0, run === -1 ? want.length : list.length).every((a, i) => {
     const ty = (a?.expr && !a.type ? a.expr : a)?.ty;
-    if (!may) return assignable(ty, want[i].typeEnc) === true;
-    return ty === 'Anything' || members(ty).some(m => assignable(m, want[i].typeEnc) === true);
+    if (!may) return assignable(ty, slot(i)) === true;
+    return ty === 'Anything' || members(ty).some(m => assignable(m, slot(i)) === true);
   });
 };
 

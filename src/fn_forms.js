@@ -6,13 +6,16 @@ import { replyUnionOf } from './type_enc.js';
 import { entryList } from './service_doc.js';
 
 const enc = (t) => (t === undefined ? 'Anything' : t);
+export const REST = ['%many', 'Anything'];
 
 // `tyOf`, a param's type: its `ty`; a pass of the front end's that runs before the slots have it
 // (src/validate.js typeEveryBind) gives its own reader.
 export function fnSignatureForm(fn, tyOf = (p) => p.ty) {
   const sig = {};
   if (fn.params?.length) {
-    sig.args = entryList(fn.params.map(p => ({ name: p.positional === false ? (p.key || p.name) : null, enc: enc(tyOf(p)), optional: !!p.defaultValue })));
+    // A rest (an else clause's, src/clause_lists.js) takes any args, of any number, or none: a run
+    // (\`['%many', 'Anything']\`, notes/wire-tagged-forms-2026-11-24.md).
+    sig.args = entryList(fn.params.map(p => ({ name: p.positional === false ? (p.key || p.name) : null, enc: p.rest ? REST : enc(tyOf(p)), optional: !!p.defaultValue })));
   }
   const silent = fn.name.endsWith('.');
   if (!silent) {

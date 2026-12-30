@@ -80,7 +80,7 @@ describe('a lambda as a value', () => {
       { input: { id: '2', op: { lamWritten: 10 }, ty: 'Integer', fr: 't' } },
       { output: { id: '2', re: '#<:lamWritten:@0:1>', ty: ['%f', { args: ['Integer'], re: ['Integer'], writes: false }], to: 't' } },
       { input: { id: '3', op: { overloadCaptures: 10 }, ty: 'Integer', fr: 't' } },
-      { output: { id: '3', re: '#<:overloadCaptures:@0>', ty: ['%f', { args: ['Integer'], re: ['Integer'], writes: false }, { args: ['Anything'], re: ['Integer'], writes: false }], to: 't' } },
+      { output: { id: '3', re: '#<:overloadCaptures:@0>', ty: ['%f', { args: ['Integer'], re: ['Integer'], writes: false }, { args: [['%many', 'Anything']], re: ['Integer'], writes: false }], to: 't' } },
     );
   });
 
@@ -94,13 +94,13 @@ describe('a lambda as a value', () => {
   it("a request to an overload's address reaches its clauses", async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'rep', fr: 't' } },
-      { output: { id: '1', re: '#<:rep:@0>', ty: ['%f', { args: ['Integer'], re: ['Integer'], writes: false }, { args: ['Anything'], re: ['Integer'], writes: false }], to: 't' } },
+      { output: { id: '1', re: '#<:rep:@0>', ty: ['%f', { args: ['Integer'], re: ['Integer'], writes: false }, { args: [['%many', 'Anything']], re: ['Integer'], writes: false }], to: 't' } },
       { input: { id: '2', op: { '@0': 7 }, ty: 'Integer', to: ':rep:@0', fr: 't' } },
       { output: { id: '2', re: 6, ty: 'Integer', to: 't', fr: ':rep:@0' } },
       { input: { id: '3', op: { '@0': 'a' }, ty: 'Text', to: ':rep:@0', fr: 't' } },
       { output: { id: '3', re: -1, ty: 'Integer', to: 't', fr: ':rep:@0' } },
       { input: { id: '4', op: { overloadCaptures: 10 }, ty: 'Integer', fr: 't' } },
-      { output: { id: '4', re: '#<:overloadCaptures:@0>', ty: ['%f', { args: ['Integer'], re: ['Integer'], writes: false }, { args: ['Anything'], re: ['Integer'], writes: false }], to: 't' } },
+      { output: { id: '4', re: '#<:overloadCaptures:@0>', ty: ['%f', { args: ['Integer'], re: ['Integer'], writes: false }, { args: [['%many', 'Anything']], re: ['Integer'], writes: false }], to: 't' } },
       { input: { id: '5', op: { '@0': 5 }, ty: 'Integer', to: ':overloadCaptures:@0', fr: 't' } },
       { output: { id: '5', re: 15, ty: 'Integer', to: 't', fr: ':overloadCaptures:@0' } },
     );
