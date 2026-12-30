@@ -1,3 +1,4 @@
+fix-an-overload-added-to-a-typed-function-bind-fails
 fix-js-refuses-a-value-catch-bound-in-a-loop-s-body
 a-send-is-checked-against-its-shape
 the-ticket-scripts-do-what-work-md-says
