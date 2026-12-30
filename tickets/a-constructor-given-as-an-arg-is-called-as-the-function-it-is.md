@@ -26,3 +26,19 @@ use0 = (m (Integer) -> *{ get () -> (Integer) }) -> m(4).get()
   (`a-constructor-is-a-function-returning-an-actor-2026-12-19.md`), so whether a class's value
   (`@N`, `&C`) is called as a function, or a function value answers `$new`, is what an actor value
   is.
+
+## Blocked
+
+**Question (central design: what an actor value is, yours):** a constructor is a function
+(notes/a-constructor-is-a-function-returning-an-actor-2026-12-19.md). Given a param typed as a
+constructor, which is it?
+
+- **A.** A class's value (`@N`, `&C`) is a function value, and the param's call `m(4)` calls it as
+  any function value is called. `$new` goes only to a class reached by its address in another
+  program.
+- **B.** Every function value answers `$new`: the param's call stays a `$new` send, and a lambda's arm
+  (`~_lambda_0`) and a constructor's answer it by calling themselves.
+
+Leaning A: it follows from the note (the constructor *is* the function), and it needs no new op on
+lambda arms. Nothing is built yet. On `t/a-function-value-reaches-the-function-it-names`, it would be
+that parent's next child.
