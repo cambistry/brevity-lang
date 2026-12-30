@@ -1,7 +1,7 @@
 ---
 created: 2026-12-29
-assigned: Chriss-Mac-mini
 children: each-target-decides-where-a-body-ends, rust-a-return-a-launch-or-a-destructure-has-no-code-in-some-bodies, fix-a-catch-s-body-has-less-code-than-a-body-on-every-target, erlang-a-silent-function-firing-itself-past-a-guard-hangs, rust-a-writer-lambda-ending-in-a-statement-if-is-refused
+commit: https://github.com/cambistry/brevity-lang/commit/278a7effad13ea6341f862a45ed6462eb9cfdc79
 ---
 # A body should end alike on every target
 
