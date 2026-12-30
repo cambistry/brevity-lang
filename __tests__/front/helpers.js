@@ -108,7 +108,7 @@ export function printContract(node) {
       return node.slotTag ? printSlotTag({ positional: true, slotTag: node.slotTag }) : '(no tag)';
     // A name a function value captures: its type, and \`cell\` for a cell read live.
     case 'Capture':
-      return `${node.name} ${show(node.ty)}${node.by === 'cell' ? ' cell' : ''}`;
+      return `${node.name} ${show(node.ty)}${node.by === 'cell' ? ' cell' : ''}${node.given ? ', given' : ''}`;
     // A subscription's callback (\`sub x, (v) -> …\`): what it captures, and replays on.
     case 'SubscribeCall':
       return `sub${capturesOf(node)}${readsOf(node)}`;

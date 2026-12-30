@@ -226,6 +226,8 @@ export function lowerBodyValues(ast) {
     if (Array.isArray(n)) { n.forEach(x => walk(x)); return; }
     if (['Function', 'FunctionDecl', 'SubscribeCall'].includes(n.type)) restate(n.body);
     if (n.type === 'Function' && !silentName) lower(n);
+    // One bound to a silent name is silent: it says so, as one declared \`-> .\` does.
+    if (n.type === 'Function' && silentName && n.returnType == null) n.returnType = '.';
     for (const [k, v] of Object.entries(n)) {
       if (k === 'binding' || k === 'declares' || k === 'loc' || !v || typeof v !== 'object') continue;
       walk(v, k === 'value' && n.type === 'Assign' && typeof n.name === 'string' && n.name.endsWith('.'));

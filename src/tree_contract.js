@@ -38,7 +38,7 @@ export const CONTRACT = {
   },
   // A name a function value captures (src/captures.js): copied where the closure is made, or a
   // cell read live where it's run.
-  Capture: { by: 'functions/captures.front.test.js' },
+  Capture: { by: 'functions/captures.front.test.js', given: 'functions/captures.front.test.js' },
   // What a subscription's callback captures (src/captures.js), as a function value's, and the
   // cells it replays on, as a declared function's.
   SubscribeCall: { captures: 'functions/captures.front.test.js', cellReads: 'functions/cell_reads.front.test.js' },

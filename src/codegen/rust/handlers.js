@@ -561,9 +561,19 @@ function genRustLambdaArms(start, privateFns, earlier = []) {
     // A construction called by its address (bv_cap_arm): its captures, and its value of itself, its
     // own (bv_cap_note).
     if (sitePath) lambdaLines.push('                let _cap_note = bv_cap_note();');
+    // A cell param it captures: the key of the cell it was given (rustLambdaValue), its reads and
+    // writes of it there (storeInsert, a RefRead).
+    const callerCellKeys = G.ctx.cellKeys;
+    G.ctx.cellKeys = new Map(callerCellKeys || []);
     if (captures && captures.length > 0) {
       for (const cap of captures) {
         const capKey = `_cap_${cap.lambdaName}_${cap.name}`;
+        if (cap.cellKey) {
+          const ck = `_ck_${rustIdent(cap.name)}`;
+          lambdaLines.push(`                let ${ck}: String = self.state.get("${capKey}").and_then(|v| v.as_str()).unwrap_or(${JSON.stringify(cap.name)}).to_string();`);
+          G.ctx.cellKeys.set(cap.name, ck);
+          continue;
+        }
         // A construction's own, called by its address (bv_cap); else as last made.
         const raw = sitePath ? `self.bv_cap(&_cap_note, ${JSON.stringify(sitePath)}, ${JSON.stringify(cap.name)}, "${capKey}")` : `self.state.get("${capKey}").cloned().unwrap_or(Value::Null)`;
         // Read back as its type where the lambda was made; one not known is an Integer. A Tuple is
@@ -736,6 +746,7 @@ function genRustLambdaArms(start, privateFns, earlier = []) {
     // address (a `Function()` initializer) by its bare `_lambda_N` name.
     // An overload (`f << …`) answers to the same selector as the lambda it extends.
     const selector = lh.selector ?? G.ctx.lambdaHandlers.find(h => h.name === name && h.selector)?.selector;
+    G.ctx.cellKeys = callerCellKeys;
     lambdaEntries.push({ name: selector || wireLabel(name), inner: lambdaLines.join('\n'), params });
   }
 

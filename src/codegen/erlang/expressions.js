@@ -1697,7 +1697,18 @@ function genErlLambdaVarCallBody(ctx, expr, typeEnv, sCtx) {
   // A param given a function holds its value: no lambda of that name's captures are its.
   const puts = expr.callee?.type === 'Identifier' && isLambdaVar(ctx, expr.callee) ? erlRestoreCaptures(ctx, expr.callee.name, typeEnv, sCtx) : '';
   // Its args made first, then its captures put, then the send.
-  return puts ? `(fun(Args_) -> ${puts}${selfSendFn}(${callee}, Args_) end)(${args})` : `${selfSendFn}(${callee}, ${args})`;
+  if (puts) return `(fun(Args_) -> ${puts}${selfSendFn}(${callee}, Args_) end)(${args})`;
+  // A param's value is a local function it was given as a fun (one that writes the body's cells,
+  // kept a closure), called, its value as a send's reply; or any other value, sent to.
+  if (expr.callee?.type === 'Identifier' && !isLambdaVar(ctx, expr.callee)) {
+    // Its params in order: the positional args, then the named ones as the param's type declares them.
+    const bag = (expr.args || []).find(a => a.type === 'NamedArgsBag')?.fields ?? {};
+    const declared = (expr.callee.binding?.ty?.[1]?.args || []).find(a => a && typeof a === 'object' && !Array.isArray(a)) ?? {};
+    const named = [...Object.keys(declared).filter(k => k in bag), ...Object.keys(bag).filter(k => !(k in declared))];
+    const direct = [...(expr.args || []).filter(a => a.type !== 'NamedArgsBag'), ...named.map(k => bag[k])].map(a => genExpr(ctx, a, typeEnv, sCtx));
+    return `case is_function(${callee}) of true -> {[(${callee})(${direct.join(', ')})], #{}}; false -> ${selfSendFn}(${callee}, ${args}) end`;
+  }
+  return `${selfSendFn}(${callee}, ${args})`;
 }
 // A send's args: its positional ones, then a Tuple of its named ones.
 function genErlLambdaVarArgs(ctx, expr, typeEnv, sCtx) {
@@ -1785,19 +1796,21 @@ function genActorFnCallExprBody(ctx, expr, typeEnv, sCtx, re = false) {
 
 // A lambda written in place: its own params are reached as their values (holdsAddress), by
 // \`bv_held_send_\` (which takes a pid or an address), not as a held address.
-function genFunctionLiteral(ctx, expr, typeEnv, sCtx, selfName, outerRenames) {
+// \`outerRefs\`: the cell params of the funs it's written in, reached by the key each was passed.
+function genFunctionLiteral(ctx, expr, typeEnv, sCtx, selfName, outerRenames, outerRefs) {
   const saved = ctx.inlineParams;
   ctx.inlineParams = new Set([...(saved || []), ...(expr.params || []).map(p => p?.declares)]);
-  try { return genFunctionLiteralBody(ctx, expr, typeEnv, sCtx, selfName, outerRenames); } finally { ctx.inlineParams = saved; }
+  try { return genFunctionLiteralBody(ctx, expr, typeEnv, sCtx, selfName, outerRenames, outerRefs); } finally { ctx.inlineParams = saved; }
 }
 
-function genFunctionLiteralBody(ctx, expr, typeEnv, sCtx, selfName, outerRenames) {
+function genFunctionLiteralBody(ctx, expr, typeEnv, sCtx, selfName, outerRenames, outerRefs) {
   const params = expr.params || [];
   const scopeId = ctx.fnScopeCounter++;
   const prefix = `Fn${scopeId}_`;
 
-  // Track ref params — reads/writes go through process dictionary key
-  const refParams = new Set();
+  // Track ref params — reads/writes go through process dictionary key; an enclosing fun's too,
+  // where no param of its own takes its name.
+  const refParams = new Set([...(outerRefs || [])].filter(n => !params.some(p => p.name === n)));
 
   // Build a renaming map: inner var names → prefixed names (to avoid Erlang shadowing)
   const innerRenames = new Map();
@@ -1880,12 +1893,12 @@ function genFunctionLiteralBody(ctx, expr, typeEnv, sCtx, selfName, outerRenames
       else elseCode = genInnerIfBranch(e.else);
       return `case is_truthy(${cond}) of true -> ${thenCode}; false -> ${elseCode} end`;
     }
-    if (e.type === 'Function') return genFunctionLiteral(ctx, e, typeEnv, ctx, undefined, innerRenames);
+    if (e.type === 'Function') return genFunctionLiteral(ctx, e, typeEnv, ctx, undefined, innerRenames, refParams);
     // `over` and `reduce` of a function in here: it closes over this fun's names too.
     if ((e.type === 'OverExpr' || e.type === 'ReduceExpr') && e.fn?.type === 'Function') {
       const list = erlListOf(e.collection, genInnerExpr(e.collection));
       const inline = erlLambdaUsesOuterRefs(ctx, e.fn);
-      const fn = inline ? genFunctionLiteral(ctx, e.fn, typeEnv, sCtx, undefined, new Map([...(outerRenames || []), ...innerRenames])) : null;
+      const fn = inline ? genFunctionLiteral(ctx, e.fn, typeEnv, sCtx, undefined, new Map([...(outerRenames || []), ...innerRenames]), refParams) : null;
       const label = inline ? null : erlGenLambdaArgLabel(ctx, e.fn, typeEnv, sCtx);
       const ix = takesIndex(e);
       const [item, ixed] = ix ? ['Item_, Ix_', '_ix'] : ['Item_', ''];

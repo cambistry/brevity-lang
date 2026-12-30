@@ -1979,6 +1979,10 @@ function bindReplyPattern(s, tempName, I, lines, tagged = false) {
 // The value first: it may call through \`self\` (a send, a lambda's call), which the store's
 // borrow would overlap.
 function storeInsert(store, key, value) {
+  // A cell param captured by a lambda (\`x *Integer\`): the key of the cell it was given, read as its
+  // arm starts (genRustLambdaArms).
+  const ck = store === 'self.refs' ? G.ctx.cellKeys?.get(key) : null;
+  if (ck) return `{ let _sv = ${value}; self.refs.insert(${ck}.clone(), _sv); }`;
   if (/self\.(?!(refs|state)\.get\()/.test(value)) {
     return `{ let _sv = ${value}; ${store}.insert("${key}".to_string(), _sv); }`;
   }
@@ -2720,6 +2724,9 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
             return copy;
           }
           const callerFrom = G.ctx.sendFrom;
+          // A lambda made in it that captures a cell param keeps the cell's key (rustLambdaValue).
+          const callerCells = G.ctx.refParamCells;
+          G.ctx.refParamCells = new Map([...(callerCells || []), ...refParamMap]);
           for (const bs of fnBodyStmts) {
             // A send in it goes from the local function's scope (`:g:h`). A tail value made a
             // statement here is a node the scope pass didn't reach: its value is.
@@ -2757,6 +2764,7 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
             }
           }
           G.ctx.sendFrom = callerFrom;
+          G.ctx.refParamCells = callerCells;
           if (blockLines.length > 0) lines.push(blockLines.join('\n'));
           if (fnBodyStmts.some(makesCall)) lines.push(`${I}self.call_scope = ${rustCallScope()};`);
         } else {

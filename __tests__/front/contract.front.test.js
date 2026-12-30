@@ -92,6 +92,7 @@ describe("the tree's contract", () => {
     'FnRef.to': [{ type: 'FnRef', name: 'k', reaches: 'function' }, set('to', { kind: 'static', name: 'k', owner: 'Other', up: 1 })],
     'Function.captures': [lambda, (n) => { n.captures = []; }],
     'Capture.by': [lambda.captures[0], (n) => { n.by = 'cell'; }],
+    'Capture.given': [lambda.captures[0], (n) => { n.given = !n.given; }],
     'Function.readsItself': [lambda, (n) => { n.readsItself = true; }],
     'Function.perConstruction': [lambda, (n) => { n.perConstruction = !n.perConstruction; }],
     'Function.construction': [lambda, (n) => { n.construction = !n.construction; }],

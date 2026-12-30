@@ -95,6 +95,8 @@ function settleWritingSlot(fn, type, calleeLabel) {
 }
 
 export function checkEffects(ast, remotesParsed = {}) {
+  // The actor whose code holds an actor's: the one it's declared in, else the file's.
+  const outerActor = (a) => (a.enclosing ? ast.actors.find(x => x.name === a.enclosing) : a.name ? ast.actors.find(x => !x.name) : null);
   const typesAt = new Map([...buildTypeTable(ast).values()].map(e => [e.key, e]));
   const typeAt = (t) => typesAt.get(t);
   const classes = classesByName(ast);
@@ -342,7 +344,14 @@ export function checkEffects(ast, remotesParsed = {}) {
       if (classes.has(name)) return classParams(classes.get(name));
       const dependency = ast.dependencies?.find(d => d.name === name);
       if (dependency) return dependency.constructorParams;
-      return loneParams(functions.filter(f => f.name === name));
+      const own = functions.filter(f => f.name === name);
+      if (own.length) return loneParams(own);
+      // One of an enclosing actor's, the file's included, as the call reaches it.
+      for (let a = outerActor(actor); a; a = outerActor(a)) {
+        const theirs = functionsOf(a).filter(f => f.name === name);
+        if (theirs.length) return loneParams(theirs);
+      }
+      return null;
     };
     // The params of \`object.method\`, in each class or dependency \`object\` is of.
     const methodParams = (object, method, scope) => {

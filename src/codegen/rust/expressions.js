@@ -232,11 +232,14 @@ export function rustLambdaValue(fnNode, typeEnv, selfName = null) {
     // A tuple as a Value, its layout beside it (bv_tuple_value), split again where it's read.
     return capType === 'Integer' ? intToValue(capVal) : isTupleTy(capType) ? `bv_tuple_value(&${capVal})` : `json!(${capVal})`;
   };
-  const stores = uniqueFreeVars.map(v => `self.state.insert("_cap_${lambdaName}_${v}".to_string(), ${capJsonOf(v)});`);
+  // A cell param it captures (\`x *Integer\`, by its cell, src/captures.js) is the key of the cell it
+  // was given, which its arm reads and writes.
+  const cellParam = (v) => fnNode.captures.some(c => c.name === v && c.given);
+  const stores = uniqueFreeVars.map(v => `self.state.insert("_cap_${lambdaName}_${v}".to_string(), ${cellParam(v) ? `json!(${JSON.stringify(G.ctx.refParamCells?.get(v) ?? v)})` : capJsonOf(v)});`);
   // A captured function value is a handler's name, not a number.
   // Its own name in its body is its value, at its root path too.
   const self = selfName && fnNode.readsItself ? { selfName, selfValue: rustOwnFn(lambdaValue(fnNode)) } : {};
-  if (!existing) G.ctx.lambdaHandlers.push({ name: lambdaName, selector, fn: fnNode, ...self, refs: [...(G.ctx.refNames ?? [])], captures: uniqueFreeVars.map(v => ({ name: v, lambdaName, isFn: G.ctx.lambdaVarNames.has(v), ty: rustNameTy({ binding: findBinding(fnNode, v) }) })) });
+  if (!existing) G.ctx.lambdaHandlers.push({ name: lambdaName, selector, fn: fnNode, ...self, refs: [...(G.ctx.refNames ?? [])], captures: uniqueFreeVars.map(v => ({ name: v, lambdaName, isFn: G.ctx.lambdaVarNames.has(v), ty: rustNameTy({ binding: findBinding(fnNode, v) }), ...(cellParam(v) && { cellKey: true }) })) });
   // At its root path, as the actor's own functions are (bv_own_fn); one that's each construction its
   // own (src/captures.js perConstruction), a construction (bv_cap_new), the values it captures
   // kept under its id.
@@ -1101,6 +1104,8 @@ ${subRegLines.join('\n')}
   if (expr.type === 'RefRead') {
     if (G.ctx.stateVarNames.has(expr.name) && expr.ctxCell && G.ctx.inBlock) return `self.bv_ctx_or(${JSON.stringify(expr.ctxCell)}, self.state.get("${stateKey(expr.name)}").cloned().unwrap_or(Value::Null))`;
     if (G.ctx.stateVarNames.has(expr.name)) return `self.state.get("${stateKey(expr.name)}").cloned().unwrap_or(Value::Null)`;
+    const ck = G.ctx.cellKeys?.get(expr.name);
+    if (ck) return `self.refs.get(&${ck}).cloned().unwrap_or(Value::Null)`;
     return `self.refs.get("${expr.name}").cloned().unwrap_or(Value::Null)`;
   }
   if (expr.type === 'RefArg') {

@@ -61,7 +61,10 @@ export function lowerCaptures(ast) {
         if (b === selfOf.get(fn)) readsItself = true;
         else if (from && !within(from, fn, parents) && !taken.has(b)) {
           taken.add(b);
-          const c = { type: 'Capture', name: node.name, ty: b.ty, by: b.kind === 'cell' ? 'cell' : 'value' };
+          // A cell, a function's or a cell param (\`x *Integer\`, its caller's cell), is read where it is.
+          const c = { type: 'Capture', name: node.name, ty: b.ty, by: b.kind === 'cell' || b.decl?.ref === true ? 'cell' : 'value' };
+          // A cell param's is its caller's cell, given to it (\`given\`): reached by the one given.
+          if (b.decl?.ref === true) c.given = true;
           Object.defineProperty(c, 'binding', { value: b, enumerable: false });
           captures.push(c);
         }
