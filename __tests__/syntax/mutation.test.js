@@ -205,6 +205,7 @@ function accepted(m, outcome, src) {
     if (LINE.has(m.type) && m.kind === 'delete' && /\\(?=\s|$)[^\n]*$/.test(src.slice(0, m.start))) return 'a line break deleted after a comment comments out what follows, here what has no weight';
     if (m.kind === 'insert' && m.stray === ',' && (['RPAREN', 'RBRACE', 'RBRACKET', 'EQUALS'].includes(m.type) || LINE.has(m.type))) return 'a trailing comma';
     if (m.kind === 'swap' && m.type === 'COMMA' && (m.withType === 'RBRACKET' || m.withType === 'RPAREN' || m.withType === 'RBRACE')) return 'a trailing comma moved past its bracket is still a trailing comma';
+    if (m.kind === 'swap' && m.type === 'RPAREN' && m.withType === 'COMMA') return "a function written after a call's parens is its last arg: `f(a), (v) -> …` is `f(a,) (v) -> …`, a trailing comma";
     if (m.kind === 'insert' && m.stray === '->' && ['LBRACE', 'STAR'].includes(m.type)) return '`->` before a body is optional';
     if (m.kind === 'delete' && m.type === '->' && (n === 'LBRACE' || n === 'LPAREN' || n === 'STAR')) return '`->` before a body or a signature\'s returns is optional';
     if (m.kind === 'delete' && m.type === 'KEYWORD' && m.text === 'return') return n === 'SIGIL' ? 'a sigil tail is its reply: `:x` is `return :x`' : '`return` is optional before a tail value';

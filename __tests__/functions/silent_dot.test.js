@@ -52,6 +52,12 @@ describe('silent name — invocation', () => {
       }
     }
 
+    addPast. = (k Integer) -> {
+      if (k <= 0) { return }
+      x <- x + k
+      addPast(k - 1)...
+    }
+
     @elided! = () -->
       fire...
       repeat while (x == 0) __tick__()
@@ -76,6 +82,12 @@ describe('silent name — invocation', () => {
       repeat while (x < 6) __tick__()
       return x
     end @fired!
+
+    @firedPastGuard! = () -->
+      addPast(3)...
+      repeat while (x < 6) __tick__()
+      return x
+    end @firedPastGuard!
 
     @firedLocal! = () -->
       more. = (k Integer) -> {
@@ -114,6 +126,13 @@ describe('silent name — invocation', () => {
   it('a silent function fires itself', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'fired!', fr: 'c' } },
+      { output: { id: '1', re: 6, ty: 'Integer', to: 'c' } },
+    );
+  });
+
+  it('a silent function fires itself past a guard', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'firedPastGuard!', fr: 'c' } },
       { output: { id: '1', re: 6, ty: 'Integer', to: 'c' } },
     );
   });

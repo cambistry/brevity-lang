@@ -1602,14 +1602,15 @@ ${subRegLines.join('\n')}
       const ret = field?.expr ?? named;
       const tail = fn.expr ?? ret ?? bodyValue(body)?.expr;
       const lets = fn.expr ? [] : body.slice(0, -1);
-      if (!tail || lets.some(st => st.type !== 'Assign')) throw new Error("A sort's function is its binds and a value");
+      if (!tail || lets.some(st => st.type !== 'Assign' && st.type !== 'DestructureAssign')) throw new Error("A sort's function is its binds and a value");
       env = new Set(typeEnv);
       fn.params.forEach((p, i) => {
         const t = envTypeOf(p) ?? elem;
         if (t !== undefined) { env.add(p.name); binds.push(`let ${rustIdent(p.name)}: ${rustType(t)} = ${convertFromValue(`${names[i]}.clone()`, t)};`); }
         else binds.push(`let ${rustIdent(p.name)} = ${names[i]}.clone();`);
       });
-      for (const st of lets) binds.push(genRustBranchBind(st, env, '').trim());
+      // A reply taken apart (\`x, y = pair()\`), as in a body.
+      for (const st of lets) binds.push((st.type === 'DestructureAssign' ? genRustBodyStatement(st, env, '') : genRustBranchBind(st, env, '')).trim());
       value = expr.byKey ? toJsonValue(genRustExpr(tail, env, eCtx), heldTy(tail)) : genRustCondition(tail, env);
     });
     else if (fn.reaches !== 'function') {
@@ -1985,7 +1986,8 @@ function genRustIfBranch(branch, typeEnv, eCtx, indent, targetType, tuple = fals
         lines.push(genRustBodyStatement(s, typeEnv, indent));
         const last = s.pattern.filter(item => !item.discard && item.name).pop();
         lastTypedName = last ? rustSsaResolve(last.name) : null;
-      } else if (s.type === 'RefDecl') {
+      } else if (s.type === 'RefDecl' || s.type === 'LaunchStatement') {
+        // As in a body.
         lastTypedName = null;
         lines.push(genRustBodyStatement(s, typeEnv, indent));
       } else if (s.type === 'StateAssign') {
@@ -2171,6 +2173,12 @@ function genRustBranchBind(s, typeEnv, indent, branchLocals = null) {
     const lines = [];
     genRustLiftedLambda(s, s.value, typeEnv, indent, lines);
     return lines.join('\n');
+  }
+  // A bind holding a tuple (a reply held whole: src/as_check.js), as in a body: the reply whole.
+  if (isBind(s) && bindsTuple(s)) {
+    const code = genRustBodyStatement(s, typeEnv, indent);
+    bindLocalName(typeEnv, s);
+    return code;
   }
   const callsLocalFunction = s.value?.type === 'FunctionCallExpr' && G.ctx.lambdaVarNames.has(s.value.callee?.name);
   const constructsDep = s.value?.type === 'FunctionCallExpr' && G.ctx.dependencyNames.has(s.value.callee?.name)

@@ -903,23 +903,21 @@ export function genErlCatchStatement(ctx, catchExpr, typeEnv, sCtx, indent) {
   ctx.catchLabelStack.push({ brevityName: catchExpr.label, tag, isValue });
   const I = indent;
   const II = I + '    ';
-  // Body emits a sequence of comma-separated Erlang expressions. For value-
-  // carrying catch the LAST expression is the fall-through value; for void
-  // catch we cap with `null`.
+  // It's a body: its lines written as a branch's are (genLocals), the names it binds its own; a
+  // value one's last line its value, the catch's own, a void one's \`null\`.
   const bodyExprs = [];
-  const last = catchExpr.body.length - 1;
-  for (let i = 0; i < catchExpr.body.length; i++) {
-    const s = catchExpr.body[i];
-    const isTail = i === last;
-    const e = genErlCatchBodyExpr(ctx, s, typeEnv, sCtx, II, { isTail: isValue && isTail });
-    if (e !== null && e !== '') bodyExprs.push(e);
-  }
-  if (!isValue) bodyExprs.push(`${II}null`);
+  const baseIdx = (sCtx.stmtIdx ?? 0) + 1;
+  const ssaEnv = branchSSAEnv(ctx, catchExpr.body, baseIdx - 1, sCtx.ssaEnv);
+  const env = new Set(typeEnv);
+  const lines = isValue ? catchExpr.body.slice(0, -1) : catchExpr.body;
+  bodyExprs.push(...genLocals(ctx, lines, env, { ...sCtx, inBranch: true, stmtIdx: baseIdx, ssaEnv }, II));
+  bodyExprs.push(isValue ? genErlCatchBodyExpr(ctx, catchExpr.body.at(-1), env, { ...sCtx, stmtIdx: baseIdx + lines.length, ssaEnv }, II, { isTail: true }) : `${II}null`);
   const catchClause = isValue
     ? `${II}throw:{'${tag}', __V_${idx}__} -> __V_${idx}__`
     : `${II}throw:'${tag}' -> null`;
   ctx.catchLabelStack.pop();
-  return `${I}try\n${bodyExprs.join(',\n')}\n${I}catch\n${catchClause}\n${I}end,`;
+  // genLocals's lines end on their commas: the last, the value, on none.
+  return `${I}try\n${bodyExprs.join('\n')}\n${I}catch\n${catchClause}\n${I}end,`;
 }
 
 function genErlCatchBodyExpr(ctx, s, typeEnv, sCtx, indent, opts = {}) {
@@ -998,9 +996,12 @@ function genErlIfWithLabelExit(ctx, ifExpr, typeEnv, sCtx, indent) {
 function genErlBranchExpr(ctx, branch, typeEnv, sCtx, indent) {
   if (!branch) return `${indent}null`;
   if (branch.body) {
-    const exprs = branch.body.map(s => genErlCatchBodyExpr(ctx, s, typeEnv, sCtx, indent)).filter(e => e);
-    if (exprs.length === 0) return `${indent}null`;
-    return exprs.join(',\n');
+    // Written as a branch's lines are (genLocals), a label's exit among them, the names it binds its own.
+    const baseIdx = (sCtx.stmtIdx ?? 0) + 1;
+    const ssaEnv = branchSSAEnv(ctx, branch.body, baseIdx - 1, sCtx.ssaEnv);
+    const lines = genLocals(ctx, branch.body, new Set(typeEnv), { ...sCtx, inBranch: true, stmtIdx: baseIdx, ssaEnv }, indent);
+    if (lines.length === 0) return `${indent}null`;
+    return lines.join('\n').replace(/,$/, '');
   }
   if (branch.expr) {
     if (branch.expr.type === 'LabelInvoke') {
@@ -1023,6 +1024,8 @@ function tryGenErlCatchOrLabelStmt(ctx, s, typeEnv, sCtx, indent) {
     if (s.expr?.type === 'CatchExpr') return genErlCatchStatement(ctx, s.expr, typeEnv, sCtx, indent);
     if (s.expr?.type === 'LabelInvoke') {
       const tag = lookupCatchTag(ctx, s.expr.label);
+      // A value exit carries its value to its \`catch\`.
+      if (s.expr.valueExpr) return `${indent}throw({'${tag}', ${genExpr(ctx, s.expr.valueExpr, typeEnv, sCtx)}}),`;
       return `${indent}throw('${tag}'),`;
     }
     if (s.expr?.type === 'IfExpr' && ifContainsLabelExitErl(s.expr)) {

@@ -2439,8 +2439,10 @@ function genIfBlockBody(ctx, body, typeEnv, sCtx, unused = false, tuple = false)
       continue;
     }
     if (s.type === 'ExprStatement') {
-      // Run for its effect: a call, or a nested `if`.
-      lines.push(s.expr?.type === 'IfExpr' ? genStatementExpr(ctx, s.expr, blockEnv, blockCtx) : genInner(s.expr));
+      // Run for its effect: a call, a nested \`if\`, or a \`catch\`.
+      lines.push(s.expr?.type === 'IfExpr' ? genStatementExpr(ctx, s.expr, blockEnv, blockCtx)
+        : s.expr?.type === 'CatchExpr' ? genErlCatchStatement(ctx, s.expr, blockEnv, blockCtx, '').trim().replace(/,$/, '')
+          : genInner(s.expr));
       lastAssignVar = null;
       continue;
     }

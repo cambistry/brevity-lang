@@ -71,9 +71,10 @@ describe("a reply slot's wire tag", () => {
     expect(printContract(reply('@me', 'C'))).toBe('reply forwards nothing, its field nothing, tagged self ":*", "Integer"');
   });
 
+  // What follows the guard is its \`else\` (src/branch_order.js), its tail value returned there.
   it("is a tail value's own, as a lambda past a guard replies it", () => {
     const lambda = functionIn(tree, '@tail').body.find(s => s.value?.type === 'Function').value;
-    expect(printContract(lambda.body[lambda.body.length - 1])).toBe('"Integer"');
+    expect(printContract(lambda.body.at(-1).expr.else.body.at(-1))).toBe('return forwards nothing, its field nothing, tagged "Integer"');
   });
 
   it("is a lambda's reply's, each slot by its type, a dynamic one read off its value", () => {

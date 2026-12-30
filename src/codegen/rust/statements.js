@@ -209,7 +209,9 @@ function handleTypedBind_ActorFnCall(s, typeEnv, fnDefs, I, lines, fns) {
   // Inlined, it's one value (inlinedValue): a reply of a named one, or of several, is a call.
   const positional = (f) => f.key === undefined && !('sigil' in f) && !f.spread;
   const oneValue = (st) => !['Reply', 'Return'].includes(st.type) || (st.fields?.length === 1 && positional(st.fields[0]));
-  const inlinable = (f) => (f.body || []).every(st => ['Assign', 'Reply', 'ImplicitReturn', 'Return'].includes(st.type) && oneValue(st));
+  // An \`if\` a branch of which returns (a guard, lowered: src/branch_order.js) is no one value.
+  const inlinable = (f) => (f.body || []).every(st => ['Assign', 'Reply', 'ImplicitReturn', 'Return'].includes(st.type) && oneValue(st)
+    && !(st.type === 'ImplicitReturn' && st.expr?.type === 'IfExpr' && isRustGuardIf(st.expr)));
   const fnDef = hasFunctionArgs && s.value.args.every(oneExpression) && fns ? fns.find(f => f.name === s.value.callee.name && inlinable(f)) : null;
   if (fnDef && hasFunctionArgs) {
     // Inline the fn body, resolving function params
@@ -1355,6 +1357,9 @@ function genRustDestructureAssignBody(s, typeEnv, sCtx, I, lines, i, fnDefs) {
               genRustDestructureAssign(bs, typeEnv, sCtx, `${I}    `, blockLines, 0, fnDefs);
             } else if (bs.type === 'ListDestructure') {
               blockLines.push(genRustListDestructure(bs, typeEnv, `${I}    `));
+            } else if (bs.type === 'ExprStatement' && bs.expr.type === 'IfExpr') {
+              // A statement \`if\` has no value.
+              blockLines.push(genRustIfStatement(bs.expr, typeEnv, `${I}    `));
             } else if (bs.type === 'ExprStatement') {
               blockLines.push(`${I}    ${genRustExpr(bs.expr, typeEnv).replace(/\.one\(\)$/, '')};`);
             } else {
@@ -2651,8 +2656,10 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
           const callArgs = s.expr.args.filter(a => a.type !== 'NamedArgsBag');
           const namedArgsBagE = s.expr.args.find(a => a.type === 'NamedArgsBag');
           // For its effects: a tail value is a statement too, its value discarded.
-          const fnBodyStmts = funcNode.body ? funcNode.body.filter(st => st.type !== 'Return')
-            .map(st => (st.type === 'ImplicitReturn' ? { type: 'ExprStatement', expr: st.expr } : st)) : [];
+          // A \`return\` ending a branch of its last \`if\` (a writer's \`return self\`) falls to the
+          // inlined call's end too: dropped, in a copy of the \`if\`.
+          const fnBodyStmts = funcNode.body ? withoutTailReturns(funcNode.body.filter(st => st.type !== 'Return')
+            .map(st => (st.type === 'ImplicitReturn' ? { type: 'ExprStatement', expr: st.expr } : st))) : [];
           const blockLines = [];
           // Build ref param mapping: param.name → original ref name
           const refParamMap = new Map();
@@ -2726,6 +2733,11 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
               blockLines.push(`${I}${cellInsert(bs.name, bsVal, t)}`);
             } else if (bs.type === 'ExprStatement' && bs.expr.type === 'SubscribeCall') {
               blockLines.push(genRustLocals([bs], typeEnv, { ...functionAnalysis, skipSet: new Set(), capturePoints: new Map() }, mutableVars, I, fns, null, sCtx));
+            } else if (bs.type === 'ExprStatement' && bs.expr.type === 'IfExpr') {
+              // A statement \`if\` has no value.
+              blockLines.push(genRustIfStatement(bs.expr, typeEnv, I));
+            } else if (bs.type === 'ExprStatement' && bs.expr.type === 'CatchExpr') {
+              blockLines.push(genRustCatchStatement(bs.expr, typeEnv, I));
             } else if (bs.type === 'ExprStatement') {
               // A discarded call's reply isn't taken apart (`.one()` would panic on none).
               blockLines.push(`${I}${genRustExpr(bs.expr, typeEnv).replace(RUST_ONE_END, '')};`);
@@ -2769,6 +2781,26 @@ function genRustWhileStatement(node, typeEnv, I, makeRetExpr = null) {
   return lines.join('\n');
 }
 
+// A body run inline for its effects: a \`return\` ending a branch of its last \`if\` (before its
+// \`Reply\`, if any) is that path's end there, so it goes, the \`if\` copied.
+function withoutTailReturns(stmts) {
+  const at = stmts.findLastIndex(st => st.type !== 'Reply');
+  const last = stmts[at];
+  if (last?.type !== 'ExprStatement' || last.expr?.type !== 'IfExpr') return stmts;
+  const branch = (br) => {
+    if (!br) return br;
+    if (br.type === 'IfExpr') return ifOf(br);
+    if (!Array.isArray(br.body)) return br;
+    let body = br.body;
+    if (body.at(-1)?.type === 'Return') body = body.slice(0, -1);
+    const tail = body.at(-1);
+    if ((tail?.type === 'ExprStatement' || tail?.type === 'ImplicitReturn') && tail.expr?.type === 'IfExpr') body = [...body.slice(0, -1), { ...tail, type: 'ExprStatement', expr: ifOf(tail.expr) }];
+    return { ...br, body };
+  };
+  const ifOf = (e) => ({ ...e, then: branch(e.then), else: branch(e.else) });
+  return [...stmts.slice(0, at), { ...last, expr: ifOf(last.expr) }, ...stmts.slice(at + 1)];
+}
+
 // An \`over\` whose value is unused (\`unused\`, src/validate.js): its function's body run once an
 // element, as a plain loop, its replies discarded.
 export function genRustOverLoop(expr, typeEnv, I) {
@@ -2777,8 +2809,11 @@ export function genRustOverLoop(expr, typeEnv, I) {
   const param = fn.params?.[0];
   const loopEnv = new Set(typeEnv);
   const coll = genRustExpr(expr.collection, typeEnv);
+  // The loop's label: a \`return\` in its function ends this element's run (its value, which no one
+  // reads, evaluated for what it does), from a loop nested in it too.
+  const label = `'bv_over_${G.ctx.fnTempCounter++}`;
   lines.push(`${I}if let Some(_arr) = ${coll}.as_array().cloned() {`);
-  lines.push(`${I}    for (_ix, _el) in _arr.into_iter().enumerate() {`);
+  lines.push(`${I}    ${label}: for (_ix, _el) in _arr.into_iter().enumerate() {`);
   if (param && hasType(param)) {
     lines.push(`${I}        let ${rustIdent(param.name)}: ${rustType(envTypeOf(param))} = ${convertFromValue('_el.clone()', envTypeOf(param))};`);
     loopEnv.add(param.name);
@@ -2791,10 +2826,12 @@ export function genRustOverLoop(expr, typeEnv, I) {
     lines.push(`${I}        let ${rustIdent(ixParam.name)}: ${rustType('Integer')} = ${convertFromValue('json!(_ix as i64)', 'Integer')};`);
     loopEnv.add(ixParam.name);
   }
-  const stmts = fn.body.map(b => b.type === 'ImplicitReturn' ? { type: 'ExprStatement', expr: b.expr } : b);
+  // An \`if\` a branch of which returns stays one, its returns the loop's \`continue\`.
+  const stmts = fn.body.map(b => (b.type === 'ImplicitReturn' && !(b.expr?.type === 'IfExpr' && isRustGuardIf(b.expr)) ? { type: 'ExprStatement', expr: b.expr } : b));
+  const nextElement = (fields, env) => `{ ${(fields || []).map(f => `let _ = ${genRustExpr(f.expr, env)}; `).join('')}continue ${label} }`;
   // An element typed with a class of this file holds an instance: calls on it go to it
   // (spawnedClassOf).
-  lines.push(...inRustBranchScope(() => genRustWhileBody(stmts, loopEnv, `${I}    `, null, 'return')));
+  lines.push(...inRustBranchScope(() => genRustWhileBody(stmts, loopEnv, `${I}    `, nextElement, '')));
   lines.push(`${I}    }`);
   lines.push(`${I}}`);
   return lines;
@@ -2863,6 +2900,9 @@ function genRustStatementLine(s, typeEnv, I, makeRetExpr, retKeyword, lines) {
     genRustDestructureAssign(s, typeEnv, {}, `${I}    `, lines, 0, new Map());
   } else if (s.type === 'ListDestructure') {
     lines.push(genRustListDestructure(s, typeEnv, `${I}    `));
+  } else if (s.type === 'LaunchStatement') {
+    // As in a body: sent, not waited for.
+    lines.push(`${I}    let _ = ${genRustFnCallExpr(s.call, typeEnv)};`);
   } else {
     throw new Error(`rust: a '${s.type}' statement in a loop's body has no code`);
   }
@@ -2931,14 +2971,6 @@ function buildWhileGuardBlock(ifExpr, typeEnv, indent, makeRetExpr, retKeyword) 
 // `#label`                → `break 'lbl_<name>_<n>;`
 // `if cond #label`        → `if cond { break 'lbl_<name>_<n>; }`
 
-function lookupCatchRsLabel(brevityName) {
-  const stack = G.ctx.catchLabelStack || [];
-  for (let i = stack.length - 1; i >= 0; i--) {
-    if (stack[i].brevityName === brevityName) return stack[i].rsLabel;
-  }
-  throw new Error(`Label ${brevityName} is not in scope`);
-}
-
 function ifContainsLabelExitRs(node) {
   if (!node) return false;
   if (node.type === 'LabelInvoke') return true;
@@ -2963,13 +2995,15 @@ function genRustCatchStatement(catchExpr, typeEnv, I) {
   const safeName = catchExpr.label.replace(/[^a-zA-Z0-9]/g, '');
   const rsLabel = `lbl_${safeName}_${idx}`;
   G.ctx.catchLabelStack.push({ brevityName: catchExpr.label, rsLabel });
-  const lines = [`${I}'${rsLabel}: {`];
-  for (const s of catchExpr.body) {
-    lines.push(genRustCatchBodyStmt(s, typeEnv, I + '    '));
-  }
-  lines.push(`${I}}`);
+  const lines = [`${I}'${rsLabel}: {`, genRustCatchLines(catchExpr.body, typeEnv, I + '    '), `${I}}`];
   G.ctx.catchLabelStack.pop();
   return lines.join('\n');
+}
+
+// A \`catch\`'s lines, or a branch's in it, are a body's, analysed together (a lambda bound on one
+// and called on another), the label's exit among them (tryGenRustCatchOrLabelStmt).
+function genRustCatchLines(body, typeEnv, I) {
+  return genRustLocals(body, typeEnv, analyzeFunctions(body, new Set()), findMutableVars(body), I, undefined, G.ctx.makeRetExpr, G.ctx.enclosingLocals || { childActorRefs: new Map() });
 }
 
 export function genRustCatchBodyStmt(s, typeEnv, I) {
@@ -2993,36 +3027,8 @@ export function genRustCatchBodyStmt(s, typeEnv, I) {
     return genRustWhileStatement(s, typeEnv, I, G.ctx.makeRetExpr || null);
   }
   if (s.type === 'BareTypeDecl') return '';
-  if (s.type === 'RefDecl') {
-    const val = s.value ? genRustExpr(s.value, typeEnv) : 'Value::Null';
-    const t = s.ty ?? inferLiteralType(s.value);
-    const k = G.ctx.stateVarNames.has(s.name) ? stateKey(s.name) : s.name;
-    return `${I}${storeInsert(rsStore(s.name), k, forceJsonWrap(toJsonValue(val, t)))}`;
-  }
-  if (s.type === 'StateAssign') {
-    const val = genRustExpr(s.value, typeEnv);
-    const t = inferLiteralType(s.value);
-    return `${I}${cellInsert(s.name, val, t)}`;
-  }
-  if (s.type === 'SetStatement') {
-    const val = genRustExpr(s.value, typeEnv);
-    const t = rustNameTy(s) || inferLiteralType(s.value);
-    const sk = G.ctx.stateVarNames.has(s.name) ? stateKey(s.name) : s.name;
-    return `${I}${storeInsert(rsStore(s.name), sk, forceJsonWrap(toJsonValue(val, t)))}`;
-  }
-  if (s.type === 'ActorSetStatement') return `${I}${genRustActorSet(s, typeEnv, G.ctx.enclosingLocals)}`;
-  if (isBind(s)) {
-    let val = genRustExpr(s.value, typeEnv);
-    if ((bindTy(s) === 'Text' || bindTy(s) === 'Blob') && s.value.type === 'StringLiteral') val += bindTy(s) === 'Blob' ? '.bv_bytes()' : '.to_string()';
-    return `${I}let ${rustIdent(s.name)}: ${rustType(bindTy(s))} = ${val};`;
-  }
-  if (s.type === 'ExprStatement') {
-    return `${I}${genRustExpr(s.expr, typeEnv)};`;
-  }
-  if (s.type === 'ImplicitReturn') {
-    return `${I}let _ = ${genRustExpr(s.expr, typeEnv)};`;
-  }
-  throw new Error(`Rust catch body: unsupported statement ${s.type}`);
+  // Any other line as a body's is.
+  return genRustBodyStatement(s, typeEnv, I);
 }
 
 function genRustIfWithLabelExit(ifExpr, typeEnv, I) {
@@ -3044,9 +3050,7 @@ function genRustIfWithLabelExit(ifExpr, typeEnv, I) {
 
 function genRustBranchAsStmts(branch, typeEnv, I) {
   if (!branch) return '';
-  if (branch.body) {
-    return branch.body.map(s => genRustCatchBodyStmt(s, typeEnv, I)).join('\n');
-  }
+  if (branch.body) return inRustBranchScope(() => genRustCatchLines(branch.body, typeEnv, I));
   if (branch.expr) {
     if (branch.expr.type === 'LabelInvoke') {
       const entry = (G.ctx.catchLabelStack || []).slice().reverse().find(e => e.brevityName === branch.expr.label);
@@ -3093,20 +3097,12 @@ export function genRustValueCatchExpr(catchExpr, typeEnv, targetType = null) {
   const rsLabel = `lbl_${safeName}_${idx}`;
   G.ctx.catchLabelStack.push({ brevityName: catchExpr.label, rsLabel, targetType });
   const body = catchExpr.body;
-  const lines = [`'${rsLabel}: {`];
-  const last = body.length - 1;
-  for (let i = 0; i < body.length; i++) {
-    const s = body[i];
-    if (i === last && s.type === 'ImplicitReturn' &&
-        !(s.expr?.type === 'IfExpr' && ifContainsLabelExitRs(s.expr)) &&
-        s.expr?.type !== 'LabelInvoke' && s.expr?.type !== 'CatchExpr') {
-      const raw = genRustExpr(s.expr, typeEnv);
-      const tail = coerceToCatchType(raw, s.expr, typeEnv, targetType);
-      lines.push(`    ${tail}`);
-    } else {
-      lines.push(genRustCatchBodyStmt(s, typeEnv, '    '));
-    }
-  }
+  // Its lines but its last are a body's; the last, a value, is the catch's.
+  const s = body.at(-1);
+  const valued = s?.type === 'ImplicitReturn' && !(s.expr?.type === 'IfExpr' && ifContainsLabelExitRs(s.expr))
+    && s.expr?.type !== 'LabelInvoke' && s.expr?.type !== 'CatchExpr';
+  const lines = [`'${rsLabel}: {`, genRustCatchLines(valued ? body.slice(0, -1) : body, typeEnv, '    ')];
+  if (valued) lines.push(`    ${coerceToCatchType(genRustExpr(s.expr, typeEnv), s.expr, typeEnv, targetType)}`);
   lines.push('}');
   G.ctx.catchLabelStack.pop();
   return lines.join('\n');
@@ -3123,10 +3119,8 @@ function tryGenRustCatchOrLabelStmt(s, typeEnv, I) {
       if (!s.expr.isVoid && s.type === 'ImplicitReturn') return null;
       return genRustCatchStatement(s.expr, typeEnv, I);
     }
-    if (s.expr?.type === 'LabelInvoke') {
-      const rsLabel = lookupCatchRsLabel(s.expr.label);
-      return `${I}break '${rsLabel};`;
-    }
+    // A label's exit, its value carried to its \`catch\`.
+    if (s.expr?.type === 'LabelInvoke') return genRustCatchBodyStmt(s, typeEnv, I);
     if (s.expr?.type === 'IfExpr' && ifContainsLabelExitRs(s.expr)) {
       return genRustIfWithLabelExit(s.expr, typeEnv, I);
     }
@@ -3201,6 +3195,8 @@ function genRustIfStatementLines(branch, typeEnv, I) {
       // A statement `if` has no value: its branch's last expression runs for its effect.
       if (s.expr.type === 'IfExpr') {
         lines.push(genRustIfStatement(s.expr, typeEnv, I));
+      } else if (s.expr.type === 'CatchExpr') {
+        lines.push(genRustCatchStatement(s.expr, typeEnv, I));
       } else {
         // A discarded call's reply isn't taken apart (`.one()` would panic on none).
         lines.push(`${I}${genRustExpr(s.expr, typeEnv).replace(/\.one\(\)$/, '')};`);

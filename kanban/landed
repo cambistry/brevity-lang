@@ -949,3 +949,4 @@ fix-erlang-runs-the-statements-after-a-guard-before-it
 rust-fails-two-of-the-reply-shape-tests
 retire-the-reply-shape-matrix-for-targeted-tests
 every-name-and-call-has-its-type
+a-body-ends-alike-on-every-target

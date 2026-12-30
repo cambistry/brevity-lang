@@ -635,60 +635,62 @@ function genRustLambdaArms(start, privateFns, earlier = []) {
       };
       const locals = genRustLocals(fnNode.body, capTypeEnv, functionAnalysis, mutableVars, '                ', privateFns, lambdaRetExpr);
       if (locals) lambdaLines.push(locals);
+      // A guard (an early `return`, a writer's `return self` in a lone `if`): an early-return
+      // `if cond { re = ...; handled = true; return (re, ty_re, handled); }`, before the reply.
+      const I = '                ';
+
+      function makeReturnFromFields(fields, env = capTypeEnv) {
+        const refNames = lambdaCells;
+        const reBody = genRustReBody(fields, env, refNames);
+        // Tagged as a plain return's is.
+        const ty = genRustTyBody(fields, env, refNames);
+        return `re = Some(${reBody}); ${ty ? `ty_re = Some(${ty}); ` : ''}handled = true; return (re, ty_re, handled);`;
+      }
+
+      const genBranchLines = (branchBody, branchIndent) => inRustBranchScope(() => {
+        const out = [];
+        const env = new Set(capTypeEnv);
+        for (const bs of branchBody) {
+          if (bs.type === 'ImplicitReturn' && bs.expr?.type === 'IfExpr' && isRustGuardIf(bs.expr)) {
+            out.push(genGuardBlock(bs.expr, branchIndent));
+          } else if (bs.type === 'Return') {
+            out.push(`${branchIndent}${makeReturnFromFields(bs.fields, env)}`);
+          } else if (bs.type === 'Assign') {
+            out.push(genRustBranchBind(bs, env, branchIndent));
+          } else {
+            // Any other statement (a write, a send, a reply taken apart): as in a body.
+            genRustWhileStatementLine(bs, env, branchIndent.slice(4), null, 'return', out);
+          }
+        }
+        return out.join('\n');
+      });
+
+      function genGuardBlock(ifExpr, blockIndent) {
+        const bI = blockIndent;
+        const bII = bI + '    ';
+        const cond = genRustCondition(ifExpr.cond, capTypeEnv, {});
+        const thenLines = genBranchLines(ifExpr.then?.body || [], bII);
+        let elseSection = '';
+        if (ifExpr.else) {
+          if (ifExpr.else.type === 'IfExpr') {
+            elseSection = ` else {\n${genGuardBlock(ifExpr.else, bII)}\n${bI}}`;
+          } else if (ifExpr.else.body) {
+            const elseLines = genBranchLines(ifExpr.else.body, bII);
+            elseSection = ` else {\n${elseLines}\n${bI}}`;
+          }
+        }
+        return `${bI}if ${cond} {\n${thenLines}\n${bI}}${elseSection}`;
+      }
+
       if (reply) {
+        for (const g of guards) lambdaLines.push(genGuardBlock(g.expr, I));
         const refNames = lambdaCells;
         lambdaLines.push(`                re = Some(${genRustReBody(reply.fields, capTypeEnv, refNames)});`);
         const ty = genRustTyBody(reply.fields, capTypeEnv, refNames);
         if (ty) lambdaLines.push(`                ty_re = Some(${ty});`);
       } else if (guards.length > 0) {
-        // Conditional-return lambda: emit early-return `if cond { re = ...; handled = true; return (re, ty_re, handled); }`
-        // chains for each guard, then a fallthrough using the terminal Return node.
+        // Then a fallthrough using the terminal Return node.
         const termReturn = fnNode.body.find(s => s.type === 'Return');
-        const I = '                ';
-
-        function makeReturnFromFields(fields, env = capTypeEnv) {
-          const refNames = lambdaCells;
-          const reBody = genRustReBody(fields, env, refNames);
-          // Tagged as a plain return's is.
-          const ty = genRustTyBody(fields, env, refNames);
-          return `re = Some(${reBody}); ${ty ? `ty_re = Some(${ty}); ` : ''}handled = true; return (re, ty_re, handled);`;
-        }
-
-        const genBranchLines = (branchBody, branchIndent) => inRustBranchScope(() => {
-          const out = [];
-          const env = new Set(capTypeEnv);
-          for (const bs of branchBody) {
-            if (bs.type === 'ImplicitReturn' && bs.expr?.type === 'IfExpr' && isRustGuardIf(bs.expr)) {
-              out.push(genGuardBlock(bs.expr, branchIndent));
-            } else if (bs.type === 'Return') {
-              out.push(`${branchIndent}${makeReturnFromFields(bs.fields, env)}`);
-            } else if (bs.type === 'Assign') {
-              out.push(genRustBranchBind(bs, env, branchIndent));
-            } else {
-              // Any other statement (a write, a send, a reply taken apart): as in a body.
-              genRustWhileStatementLine(bs, env, branchIndent.slice(4), null, 'return', out);
-            }
-          }
-          return out.join('\n');
-        });
-
-        function genGuardBlock(ifExpr, blockIndent) {
-          const bI = blockIndent;
-          const bII = bI + '    ';
-          const cond = genRustCondition(ifExpr.cond, capTypeEnv, {});
-          const thenLines = genBranchLines(ifExpr.then?.body || [], bII);
-          let elseSection = '';
-          if (ifExpr.else) {
-            if (ifExpr.else.type === 'IfExpr') {
-              elseSection = ` else {\n${genGuardBlock(ifExpr.else, bII)}\n${bI}}`;
-            } else if (ifExpr.else.body) {
-              const elseLines = genBranchLines(ifExpr.else.body, bII);
-              elseSection = ` else {\n${elseLines}\n${bI}}`;
-            }
-          }
-          return `${bI}if ${cond} {\n${thenLines}\n${bI}}${elseSection}`;
-        }
-
         for (const g of guards) {
           lambdaLines.push(genGuardBlock(g.expr, I));
         }

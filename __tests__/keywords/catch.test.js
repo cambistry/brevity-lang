@@ -197,6 +197,102 @@ describe('catch — runtime', () => {
       }
       return :x, :y
     end @nestedBlockLabels
+
+    \ A catch's body is a body: a rebind, a reply taken apart, a launch, an over written last.
+    n *Integer = 0
+    bump. = { n <- n + 1 }
+    pair = () -> { return 1, k: 2 }
+    pairJ = () -> { return 3, j: 4 }
+    @bodyLines! = (m Integer) -->
+      catch #a {
+        x = m
+        if (m > 9) #a
+        x = x + 1
+        a, :k = pair()
+        n <- x + a + k
+        bump...
+        over([10, 20]) (e Integer) -> { n <- n + e }
+      }
+      repeat while (n < m + 35) __tick__()
+      return n
+    end @bodyLines!
+
+    \ The same in a branch, a loop's body, an over's function and a lambda.
+    @bodyPlaces! = (m Integer) -->
+      n <- 0
+      if (m > 0) {
+        catch #a {
+          a, :k = pair()
+          x = a
+          x = x + k
+          n <- n + x
+        }
+      }
+      i *Integer = 0
+      repeat while (i < m) {
+        i <- i + 1
+        catch #a {
+          a, :k = pair()
+          n <- n + a + k
+        }
+      }
+      over([1, 2]) (e Integer) -> {
+        catch #a {
+          a, :k = pair()
+          x = a + e
+          n <- n + x
+        }
+      }
+      f! = (b Boolean) -> {
+        catch #a {
+          if (b) #a
+          a, :k = pair()
+          n <- n + a + k
+        }
+      }
+      f!(false)
+      return n
+    end @bodyPlaces!
+
+    \ A value catch's lines but its value, and a branch of an if holding the exit.
+    @bodyValue! = (m Integer) -->
+      n <- 0
+      r Integer = catch #a {
+        x = m
+        if (m > 9) {
+          b, :j = pairJ()
+          #a(b + j)
+        }
+        x = x + 1
+        a, :k = pair()
+        bump...
+        x + a + k
+      }
+      repeat while (m < 10 and n < 1) __tick__()
+      return r + n
+    end @bodyValue!
+
+    \ A lambda bound in a value catch's lines, and in a branch holding the exit, called after.
+    @lambdas! = (m Integer) -->
+      n <- 0
+      r Integer = catch #a {
+        h = (j Integer) -> j * 10
+        y = h(1)
+        if (m > 9) #a(y)
+        x = h(m)
+        x
+      }
+      catch #b {
+        if (m > 1) {
+          g = (j Integer) -> j + 100
+          x = g(m)
+          n <- x
+          #b
+        }
+        n <- 1
+      }
+      return r + n
+    end @lambdas!
   `;
 
   // ═══════════════════════════════════════════════════════════════════════════════
@@ -328,6 +424,40 @@ describe('catch — runtime', () => {
     await expectBehavior(script,
       { input: { id: '5', op: 'blockValueCarrying', fr: 'c' } },
       { output: { id: '5', 'ty': { result: 'Integer' }, re: { result: 42 }, to: 'c' } });
+  });
+
+  it("a catch's body binds, rebinds, takes a reply apart, launches and runs an over as a body does", async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: { 'bodyLines!': 3 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '1', re: 38, ty: 'Integer', to: 'c' } },
+    );
+  });
+
+  it("so does one in a branch, a loop's body, an over's function and a lambda", async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: { 'bodyPlaces!': 2 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '1', re: 17, ty: 'Integer', to: 'c' } },
+    );
+  });
+
+  it("so do a value catch's lines but its last, and a branch holding the exit", async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: { 'bodyValue!': 3 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '1', re: 8, ty: 'Integer', to: 'c' } },
+      { input: { id: '2', op: { 'bodyValue!': 10 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '2', re: 7, ty: 'Integer', to: 'c' } },
+    );
+  });
+
+  it("a lambda bound in a value catch's lines, or a branch holding the exit, is called after", async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: { 'lambdas!': 3 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '1', re: 133, ty: 'Integer', to: 'c' } },
+      { input: { id: '2', op: { 'lambdas!': 1 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '2', re: 11, ty: 'Integer', to: 'c' } },
+      { input: { id: '3', op: { 'lambdas!': 10 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '3', re: 120, ty: 'Integer', to: 'c' } },
+    );
   });
 
   it('catch — Phase 4: block-label syntax — nested block labels support multi-level exit', async () => {

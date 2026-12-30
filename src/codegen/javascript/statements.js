@@ -15,6 +15,16 @@ import {
 import { isRemoteNew } from '../../call_to.js';
 import { declaredBind } from '../../ast.js';
 
+// A launch of the actor's own function (`g...`, `note(k)...`): sent to itself, not waited for.
+function genLaunch(ctx, s, indent) {
+  const call = s.call;
+  const genArg = arg => CALL_LIKE.has(arg.type) ? jsOne(ctx, arg, '_') : genExpr(ctx, arg);
+  const op = call.args.length === 0
+    ? `"${wireLabel(call.callee.name)}"`
+    : `[[${call.args.map(genArg).join(', ')}], "${wireLabel(call.callee.name)}"]`;
+  return `\n${indent}this.#selfSend(${op}, ${selfScope(ctx, s)}, ${call.args.at(-1)?.type === 'NamedArgsBag'});`;
+}
+
 // Escape a string for use inside a #<...> wire address.
 // Subscribe call-site codegen. `c.x.subscribe |v| { ... }` posts
 // op:"$sub" to c's address, with the member `x` appended to the `to`
@@ -284,107 +294,110 @@ export function genFunctionBodyCode(ctx, params, body, declaredReturnType = null
   const counters = { ifIdx: 0 };
   let _lastTypedName = null;
   let _lastSetName = null;
-  for (const s of body) {
+  // A void \`catch\` in this body writes its lines with this (genCatchStatement), but for a value
+  // line, which a function's body returns.
+  const functionBodyLine = (s) => {
+    let out = '';
     // Value-carrying catch in assignment / function-tail positions — emit
     // a hoisted JS local, run the labeled block, then thread the result.
     if (s.type === 'Assign' && s.value?.type === 'CatchExpr' && !s.value.isVoid) {
       _lastTypedName = s.name;
       _lastSetName = null;
       const tmp = `_catch_r${ctx.catchLabelCounter}`;
-      code += genCatchValueIntoTemp(ctx, s.value, '  ', counters, tmp);
-      code += `\n  const ${jsIdent(s.name)} = ${tmp};`;
+      out += genCatchValueIntoTemp(ctx, s.value, '  ', counters, tmp);
+      out += `\n  const ${jsIdent(s.name)} = ${tmp};`;
       ctx.ssaScope?.set(s.name, jsIdent(s.name));
-      continue;
+      return out;
     }
     if (s.type === 'ImplicitReturn' && s.expr?.type === 'CatchExpr' && !s.expr.isVoid) {
       _lastTypedName = null;
       _lastSetName = null;
       const tmp = `_catch_r${ctx.catchLabelCounter}`;
-      code += genCatchValueIntoTemp(ctx, s.expr, '  ', counters, tmp);
-      code += `\n  return ${genOneHeld(tmp, s.slotTag)};`;
-      continue;
+      out += genCatchValueIntoTemp(ctx, s.expr, '  ', counters, tmp);
+      out += `\n  return ${genOneHeld(tmp, s.slotTag)};`;
+      return out;
     }
     const catchCode = tryGenCatchOrLabelStmt(ctx, s, '  ', counters);
     if (catchCode !== null) {
       _lastTypedName = null;
       _lastSetName = null;
-      code += catchCode;
-      continue;
+      out += catchCode;
+      return out;
     }
     if (s.type === 'BareTypeDecl') {
-      continue; // no JS output — type annotation only
+      return out; // no JS output — type annotation only
     } else if (s.type === 'RefDecl') {
       _lastTypedName = null;
       _lastSetName = null;
       const rhs = s.value ? genExpr(ctx, s.value) : 'undefined';
-      code += `\n  const ${jsIdent(s.name)} = {value: ${rhs}};`;
+      out += `\n  const ${jsIdent(s.name)} = {value: ${rhs}};`;
     } else if (s.type === 'SetStatement') {
       _lastTypedName = null;
       _lastSetName = s.name;
       if (ctx.stateVarNames.has(s.name)) {
-        code += `\n  this.#${stateKey(s.name)} = ${genSetValue(ctx, s)};`;
+        out += `\n  this.#${stateKey(s.name)} = ${genSetValue(ctx, s)};`;
       } else {
-        code += `\n  ${s.name}.value = ${genSetValue(ctx, s)};`;
+        out += `\n  ${s.name}.value = ${genSetValue(ctx, s)};`;
       }
     } else if (s.type === 'ListDestructure') {
       _lastTypedName = null;
       _lastSetName = null;
-      code += genListDestructureAssign(ctx, s, _ldIdx++, '  ');
+      out += genListDestructureAssign(ctx, s, _ldIdx++, '  ');
     } else if (s.type === 'Assign') {
       _lastTypedName = s.name;
       _lastSetName = null;
-      code += genBindStmt(ctx, s, emitBinding, '  ', counters);
+      out += genBindStmt(ctx, s, emitBinding, '  ', counters);
     } else if (s.type === 'DestructureAssign') {
       _lastTypedName = null;
       _lastSetName = null;
       const source = destructureSource(ctx, s);
       if (source !== null) {
         const tmp = `_r${_tmpIdx++}`;
-        code += `\n  const ${tmp} = ${source.code};`;
-        code += genDestructureAssign(ctx, s, tmp, '  ', source.slots);
+        out += `\n  const ${tmp} = ${source.code};`;
+        out += genDestructureAssign(ctx, s, tmp, '  ', source.slots);
       } else {
-        code += genDestructureAssign(ctx, s, undefined, '  ');
+        out += genDestructureAssign(ctx, s, undefined, '  ');
       }
     } else if (s.type === 'StateAssign') {
       _lastTypedName = null;
       _lastSetName = null;
-      code += `\n  this.#${stateKey(s.name)} = ${genExpr(ctx, s.value)};`;
+      out += `\n  this.#${stateKey(s.name)} = ${genExpr(ctx, s.value)};`;
     } else if (s.type === 'WhileStatement') {
       _lastTypedName = null;
       _lastSetName = null;
-      code += genWhileStatement(ctx, s, '  ', counters);
+      out += genWhileStatement(ctx, s, '  ', counters);
     } else if ((s.type === 'ExprStatement' || s.type === 'ImplicitReturn') && s.expr?.type === 'SubscribeCall') {
       _lastTypedName = null;
       _lastSetName = null;
-      code += genSubscribeCall(ctx, s.expr);
+      out += genSubscribeCall(ctx, s.expr);
     } else if (s.type === 'ExprStatement' && s.expr?.type === 'IfExpr') {
       _lastTypedName = null;
       _lastSetName = null;
-      code += genStatementIf(ctx, s.expr, '  ');
+      out += genStatementIf(ctx, s.expr, '  ');
     } else if (s.type === 'ExprStatement') {
       // A statement call waits, unless it's launched.
       _lastTypedName = null;
       _lastSetName = null;
-      code += `\n  await ${genExpr(ctx, s.expr)};`;
+      out += `\n  await ${genExpr(ctx, s.expr)};`;
     } else if (s.type === 'Return' || s.type === 'Reply') {
       // A reply settled into the body (a typed `!` function's final write, src/writer_body.js)
       // returns as `return` does.
       _lastTypedName = null;
       _lastSetName = null;
-      code += `\n  return ${genPackedReturn(ctx, s.fields, s.forwardFields)};`;
+      out += `\n  return ${genPackedReturn(ctx, s.fields, s.forwardFields)};`;
     } else if (s.type === 'ImplicitReturn') {
       _lastTypedName = null;
       _lastSetName = null;
       if (s.expr.type === 'IfExpr') {
         const tmpVar = `_if${counters.ifIdx++}`;
         const chainCode = genIfChain(ctx, s.expr, tmpVar).replace(/\n {8}/g, '\n  ');
-        code += `\n  let ${tmpVar} = null;\n  ${chainCode}`;
+        out += `\n  let ${tmpVar} = null;\n  ${chainCode}`;
         // The body's tail is its value; a branch that returns has returned.
         if (!hasBlockBodies(s.expr) || s === body[body.length - 1]) {
-          code += `\n  return ${genOneHeld(tmpVar, s.slotTag)};`;
+          out += `\n  return ${genOneHeld(tmpVar, s.slotTag)};`;
         }
       } else if (declaredReturnType === '.') {
-        code += `\n  ${genExpr(ctx, s.expr)};`;
+        out += `\n  ${genExpr(ctx, s.expr)};`;
       } else {
         const exprCode = genExpr(ctx, s.expr);
         const isChildSend = exprCode.includes('this.#childSend');
@@ -394,25 +407,35 @@ export function genFunctionBodyCode(ctx, params, body, declaredReturnType = null
         // assignment context, extract its single positional value.
         if (isChildSend && s.expr.type === 'DotCallExpr') {
           const key = JSON.stringify(s.expr.method);
-          code += `\n  return ${genOneHeld(`BvObject.one(BvObject.pack(await ${exprCode}), ${key})`, s.slotTag)};`;
+          out += `\n  return ${genOneHeld(`BvObject.one(BvObject.pack(await ${exprCode}), ${key})`, s.slotTag)};`;
         } else if (s.expr.type === 'DotCallExpr' && exprCode.startsWith('this.#send(')) {
           // Another actor's reply is the value, as it is a function's.
-          code += `\n  return BvObject.pack(await ${exprCode});`;
+          out += `\n  return BvObject.pack(await ${exprCode});`;
         } else if (s.expr.type === 'FunctionCallExpr' && (exprCode.startsWith('BvObject.pack(') || /^\(typeof [\w$]+ === 'string' \? BvObject\.pack\(/.test(exprCode))) {
           // A call's code that is already its reply (one of the actor's functions, a function
           // held in a local): the value, as it is.
-          code += `\n  return ${exprCode};`;
+          out += `\n  return ${exprCode};`;
         } else {
-          code += `\n  return ${genOneHeld(`${needsAwait ? 'await ' : ''}${exprCode}`, s.slotTag)};`;
+          out += `\n  return ${genOneHeld(`${needsAwait ? 'await ' : ''}${exprCode}`, s.slotTag)};`;
         }
       }
     } else if (s.type === 'ActorFieldSet' || s.type === 'ActorSetStatement') {
       _lastTypedName = null;
       _lastSetName = null;
       const set = s.type === 'ActorFieldSet' ? genActorFieldSet(ctx, s) : genActorSet(ctx, s);
-      code += set.replace(/\n {8}/g, '\n  ');
+      out += set.replace(/\n {8}/g, '\n  ');
+    } else if (s.type === 'LaunchStatement') {
+      _lastTypedName = null;
+      _lastSetName = null;
+      out += genLaunch(ctx, s, '  ');
+    } else {
+      throw new Error(`internal: js has no code for a lambda's '${s.type}'`);
     }
-  }
+    return out;
+  };
+  const savedLine = ctx.bodyLine;
+  ctx.bodyLine = { line: functionBodyLine, takes: (s) => s.type !== 'ImplicitReturn', scope: bindingCtx.scope };
+  try { for (const s of body) code += functionBodyLine(s); } finally { ctx.bodyLine = savedLine; }
   if (declaredReturnType !== '.' && declaredReturnType !== '()') {
     // A body's value is its tail (\`ImplicitReturn\`), which the front end ends every body with.
     if (_lastTypedName !== null || _lastSetName !== null) {
@@ -549,12 +572,7 @@ function genIfBlockStatements(ctx, body, tmpVar, tuple) {
     } else if (s.type === 'LaunchStatement') {
       // A launch of the actor's own function, as in a body: sent, not waited for.
       lastTypedName = null;
-      const call = s.call;
-      const genArg = arg => CALL_LIKE.has(arg.type) ? jsOne(ctx, arg, '_') : genExpr(ctx, arg);
-      const op = call.args.length === 0
-        ? `"${wireLabel(call.callee.name)}"`
-        : `[[${call.args.map(genArg).join(', ')}], "${wireLabel(call.callee.name)}"]`;
-      code += `\n        this.#selfSend(${op}, ${selfScope(ctx, s)}, ${call.args.at(-1)?.type === 'NamedArgsBag'});`;
+      code += genLaunch(ctx, s, '        ');
     } else {
       throw new Error(`An if block can't hold a ${s.type} statement`);
     }
@@ -825,8 +843,10 @@ export function genLocals(ctx, body, declared) {
     if (s.type === 'Assign' && ctx.actorNames.has(classNameOf(bindTy(s))))
       ctx.childActorVars.set(s.name, false);
   }
-  const stmts = body.filter(s => s.type === 'Assign' || s.type === 'DestructureAssign' || s.type === 'ListDestructure' || s.type === 'StateAssign' || s.type === 'WhileStatement' || s.type === 'RefDecl' || s.type === 'SetStatement' || s.type === 'ActorSetStatement' || s.type === 'ActorFieldSet' || s.type === 'ExprStatement' || s.type === 'EntryReplay' || s.type === 'LaunchStatement' || (s.type === 'ImplicitReturn' && s.expr?.type === 'IfExpr' && hasBlockBodies(s.expr)) || (s.type === 'ImplicitReturn' && (s.expr?.type === 'CatchExpr' || s.expr?.type === 'LabelInvoke')) || (s.type === 'ImplicitReturn' && s.expr?.type === 'IfExpr' && ifContainsLabelExit(s.expr)));
-  const result = stmts.map(s => {
+  const takes = (s) => s.type === 'Assign' || s.type === 'DestructureAssign' || s.type === 'ListDestructure' || s.type === 'StateAssign' || s.type === 'WhileStatement' || s.type === 'RefDecl' || s.type === 'SetStatement' || s.type === 'ActorSetStatement' || s.type === 'ActorFieldSet' || s.type === 'ExprStatement' || s.type === 'EntryReplay' || s.type === 'LaunchStatement' || (s.type === 'ImplicitReturn' && s.expr?.type === 'IfExpr' && hasBlockBodies(s.expr)) || (s.type === 'ImplicitReturn' && (s.expr?.type === 'CatchExpr' || s.expr?.type === 'LabelInvoke')) || (s.type === 'ImplicitReturn' && s.expr?.type === 'IfExpr' && ifContainsLabelExit(s.expr));
+  const stmts = body.filter(takes);
+  // A void \`catch\` in this body writes its lines with this (genCatchStatement): a body's lines.
+  const localsLine = (s) => {
     // Value-carrying catch on RHS of (Typed)Assign — emit hoisted local first.
     if (s.type === 'Assign' && s.value?.type === 'CatchExpr' && !s.value.isVoid) {
       const tmp = `_catch_r${ctx.catchLabelCounter}`;
@@ -882,12 +902,7 @@ export function genLocals(ctx, body, declared) {
       return `\n        ${needsAwait ? 'await ' : ''}${code};`;
     }
     if (s.type === 'LaunchStatement') {
-      const call = s.call;
-      const genArg = arg => CALL_LIKE.has(arg.type) ? jsOne(ctx, arg, '_') : genExpr(ctx, arg);
-      const op = call.args.length === 0
-        ? `"${wireLabel(call.callee.name)}"`
-        : `[[${call.args.map(genArg).join(', ')}], "${wireLabel(call.callee.name)}"]`;
-      return `\n        this.#selfSend(${op}, ${selfScope(ctx, s)}, ${call.args.at(-1)?.type === 'NamedArgsBag'});`;
+      return genLaunch(ctx, s, '        ');
     }
     if (s.type === 'WhileStatement') {
       return genWhileStatement(ctx, s, '        ', counters);
@@ -907,8 +922,10 @@ export function genLocals(ctx, body, declared) {
     // A lambda rebinding its name is a value (no handler of its own): its address.
     if (s.value.type === 'Function' && !s.value.overloadMode && seen(s.name)) return emitBinding(s.name, genExpr(ctx, s.value));
     return genBindStmt(ctx, s, emitBinding, '        ', counters);
-  }).join('');
-  return result;
+  };
+  const savedLine = ctx.bodyLine;
+  ctx.bodyLine = { line: localsLine, takes, scope: bindingCtx.scope };
+  try { return stmts.map(localsLine).join(''); } finally { ctx.bodyLine = savedLine; }
 }
 
 // A lambda bound to a name: a closure when it sets outer refs, else a handler of its own; a
@@ -1180,8 +1197,12 @@ function genIfStmtWithLabelExit(ctx, ifExpr, indent, counters) {
 function genBranchAsStmts(ctx, branch, indent, counters) {
   if (!branch) return '';
   if (branch.body) {
+    // A branch's lines are a body's (genCatchStatement's bodyLine), the names it binds its own.
+    const bodyLine = ctx.bodyLine;
+    const kept = bodyLine && ctx.ssaScope ? new Map(ctx.ssaScope) : null;
     let code = '';
-    for (const s of branch.body) code += genCatchBodyStmt(ctx, s, indent, counters);
+    for (const s of branch.body) code += bodyLine?.takes(s) ? bodyLine.line(s) : genCatchBodyStmt(ctx, s, indent, counters);
+    if (kept) { ctx.ssaScope.clear(); for (const [k, v] of kept) ctx.ssaScope.set(k, v); }
     return code;
   }
   if (branch.expr) {
@@ -1205,8 +1226,25 @@ export function genCatchStatement(ctx, catchExpr, indent, counters, resultVar = 
   ctx.catchLabelStack.push(entry);
   let body = '';
   const last = catchExpr.body.length - 1;
+  // One in a body is a body: its lines written as the body's are (genLocals), the names it binds
+  // its own.
+  // The line mints its names in its body's scope: the one read here (a branch's, say) while it runs,
+  // and both as they were after.
+  const bodyLine = ctx.bodyLine;
+  const here = ctx.ssaScope;
+  const kept = bodyLine ? new Map(bodyLine.scope) : null;
+  if (bodyLine && here && here !== bodyLine.scope) for (const [k, v] of here) bodyLine.scope.set(k, v);
+  if (bodyLine) ctx.ssaScope = bodyLine.scope;
   for (let i = 0; i < catchExpr.body.length; i++) {
-    body += genCatchBodyStmt(ctx, catchExpr.body[i], indent + '    ', counters, { isLast: i === last });
+    const st = catchExpr.body[i];
+    // A value one's last line is its value, the \`catch\`'s own.
+    const isValue = resultVar && i === last;
+    body += !isValue && bodyLine?.takes(st) ? bodyLine.line(st) : genCatchBodyStmt(ctx, st, indent + '    ', counters, { isLast: i === last });
+  }
+  if (bodyLine) {
+    bodyLine.scope.clear();
+    for (const [k, v] of kept) bodyLine.scope.set(k, v);
+    ctx.ssaScope = here;
   }
   ctx.catchLabelStack.pop();
   if (!entry.crossed) return `\n${indent}${jsName}: {${body.replace(/\n {2}/g, '\n')}\n${indent}}`;

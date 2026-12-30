@@ -21,7 +21,7 @@ import { NODE_KINDS } from './parser_types.js';
 import { classEncIn } from './receiver_classes.js';
 import { docReturnShapes } from './return_shapes.js';
 import { sortsByKey } from './list_methods.js';
-import { typeByRules, joinedType, joinBranchTypes, withoutNull, nullableElement, mapLiteralType, bodyValue, bodyTail, isSilentFn, fallsThroughLoneIf, endsSilent } from './type_infer.js';
+import { typeByRules, joinedType, joinBranchTypes, withoutNull, nullableElement, mapLiteralType, bodyValue, bodyTail, isSilentFn, fallsThroughLoneIf, fallsOutOfIf, endsSilent } from './type_infer.js';
 import { returnsOnlySelf } from './chains.js';
 import { assignable } from './assignable.js';
 import {
@@ -248,8 +248,9 @@ class Typer {
         // A last line's `v as T` gives a T.
         try { this.gives(ctx, tail.typeNameEnc !== undefined ? (this.expr(tail.expr, ctx), intern([tail.typeNameEnc])) : this.valueShape(tail.expr, ctx), tail.typeNameEnc !== undefined ? null : tail.expr); } catch (e) { if (!(e instanceof Recursion)) throw e; ctx.fn.recursed = true; }
       }
-      // A lone \`if\` written last gives no value: falling through it, the body replies \`()\`.
-      if (fallsThroughLoneIf(fn)) this.gives(ctx, intern([]), null);
+      // A lone \`if\` written last gives no value: falling through it, the body replies \`()\`; so
+      // does a path falling out of an \`if\` with an \`else\` a branch of which leaves.
+      if (fallsThroughLoneIf(fn) || fallsOutOfIf(fn)) this.gives(ctx, intern([]), null);
     }
     const declared = fn.declaredReturnEnc ?? fn.returnTypeEnc;
     const joined = (shapes) => (shapes.some(s => s === undefined) ? undefined

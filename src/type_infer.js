@@ -113,10 +113,12 @@ const branchesOf = (e) => (e?.type === 'IfExpr' ? [e.then, ...(e.else?.type === 
 
 // A declared reply that \`()\` isn't one of: a body falling through a lone \`if\` written last, which
 // gives no value, doesn't give it (notes/a-silent-tail-2026-12-28.md, 8).
-const refuseUndeclaredEmpty = (fn) => {
+// \`branch\`: the \`if\` has an \`else\`, and a branch of it ends on a statement with no value.
+const refuseUndeclaredEmpty = (fn, branch = false) => {
   const declared = fn.declaredReturnEnc ?? fn.returnTypeEnc;
   if (declared === undefined || declared === null || replyShapes(isShape(declared) ? declared : [declared]).some(sh => Array.isArray(sh) && sh.length === 0)) return;
   const name = typeof fn.name === 'string' ? `'${fn.name}'` : 'This function';
+  if (branch) throw new Error(`${name} declares its reply, and ends on an 'if' a branch of which gives no value: falling out of it, it replies '()'. Give that branch a value, or a 'return'`);
   throw new Error(`${name} declares its reply, and ends on an 'if' with no final 'else', which gives no value: falling through it, it replies '()'. Add an 'else', or a 'return' after the 'if'`);
 };
 
@@ -125,8 +127,54 @@ const refuseUndeclaredEmpty = (fn) => {
 // writer's, which replies itself. Decided here for the lowering below and the typer alike.
 export const fallsThroughLoneIf = (fn) => {
   const last = Array.isArray(fn?.body) ? fn.body.at(-1) : null;
-  return last?.type === 'ImplicitReturn' && loneIf(last.expr) && !isSilentFn(fn) && !(typeof fn.name === 'string' && fn.name.endsWith('!'));
+  return last?.type === 'ImplicitReturn' && loneIf(last.expr) && replies(fn);
 };
+
+// An \`if\` with an \`else\`, written as a body's value, a branch of which leaves (\`return\`, \`fail\`):
+// every other branch is given its \`return\` too, so the \`if\` is one whose every path replies, and
+// no target decides what a path falling out of it replies. A branch's value is returned (a bind's,
+// its bound value: notes/what-a-bind-evaluates-to-2026-12-06.md); one ending on a statement with no
+// value (a write, a lone \`if\`) returns \`()\`, as past a lone \`if\`; one ending on a silent call is
+// left as it is (a mix refused where it's typed).
+const exitsBody = (body) => ['Return', 'Reply', 'Fail'].includes(lastLine(body)?.type);
+const valueIf = (e) => e?.type === 'IfExpr' && !e.boolOp && !loneIf(e);
+const leavesSomewhere = (e) => branchesOf(e).some(br => Array.isArray(br.body)
+  && (exitsBody(br.body) || (bodyTail(br.body)?.type === 'ImplicitReturn' && valueIf(bodyTail(br.body).expr) && leavesSomewhere(bodyTail(br.body).expr))));
+const returnOf = (expr, line) => ({ type: 'Return', fields: [{ expr, type: null, positional: true }], ...(line !== undefined && { line }) });
+// What each branch is given, \`emptyPath\` saying of one that it returns \`()\` (a branch ending on
+// a statement with no value): \`apply\` false only asks.
+const branchReturns = (e, apply = true) => {
+  let emptyPath = false;
+  for (const br of branchesOf(e)) {
+    if (!Array.isArray(br.body)) {
+      if (br.expr && apply) { br.body = [returnOf(br.expr)]; delete br.expr; }
+      continue;
+    }
+    const body = br.body;
+    if (exitsBody(body) || endsSilent(body)) continue;
+    // Its value as the typer reads a branch's (valueBranch): its last line's, or a bind's.
+    const value = bodyValue(body);
+    if (value?.type === 'ImplicitReturn' && valueIf(value.expr)) { emptyPath = branchReturns(value.expr, apply) || emptyPath; continue; }
+    // A last line's \`v as T\`: its check is the line's own, left as it's written.
+    if (value?.typeNameEnc !== undefined) continue;
+    if (value && !(value.type === 'ImplicitReturn' && loneIf(value.expr))) { if (apply) body[body.indexOf(value)] = returnOf(value.expr, value.line); continue; }
+    const last = body.at(-1);
+    if (!value && last?.type === 'Assign' && typeof last.name === 'string') { if (apply) body[body.length - 1] = returnOf(last.value, last.line); continue; }
+    emptyPath = true;
+    if (apply) body.push({ type: 'Return', fields: [], tailValue: true });
+  }
+  return emptyPath;
+};
+const replies = (fn) => !isSilentFn(fn) && !(typeof fn?.name === 'string' && fn.name.endsWith('!'));
+// The \`if\` with an \`else\` a replying body ends on, a branch of which leaves: its every path is
+// given its reply (branchReturns).
+const leavingIf = (fn) => {
+  const last = Array.isArray(fn?.body) ? fn.body.at(-1) : null;
+  return last?.type === 'ImplicitReturn' && valueIf(last.expr) && leavesSomewhere(last.expr) && replies(fn) ? last.expr : null;
+};
+// Whether a path of that \`if\` falls out of it with no value, so the body replies \`()\` there:
+// decided here for the lowering below and the typer alike.
+export const fallsOutOfIf = (fn) => { const e = leavingIf(fn); return !!e && branchReturns(e, false); };
 
 export function lowerBodyValues(ast) {
   // \`declared\`: an actor's function, whose body ending on a statement with no value replies \`()\`,
@@ -144,9 +192,17 @@ export function lowerBodyValues(ast) {
       body.push(declared ? { type: 'Reply', fields: [], tailValue: true } : { type: 'Return', fields: [], tailValue: true });
       return;
     }
+    // An \`if\` with an \`else\`, written last, is the body's value: a branch of it ending on a
+    // statement with no value ends the body there, as past a lone \`if\`, so replies \`()\`.
+    if (leavingIf(fn)) {
+      if (fallsOutOfIf(fn)) refuseUndeclaredEmpty(fn, true);
+      branchReturns(last.expr);
+      return;
+    }
     if (bodyValue(body)) return;
     // An entry's write (\`c[k] <- v\`), lowered to its call, is marked a write (src/type_namespaces.js).
-    if (last?.type !== 'ExprStatement' || last.write || last.ellipsis || ADDED.has(last.expr?.type) || isSilentCall(last) || loneIf(last.expr)) {
+    // A void \`catch\` gives no value, as a lone \`if\` gives none.
+    if (last?.type !== 'ExprStatement' || last.write || last.ellipsis || ADDED.has(last.expr?.type) || isSilentCall(last) || loneIf(last.expr) || (last.expr?.type === 'CatchExpr' && last.expr.isVoid)) {
       // A writer replies itself, and a silent call ends a silent body (or one refused as unnamed).
       const writer = typeof fn.name === 'string' && fn.name.endsWith('!');
       if (declared && !writer && !endsSilent(body) && last?.type !== 'Return') body.push({ type: 'Reply', fields: [], tailValue: true });
