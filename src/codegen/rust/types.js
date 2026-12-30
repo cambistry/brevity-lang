@@ -1398,6 +1398,8 @@ fn bv_dyn(v: Value, t: Option<&Value>) -> Value {
 fn bv_ty_of(v: &Value, m: &[(&str, &str)]) -> Value {
     // A value held with what it is (bv_dyn): its tag.
     if let Some(t) = v.own_tag() { return t; }
+    // A function value held as its address: its own type, as the program's table has it.
+    if let Some(t) = bv_fn_own_ty(v) { return t; }
     // A Tuple held as a Value: its values' tags, laid out as it is (bv_tuple_value).
     if let Value::Tuple(_, t) = v { return (**t).clone(); }
     let k = bv_as_kind(v);
@@ -1550,9 +1552,11 @@ export function rustTag(tag, read) {
   switch (tag.kind) {
     case 'static': case 'self': return JSON.stringify(tag.tag);
     case 'value': return read ? rustTyOfMembers(tag.members, read) : null;
-    // A function value keeps no tag of its own here: its declared one's members, read off it, where
-    // the front end gives them; else its declared tag.
-    case 'fn': return !tag.members ? JSON.stringify(tag.tag) : read ? rustTyOfMembers(tag.members, read) : null;
+    // A function value: its own tag (bv_fn_own_ty), else its declared one's members, read off it,
+    // where the front end gives them, or its declared tag.
+    case 'fn':
+      if (!read) return tag.members ? null : JSON.stringify(tag.tag);
+      return tag.members ? rustTyOfMembers(tag.members, read) : `(bv_fn_own_ty(&(${read})).unwrap_or_else(|| json!(${JSON.stringify(tag.tag)})))`;
     default: throw new Error(`internal: a slot's tag of kind '${tag.kind}'`);
   }
 }

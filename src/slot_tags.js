@@ -165,9 +165,13 @@ function tagFields(ctx, fields, actor, cells) {
     if (!f || typeof f !== 'object' || f.spread || f.slotTag) continue;
     if (!f.positional && f.key === undefined && !('sigil' in f)) continue;
     if ((f.positional ? f.expr : f.value)?.type === 'SelfValue') { f.slotTag = { kind: 'self', tag: selfSlotTag(actor) }; continue; }
+    const t = slotType(f, cells);
+    // A lambda written as a reply declared a function type is that type, its row with it: a
+    // declared input's name included, which the lambda's own form doesn't keep.
+    const v = f.positional ? f.expr : f.value;
+    if (v?.type === 'Function' && isFn(t)) Object.defineProperty(v, 'placedTy', { value: t, configurable: true, enumerable: false });
     // A function value's tag the front end worked out (src/validate.js lowerFnRefReplies).
     if (f.wireTag !== undefined) { f.slotTag = { kind: 'static', tag: f.wireTag }; continue; }
-    const t = slotType(f, cells);
     // A forward's several values (\`return ...two()\`) are spread: their tags are the reply's
     // \`forwardFields\`' (src/call_types.js markForwardedReplies).
     if (f.spreadForward && isTupleTy(t) && !isOverload(t)) continue;
@@ -338,6 +342,14 @@ export function tagSlots(ast) {
   for (const a of ast.actors || []) walk(a, a, new Map((a.stateVarDecls || []).map(d => [d.name, d])));
   // Each function value's row (src/fn_arms.js) has its value's type: an actor function's, a hidden
   // overload's included, as its declaration's value is typed, which is known only now.
-  for (const r of ast.arms || []) if (r.fn?.type === 'FunctionDecl' && r.fn.valueTy !== undefined) r.ty = r.fn.valueTy;
+  // A lambda bound to a name says by it whether it writes (src/typing.js fnType): \`g\`, \`g!\`.
+  for (const r of ast.arms || []) {
+    if (r.fn?.type === 'FunctionDecl' && r.fn.valueTy !== undefined) r.ty = r.fn.valueTy;
+    else if (r.fn?.placedTy !== undefined) r.ty = r.fn.placedTy;
+    else if (r.fn?.type === 'Function' && isFn(r.ty) && r.ty.slice(1).some(sig => sig.writes === undefined && 're' in sig)) {
+      const name = String(r.op).split(':').pop();
+      if (/^[a-z_][\w]*[!.]?$/i.test(name)) r.ty = ['%f', ...r.ty.slice(1).map(sig => (sig.writes === undefined ? { ...sig, writes: /[!.]$/.test(name) } : sig))];
+    }
+  }
   walk(ast.types, null, new Map());
 }

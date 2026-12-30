@@ -351,7 +351,10 @@ function handleTypedBind_ActorFnCall(s, typeEnv, fnDefs, I, lines, fns) {
     blockLines.push(`${I}    ${genExprResolvingFunctions(inlinedValue({ body: fnBody.filter(bs => bs.type === 'Reply' || bs.type === 'Return' || bs.type === 'ImplicitReturn') }))}`);
     G.ctx.ssaScope = callerSsaScope;
     const block = `{\n${blockLines.join('\n')}\n${I}}`;
-    lines.push(`${I}let ${mintRustSsa(s.name)}: ${rustType(bindTy(s))} = ${block};`);
+    // A bind that keeps the reply whole holds it as the call does: a Tuple of its one value
+    // (inlinable's one value).
+    if (bindsTuple(s)) lines.push(`${I}let ${mintRustSsa(s.name)} = BvObject { positional: vec![${block}], named: BvNamed::new() };`);
+    else lines.push(`${I}let ${mintRustSsa(s.name)}: ${rustType(bindTy(s))} = ${block};`);
   } else {
     if (bindsTuple(s)) {
       lines.push(`${I}let ${mintRustSsa(s.name)} = ${genRustFnCallExpr(s.value, typeEnv)};`);

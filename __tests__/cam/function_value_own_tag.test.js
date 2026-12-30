@@ -76,7 +76,7 @@ describe('a function value, through a slot declared otherwise', () => {
 });
 
 // One held where its type admits Anything: a local, a cell, a forward through a lambda's Anything
-// slots; and a class's lambda held as Anything, checked by `as` and called: one capturing a param,
+// slots, a class's handler's param; and a class's lambda held as Anything, checked by `as` and called: one capturing a param,
 // and one passed through the class's own function.
 describe('a function value held as Anything', () => {
   const script = `
@@ -109,6 +109,9 @@ describe('a function value held as Anything', () => {
         return h(4)
       }
     }
+    P = () -> *{ @pass = (f () -> (Anything)) -> { return f } }
+    p = P()
+    @inClass = { return p.pass(&g5) }
     c = C()
     @x = { return c.x() }
     @y = (n Integer) -> c.y(n)
@@ -123,6 +126,8 @@ describe('a function value held as Anything', () => {
       { output: { id: '2', re: '#<:~g5>', ty: ['%f', { re: ['Integer'], writes: false }], to: 'c' } },
       { input: { id: '3', op: 'forwarded', fr: 'c' } },
       { output: { id: '3', re: ['#<:~one>', { k: '#<:~one>' }], ty: [['%f', { args: ['Integer'], re: ['Integer'], writes: false }], { k: ['%f', { args: ['Integer'], re: ['Integer'], writes: false }] }], to: 'c' } },
+      { input: { id: '7', op: 'inClass', fr: 'c' } },
+      { output: { id: '7', re: '#<:~g5>', ty: ['%f', { re: ['Integer'], writes: false }], to: 'c' } },
       { input: { id: '4', op: 'x', fr: 'c' } },
       { output: { id: '4', re: 5, ty: 'Integer', to: 'c' } },
       { input: { id: '5', op: { y: 3 }, ty: 'Integer', fr: 'c' } },

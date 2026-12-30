@@ -23,6 +23,8 @@ import { docReturnShapes } from './return_shapes.js';
 import { sortsByKey } from './list_methods.js';
 import { claimedAs, typeByRules, joinedType, joinBranchTypes, withoutNull, nullableElement, mapLiteralType, bodyValue, bodyTail, isSilentFn, fallsThroughLoneIf, fallsOutOfIf, endsSilent } from './type_infer.js';
 import { returnsOnlySelf } from './chains.js';
+import { fnValueForm } from './fn_forms.js';
+import { slotTy } from './shape_holds.js';
 import { assignable } from './assignable.js';
 import {
   intern, fnOf, isFn, fnSignature, fnSignatures, isShape, isNamedEntries, ownNames, ownPath, isInstance, isList, listElement,
@@ -678,6 +680,14 @@ class Typer {
 
   exprTy(e, ctx) {
     switch (e.type) {
+      // One of the actor's functions as a value (src/validate.js lowerFnRefReplies): its type, its
+      // clauses' replies settled first.
+      case 'FnAddress': {
+        if (!e.fns) break;
+        const family = e.fns.filter(f => f.name === e.name && !f.actorDef && !f.emptyOverload);
+        for (const f of family) this.fnReply(f);
+        return intern(fnValueForm(e.fns, e.name, slotTy));
+      }
       case 'FnRef': {
         // A reference is to a function: a value that isn't one has none to give (a call of it
         // says the same, below).

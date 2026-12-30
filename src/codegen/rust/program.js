@@ -6,7 +6,7 @@ import { wireDefault } from '../../type_defaults.js';
 import { ownCellsByOp } from '../own_cells.js';
 import { readsCell } from '../file_news.js';
 import { isDynamicTy } from '../ty_tags.js';
-import { lambdaValue, lambdaArmRows, ownFnArms } from '../send_scopes.js';
+import { lambdaValue, lambdaArmRows, ownFnArms, fnValueTyRows } from '../send_scopes.js';
 import { inspectableFunctions, fnValueTy, fnAddress, fnKey } from '../fn_signature.js';
 import { markSendOperands } from '../send_operands.js';
 // The state key of each name an actor answers `$get` for, by class ("" is the
@@ -2672,6 +2672,31 @@ fn bv_lambda_arm(class: &str, at: &str) -> Option<&'static str> {
 ${armRows.map(([c, at, arm]) => `        (${JSON.stringify(c)}, ${JSON.stringify(at)}) => Some(${JSON.stringify(arm)}),`).join('\n')}
         _ => bv_cap_arm(class, at),
     }
+}
+// A function value's own type by its address, under the class whose instance holds it (bv_fn_own_ty).
+#[allow(dead_code)]
+fn bv_fn_value_ty(class: &str, at: &str) -> Option<Value> {
+    match (class, at) {
+${fnValueTyRows(G.ctx.outerProgram ?? G.ctx.program, allActors).map(([c, at, ty]) => `        (${JSON.stringify(c)}, ${JSON.stringify(at)}) => Some(json!(${JSON.stringify(ty)})),`).join('\n')}
+        _ => None,
+    }
+}
+// A function value's own type: a held one's, or one of the file's by its address (#<:~g>,
+// #<:h:@0>), or an instance's by its class's row (#<:~Box:1:mk:@0>; in a nested one's, the
+// innermost: #<:~Out:1:~In:1:mk:@0>). None for any other value.
+#[allow(dead_code)]
+fn bv_fn_own_ty(v: &Value) -> Option<Value> {
+    if let Value::Fn(_, t) = v { return Some((**t).clone()); }
+    let Value::String(s) = v else { return None };
+    let sel = s.strip_prefix("#<:")?.strip_suffix('>')?;
+    if let Some(t) = bv_fn_value_ty("", &format!(":{}", sel)) { return Some(t); }
+    let segs: Vec<&str> = sel.split(':').collect();
+    (0..segs.len().saturating_sub(2)).rev().find_map(|i| {
+        let c = segs[i].strip_prefix('~')?;
+        let n = segs[i + 1];
+        if n.is_empty() || !n.bytes().all(|b| b.is_ascii_digit()) { return None; }
+        Some(bv_fn_value_ty(&bv_class_key(c), &format!(":{}", segs[i + 2..].join(":"))))
+    }).flatten()
 }
 // One construction of a closure is its site's path and its id (\`:make!:g:7\`), at a site whose
 // closures capture: its site's arm answers, the construction noted for the arm to take

@@ -95,7 +95,11 @@ export function encodeType(node, scope = NO_SCOPE) {
       }
       return genericOf(scope.resolve([node.container], { asClass: true }), params);
     }
-    case 'shape': return encodeEntries(node.fields, scope);
+    // One positional value alone is that value (\`(T)\` is \`T\`, notes/wire-one-slot-tuple-2026-12-09.md).
+    case 'shape': {
+      const one = node.fields.length === 1 && node.fields[0].name == null && !node.fields[0].optional;
+      return one ? encodeType(node.fields[0].type, scope) : encodeEntries(node.fields, scope);
+    }
     case 'fn': return fnOf([fnSignature(node, scope)]);
     case 'cell': return encodeType(node.type, scope);
     case 'ctor': throw new Error(`A constructor profile can't be a type here: '${renderType(node)}'`);

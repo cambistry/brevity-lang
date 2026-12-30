@@ -269,6 +269,8 @@ function lowerFnRefReplies(ast) {
     const fnAddressNode = (e) => {
       const n = { type: 'FnAddress', name: e.name, address: fnAddressOf(e.name), typeEnc: fnValueForm(actor.functions, e.name, slotTy), ...(e.loc && { loc: e.loc }) };
       retyped.push(() => { n.typeEnc = fnValueForm(actor.functions, e.name, slotTy); typed(n, n.typeEnc); });
+      // Its actor's functions, for the typer to type it by their replies as it finds them.
+      Object.defineProperty(n, 'fns', { value: actor.functions, configurable: true, enumerable: false });
       return n;
     };
     const ours = (e) => (e?.type === 'FnRef' && own.has(e.name) ? fnAddressNode(e) : e);

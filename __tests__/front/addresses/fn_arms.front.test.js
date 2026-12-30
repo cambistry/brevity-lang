@@ -37,12 +37,12 @@ describe("a function value's address and arm", () => {
 
   it("names each arm by its path, under its actor, with the function's type", () => {
     expect(printContract(tree).split('\n').sort()).toEqual([
-      ':get:f Box get:f (Integer) ~> (Integer)',
-      ':go:@0:h (file) go:@0:h (Integer) ~> (Integer)',
-      ':go:inner (file) go:inner (Integer) ~> (List[Integer])',
+      ':get:f Box get:f (Integer) -> (Integer)',
+      ':go:@0:h (file) go:@0:h (Integer) -> (Integer)',
+      ':go:inner (file) go:inner (Integer) -> (List[Integer])',
       ':go:inner:@0 (file) go:inner:@0 (Integer) -> (Integer)',
       ':~two:@0 (file) ~two:@0 (Integer) -> (Integer)',
-      ':~two:g (file) ~two:g (Integer) ~> (Integer)',
+      ':~two:g (file) ~two:g (Integer) -> (Integer)',
     ]);
   });
 });

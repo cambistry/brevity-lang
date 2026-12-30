@@ -57,9 +57,9 @@ describe('a generic is its name, then its parameters', () => {
     expect(encodeTypeText('Signed[List[Integer]]', scope)).toEqual(['%t', 'Signed', [['%t', 'List', ['Integer']]]]);
   });
 
-  it('an anonymous shape is its entry list', () => {
+  it('an anonymous shape is its entry list, one positional value alone that value', () => {
     expect(encodeTypeText('(Text, n: Integer)', scope)).toEqual(['Text', { n: 'Integer' }]);
-    expect(encodeTypeText('(Text)', scope)).toEqual(['Text']);
+    expect(encodeTypeText('(Text)', scope)).toEqual('Text');
     expect(encodeTypeText('(p: Point)', scope)).toEqual([{ p: ':Point' }]);
   });
 });
