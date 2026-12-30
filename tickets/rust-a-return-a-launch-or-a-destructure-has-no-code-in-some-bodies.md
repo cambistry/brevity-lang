@@ -86,3 +86,50 @@ Tests: a runtime test of each on every target, the destructures beside
 
 Each holds its own history, probes and send-backs. What is listed above was rechecked on `main`
 (6e6837d42, 2026-12-29), but where it says otherwise.
+
+## Done
+
+On `t/a-body-ends-alike-on-every-target` (the parent's branch), commit "Rust has code for a return, a launch
+and a destructure in each body", above `each-target-decides-where-a-body-ends`'s.
+
+1. **A replying function's guard whatever follows it** (src/branch_order.js `lowerBody`): what follows a
+   guard is its `else` in a function that replies, whatever the rest ends on (on `main`, only a rest that
+   always returns), so its last `if` returns on every path (`lowerBodyValues`, child 1). An `over`'s
+   function (`unused`), a lambda's, a handler's, a class's. Rust's inlined `over` loop takes the `if` as a
+   guard, a `return` its labelled `continue`, the value evaluated for its effects
+   (src/codegen/rust/statements.js `genRustOverLoop`).
+2. **A forward from an `if` or past a guard** (`rg`, `rg2`): a function taking a function and ending on
+   an `if` that returns isn't inlined at its call (`inlinable`); a reply held whole bound in a branch is
+   bound whole (`genRustBranchBind`, one place for every guard builder).
+3. **A launch in a loop's body** (`genRustStatementLine`): sent, as a body's is.
+4. **A destructure in a sort's function**, by key and by comparator, and **in a `reduce`'s** (the catch
+   body, `genRustCatchBodyStmt`): as in a body.
+5. **A writer ending on a lone `if`** (src/writer_body.js `settleTail`): the `if` is a statement, each
+   path falling to the end's self reply, where `main` wrote a `return self` into its branch, making it a
+   guard Rust's statement `if` couldn't hold; one holding a `return` keeps that path. A statement `if`
+   in an inlined body is one in rust's two inlined-body loops.
+Tests: `__tests__/functions/returns_and_launches_in_loops.test.js` (1, 2, 3, 5, `over!`'s row from
+`each-target-decides-where-a-body-ends`, and a lambda's guard before a bind), and "a destructure in a
+sort's or a reduce's function" in `__tests__/destructure/in_a_list_function_s_lambda.test.js`, every
+target. `slot_tags.front`'s "a lambda past a guard" reads its tail value where it's returned, in the
+guard's `else`.
+
+### Probed
+
+Compiled on js, erlang and rust, on `main` (a2e511fa6) and the branch; run on all three where it compiles.
+
+| Shape | `main` js / erlang / rust | branch, all three |
+|---|---|---|
+| `unused` (an `over`'s guard before a bind) | `1` / `1` / refused | `1` |
+| `forward`, `forward2` (`rg`, `rg2`) | right / right / refused | `[1, { k: 1 }]`, `[2, { k: 2 }]` |
+| `launch!`, then `n`; `over!`, then `n` | `n` 0 / right / refused | `2`; `203` |
+| `sorted` (a comparator's typed destructure), by key untyped, `reduce` by position and key | right / right / refused | `[1, 2, 3]`, `[1, 2, 3]`, `12` |
+| a local writer ending on a lone `if` (`go!(3)`), one firing itself in it (`rec!(3)`) | `4`, `6` / the same / refused | `4`, `6` |
+| a guard before a bind: handler, file function, class's function | right each | right each |
+| a lambda's guard before a bind, typed / untyped (`lam(-1)`) | js `-4` / erlang replies the actor's address / refused | `-4`, `-5` |
+| an `over`'s `return 9` on one element (`overValue!`) | js `4` / erlang `6` (ran on) / refused | `4` |
+| an actor-level writer ending on a lone `if` (`w!`), one with a bare `return` in it, a guard (`v!`) | right each | right each |
+Gate: the 3,348 template sources the test files hold, compiled on each target at child 1's commit and here.
+js and erlang: 13 differ, each a writer's lone `if` written as a statement (its branch's `return self`
+gone, so the function is inlined where it's called) or a guard's rest moved into its `else`. rust: 48,
+the same, with the `over` loop's label and a tuple bind's call scope set before it.
