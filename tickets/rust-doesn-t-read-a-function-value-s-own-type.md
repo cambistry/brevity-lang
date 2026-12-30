@@ -46,3 +46,38 @@ Tests: a runtime test of each on every target, beside `__tests__/cam/instance_fu
 
 Each holds its own history, probes and send-backs. What is listed above was rechecked on `main`
 (6e6837d42, 2026-12-29), but where it says otherwise.
+
+## Done
+
+On `t/a-dynamic-value-is-read-by-what-it-is`, this child's commit, after erlang's.
+
+1. **Rust reads a function value's tag from the program's table,** as erlang does: a generated
+   `bv_fn_value_ty(class, at)` from the same rows (src/codegen/send_scopes.js `fnValueTyRows`), and
+   `bv_fn_own_ty`: a held `Value::Fn`'s tag, else the address's row, a rooted instance's by its
+   class's. A `fn` slot and `bv_ty_of` read it.
+2. **`(T)` is `T`** (src/wire_types.js `encodeType`): a type of one positional field alone was a
+   one-slot shape, so `held *(() -> (Anything))` was held as a tuple. Rust stored it split (`cell`
+   replied `[]`), and `b *(Integer) = 1` didn't build on rust; `...b` failed on js and erlang.
+   notes/wire-one-slot-tuple-2026-12-09.md.
+3. **A function's value is typed by its reply as the typer finds it** (src/typing.js): `&f` took
+   `f`'s type before `f`'s reply was known, so `@hand = { return &f }` replied
+   `['%f', { re: [], … }]` for `f = { 8 }`. The typer settles the clauses first.
+4. **The table's rows are each value's type** (src/slot_tags.js): a named lambda's row has its
+   `writes` by its name, and a lambda written as a reply declared a function type has that type
+   (`placedTy`, until `fix-a-function-type-s-input-and-a-function-s-param-of-one-spelling-differ`).
+5. **`inClass`:** rust inlines a class's handler given a function arg; a bind that keeps the reply
+   whole now holds the inlined value as the call does, a Tuple of it.
+
+Tests: `__tests__/cam/function_value_own_tag.test.js` (`inClass` added), every target;
+`__tests__/cam/rooted_addresses.test.js`'s function values reply `re: ['Integer']`, what each calls
+to; `front`: `types/wire_type_encoding.front.test.js` (`(Text)` is `Text`),
+`addresses/fn_arms.front.test.js` (a named lambda's row `->`).
+
+### Probed
+
+| | rust on `main` (6e6837d42) | with this child |
+|---|---|---|
+| `typed`, `forwarded` | the address escaped, `Text` | `%f`, its own |
+| `cell` | `re: [], ty: ['%t', 'List']` | `#<:~g5>`, `%f` |
+| `inClass` | `ty: 'null'` | `%f` |
+| `boxF` (`f = { 8 }`), each target | `re: []` | `re: ['Integer']` |
