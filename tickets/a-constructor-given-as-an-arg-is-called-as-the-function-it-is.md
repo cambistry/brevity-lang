@@ -1,5 +1,6 @@
 ---
 created: 2026-12-22
+blocked: design
 ---
 # Fix: A constructor given as an arg isn't called as the function it is
 
