@@ -1,5 +1,6 @@
 ---
 created: 2026-12-29
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-held-actor-isn-t-asked-for-the-type-wanted
 ---
 # Fix: a held actor isn't asked for the type wanted
 
