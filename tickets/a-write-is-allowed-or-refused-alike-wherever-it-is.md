@@ -1,6 +1,6 @@
 ---
 created: 2026-12-29
-children: a-file-or-class-name-with-no-star-can-be-written, fix-a-file-binding-written-in-an-if-block-is-refused, an-event-handler-can-t-write-a-public-cell, a-handler-s-own-function-can-t-write-a-file-cell-passed-to-it
+children: a-file-or-class-name-with-no-star-can-be-written, fix-a-file-binding-written-in-an-if-block-is-refused, an-event-handler-can-t-write-a-public-cell
 ---
 # A write should be allowed or refused alike wherever it is
 
@@ -13,4 +13,5 @@ Expect: one rule decides whether a write is allowed, in the front end, the same 
 - `a-file-or-class-name-with-no-star-can-be-written`
 - `fix-a-file-binding-written-in-an-if-block-is-refused`
 - `an-event-handler-can-t-write-a-public-cell`
-- `a-handler-s-own-function-can-t-write-a-file-cell-passed-to-it`
+
+`a-handler-s-own-function-can-t-write-a-file-cell-passed-to-it` merged into `an-event-handler-can-t-write-a-public-cell` (2026-12-29).

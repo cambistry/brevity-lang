@@ -1,6 +1,6 @@
 ---
 created: 2026-12-29
-children: a-subscription-to-a-local-closure-is-not-replayed-when-a-cell-it-reads-changes, a-relayed-request-s-reply-is-held-while-the-file-waits-on-its-own-call, a-second-sub-of-one-id-to-and-sender-by-a-use-name-orphans-the-first
+children: a-subscription-to-a-local-closure-is-not-replayed-when-a-cell-it-reads-changes, a-relayed-request-s-reply-is-held-while-the-file-waits-on-its-own-call
 ---
 # A subscription and a relay should reach their subscriber
 
@@ -12,4 +12,5 @@ Expect: every subscription is replayed and every relayed reply arrives, on every
 
 - `a-subscription-to-a-local-closure-is-not-replayed-when-a-cell-it-reads-changes`
 - `a-relayed-request-s-reply-is-held-while-the-file-waits-on-its-own-call`
-- `a-second-sub-of-one-id-to-and-sender-by-a-use-name-orphans-the-first`
+
+`a-second-sub-of-one-id-to-and-sender-by-a-use-name-orphans-the-first` merged into `a-relayed-request-s-reply-is-held-while-the-file-waits-on-its-own-call` (2026-12-29).

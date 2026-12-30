@@ -1,6 +1,6 @@
 ---
 created: 2026-12-29
-children: a-grouped-value-replied-with-an-operator-after-it-doesn-t-parse, a-bare-method-on-a-text-local-and-prepend-in-an-expression-give-internal-errors, a-function-signature-mismatch-names-the-line-after-its-binding, compile-errors-still-send-dependencies-to-the-header
+children: a-grouped-value-replied-with-an-operator-after-it-doesn-t-parse, a-bare-method-on-a-text-local-and-prepend-in-an-expression-give-internal-errors
 ---
 # Parse errors and diagnostics should say what is wrong
 
@@ -12,5 +12,5 @@ Expect: each form parses, or fails with an error naming the form, its line and `
 
 - `a-grouped-value-replied-with-an-operator-after-it-doesn-t-parse`
 - `a-bare-method-on-a-text-local-and-prepend-in-an-expression-give-internal-errors`
-- `a-function-signature-mismatch-names-the-line-after-its-binding`
-- `compile-errors-still-send-dependencies-to-the-header`
+
+`a-function-signature-mismatch-names-the-line-after-its-binding` and `compile-errors-still-send-dependencies-to-the-header` merged into `a-bare-method-on-a-text-local-and-prepend-in-an-expression-give-internal-errors` (2026-12-29).

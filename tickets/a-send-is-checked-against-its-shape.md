@@ -1,6 +1,6 @@
 ---
 created: 2026-12-29
-children: fix-a-read-or-a-silent-call-on-an-actor-compiles-without-a-shape, fix-a-star-param-isn-t-checked-where-it-s-given, fix-a-coercion-s-interface-is-read-by-another-syntax-at-file-and-class-level, a-grant-reaches-a-callee-known-by-value-or-by-its-document, a-term-field-typed-a-list-of-a-shape-compiles
+children: fix-a-read-or-a-silent-call-on-an-actor-compiles-without-a-shape, fix-a-coercion-s-interface-is-read-by-another-syntax-at-file-and-class-level, a-grant-reaches-a-callee-known-by-value-or-by-its-document, a-term-field-typed-a-list-of-a-shape-compiles
 ---
 # A send should be checked against its shape
 
@@ -11,7 +11,8 @@ Expect: every send is checked against its shape where it is written, and each fo
 ## Order
 
 - `fix-a-read-or-a-silent-call-on-an-actor-compiles-without-a-shape`
-- `fix-a-star-param-isn-t-checked-where-it-s-given`
 - `fix-a-coercion-s-interface-is-read-by-another-syntax-at-file-and-class-level`
 - `a-grant-reaches-a-callee-known-by-value-or-by-its-document`
 - `a-term-field-typed-a-list-of-a-shape-compiles`
+
+`fix-a-star-param-isn-t-checked-where-it-s-given` merged into `fix-a-read-or-a-silent-call-on-an-actor-compiles-without-a-shape` (2026-12-29).

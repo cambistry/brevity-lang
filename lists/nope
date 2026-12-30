@@ -144,3 +144,16 @@ rust-an-inlined-body-s-actor-set-reads-an-undefined-sctx
 fix-an-actor-built-through-a-coerced-class-or-a-singleton-held-as-anything-is-sent-wrong
 rust-a-function-param-passed-on-by-reference-to-another-function-doesn-t-build
 js-a-function-param-named-with-a-bang-generates-invalid-code
+fix-a-local-function-calling-one-bound-after-it-compiles-and-fails-on-every-target
+fix-a-star-param-isn-t-checked-where-it-s-given
+a-handler-s-own-function-can-t-write-a-file-cell-passed-to-it
+an-instance-s-own-lambda-replied-out-is-typed-without-writes
+a-map-whose-lambda-ends-in-its-own-local-has-no-reply-type
+a-second-sub-of-one-id-to-and-sender-by-a-use-name-orphans-the-first
+an-overload-of-text-against-an-actor-type-fails
+a-function-signature-mismatch-names-the-line-after-its-binding
+compile-errors-still-send-dependencies-to-the-header
+the-board-crashes-printing-a-kanban-with-no-lists
+claim-work-offers-a-refresh-ahead-of-resume-and-queued
+a-board-test-leaves-its-jest-worker-running
+a-file-level-tuple-of-function-values-destructured-leaves-its-names-untyped

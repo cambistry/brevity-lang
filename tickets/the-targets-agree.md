@@ -19,3 +19,5 @@ Expect: one behaviour on every target, decided in the front end where it is a sh
 - `rust-a-text-if-of-a-literal-beside-a-recursive-call-s-concat-doesn-t-build`
 - `js-a-main-of-only-use-lines-builds-no-actor`
 - `the-reader-takes-an-unreduced-inner-ty`
+
+`an-overload-of-text-against-an-actor-type-fails` merged into `a-literal-arg-to-an-overloaded-function-picks-its-clause-differently-per-target` (2026-12-29).

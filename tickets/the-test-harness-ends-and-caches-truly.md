@@ -1,6 +1,6 @@
 ---
 created: 2026-12-29
-children: the-board-s-tests-hang-when-the-board-fails-to-build, a-board-test-leaves-its-jest-worker-running, plover-callback-on-rust-times-out-under-the-full-run, rust-cache-expires-by-last-use, a-cloned-rust-workspace-caches-the-clone-s-old-binary-as-new-code-s
+children: the-board-s-tests-hang-when-the-board-fails-to-build, plover-callback-on-rust-times-out-under-the-full-run, rust-cache-expires-by-last-use, a-cloned-rust-workspace-caches-the-clone-s-old-binary-as-new-code-s
 ---
 # The test harness should end its runs and cache truly
 
@@ -13,7 +13,8 @@ Expect: every run ends, its workers with it, no test fails by load alone, and th
 `a-cloned-rust-workspace-caches-the-clone-s-old-binary-as-new-code-s` is blocked (its stated cause didn't hold) and has a branch of its own: it goes last.
 
 - `the-board-s-tests-hang-when-the-board-fails-to-build`
-- `a-board-test-leaves-its-jest-worker-running`
 - `plover-callback-on-rust-times-out-under-the-full-run`
 - `rust-cache-expires-by-last-use`
 - `a-cloned-rust-workspace-caches-the-clone-s-old-binary-as-new-code-s`
+
+`a-board-test-leaves-its-jest-worker-running` merged into `the-board-s-tests-hang-when-the-board-fails-to-build` (2026-12-29).

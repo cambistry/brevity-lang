@@ -1,7 +1,7 @@
 ---
 created: 2026-12-26
 ---
-# Fix: parking a resumed ticket can't push its rebased branch
+# Fix: `claim.mjs` can't park a rebased branch, and `work` offers a refresh ahead of resume and Queued
 
 Problem: `claim.mjs block` (and `depend`, `release`: `setAside` in kanban/claim.mjs) pushes
 `t/<slug>` with a plain `git push -u origin t/<slug>`. A ticket resumed as `/work` says (`git
@@ -14,3 +14,28 @@ commits onto `origin/t/<slug>`.
 
 Expect: the set-aside push uses `--force-with-lease`, as `kanban/branch.mjs` does for review's push,
 and a board test parking a ticket whose branch was rebased after it was taken from origin.
+
+## From `claim-work-offers-a-refresh-ahead-of-resume-and-queued` (merged 2026-12-29)
+
+_Fix: `claim.mjs work` offers a refresh ahead of resume and Queued_
+
+Problem: `.claude/commands/work.md`'s work order is land, resume, take from Queued, then refresh
+"when there's nothing to resume or take", but `work()` in `kanban/claim.mjs` returns
+`refresh <slug>` before it looks at WIP or Queued: with a ticket in Review behind `main`, it hides a
+ticket to resume or to take. Met 2026-12-22 under `/queued`: `work` printed
+`refresh a-bind-is-one-node-its-type-always-set` while
+`codegen-decides-nothing-inventory-and-its-check`, sent back to the top of Queued and waiting on
+nothing, was the one to take.
+
+### Expect
+
+- `work()` in the order work.md gives: land; resume; the unblock lines, then queued; refresh only
+  when there's none of those. Its comment says the same.
+- A test in `kanban/__tests__/claim.test.js`: a ticket in Review behind `main` and one in Queued
+  that waits on nothing; `work` offers the Queued one, and the refresh once Queued has none.
+
+## Merged from
+
+- `claim-work-offers-a-refresh-ahead-of-resume-and-queued`
+
+Each holds its own history. Title before the merge: _Fix: parking a resumed ticket can't push its rebased branch_.
