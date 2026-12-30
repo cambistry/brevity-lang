@@ -65,3 +65,43 @@ Tests: a dom test of each, 3's beside `__tests__/html/attributes.dom.test.js`. A
 
 Each holds its own history, probes and send-backs. What is listed above was rechecked on `main`
 (6e6837d42, 2026-12-29), but where it says otherwise.
+
+## Done
+
+On `t/a-call-used-as-a-value-is-its-one-value`, this child's commit, above
+`a-call-isn-t-its-value-as-an-arg-an-operand-or-a-branch`'s.
+
+1. **Markup's `#{…}`:** a call there is under its `as`, as a built-in's arg is (src/as_check.js, a
+   `DomConstructor`'s `strinterp` children), guarded or plain.
+2. **A grant's reply forwarded:** a call to another program bound whole, a destructured member's
+   included (`eval(…)`, its `to` that program's address), is a send waited on (js `BvObject.whole(BvObject.pack(await …))`,
+   src/codegen/javascript/statements.js). `one` and `two`, typed or not, reply `Text`.
+3. **An element built in `append!`'s arg:** a construction sent (`op` `$new`) given to a member call is
+   the actor it made (src/codegen/javascript/expressions.js `argWireVal`). A class of the file's was
+   right already, on every target.
+4. **A call's arg where the call is written:** `hoistOwnCallArgs` binds just ahead of its own statement,
+   never into a block's statements, which are lowered as their own list (src/as_check.js). On `main` it
+   bound ahead of the loop on every target. `site/board/board.bv` binds no URL ahead.
+
+Tests: `__tests__/browser/a_call_in_the_page.dom.test.js` (1, 2, 4), the append in
+`__tests__/html/attributes.dom.test.js` (3), `__tests__/functions/call_args_where_written.test.js` (4's shape,
+every target), its place in `__tests__/front/functions/call_as_one_value.front.test.js`.
+
+### Probed
+
+Run; `main` 45ea535e2.
+
+| Shape | main | branch |
+|---|---|---|
+| page: `<p>#{g("a")}</p>`, `g` guarded; `<p>#{h("b")}</p>`, plain | `[object Object]`, both | `a`, `b` |
+| page: `a Text = one("q")`, `one = (x Text) -> eval(…)`; `two` typed `: Text` | boot fails, "destructure got 0 values for 1" | `p:q`, `t:r` |
+| page: `@one = () -> one("r")`, `@two` | (boot fails) | `p:r` / `t:s`, ty `Text` |
+| page: `body.append!(div(id: "a"))`; bound first | boot fails | both appended |
+| js, erlang, rust: `k.take(P(4))`, a class of the file's constructed in the arg; bound | 4, 5 | 4, 5 |
+| page: `keep!(k, HTTP.get(url(k)))`, `keep!(k, twice(url(k)))` in a loop | boot fails, `k is not defined` | `a=A, a=/a/a, b=B, b=/b/b` |
+| js, erlang, rust: `out <- List.append(out, k.echo(url(i)))` in a loop | `/0`, `/0` | `/1`, `/2` |
+| js, erlang, rust: the same in an `if`'s block after a bind | — | `/2` |
+| the board page (`board_page.dom.test.js`), its URL unbound | — | passes |
+
+Not probed: markup's `#{…}` of a call on an instance (the `as` is the built-in arg's, probed in the
+other child); erlang and rust of 1–3, which have no page.
