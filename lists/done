@@ -1,3 +1,4 @@
+a-split-declaration-skips-its-type-and-order-checks
 a-name-can-be-bound-to-something-else-after-it-s-bound
 a-write-through-a-lambda-or-a-class-body-isn-t-counted
 a-wrong-type-given-to-a-service-a-builtin-or-a-field-compiles
