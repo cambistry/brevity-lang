@@ -24,3 +24,14 @@ value exit, or the bound `catch`).
 
 Expect: `re: 30, ty: 'Integer'` on every target, and `re: 10` for `val(10)`. A runtime test of it,
 every target.
+
+## Narrowed (2026-12-29)
+
+It is a local lambda's call taken whole as a value, not the `catch`: `n <- g(m)` with
+`g = (j Integer) -> j + 100` writes `[103]` on js with no `catch`; on erlang, `r + n` with `r` the
+`catch`'s value fails as it runs ("error"), as does the value of `catch #a { h = …; if (m > 9) #a(h(1)); h(m) }`
+used in an operand; bound first (`x = h(m)`) each is right. A body's bind wraps the call in
+`BvObject.one`; the `catch`'s value and the write don't. It is
+`a-call-isn-t-its-value-as-an-arg-an-operand-or-a-branch`'s (a child of
+`a-call-used-as-a-value-is-its-one-value`), and could merge there.
+

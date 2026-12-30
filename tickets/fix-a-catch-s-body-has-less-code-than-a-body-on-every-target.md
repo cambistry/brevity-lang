@@ -71,8 +71,12 @@ On `t/a-body-ends-alike-on-every-target` (the parent's branch), commit "A catch'
      environment the body's own (`branchSSAEnv`); a branch of an `if` holding the exit
      (`genErlBranchExpr`) the same. A label's exit written as a line carries its value
      (`#f(42)`), which only the `catch`'s code did.
-   - rust: `genRustCatchBodyStmt` keeps the label's exit, an `if` holding it, a nested `catch` and a
-     loop; any other line is `genRustBodyStatement`'s, as a branch's.
+   - rust: a `catch`'s lines (a value one's but its last) and a branch of an `if` holding the exit
+     are written as one body (`genRustCatchLines`, by `genRustLocals`, which writes the label's exit,
+     an `if` holding it and a nested `catch` itself), so a lambda bound on one line and called on
+     another has code; a label's exit written as a line carries its value. `genRustCatchBodyStmt`
+     is left the `over` loop's, without its `let _ =` case (a value no one reads, which the front
+     end refuses).
    - A `catch` as a statement in a branch: erlang's `genIfBlockBody` and rust's
      `genRustIfStatementLines` and inlined-call body take one.
 2. **What a `catch` gives** (src/branch_order.js, src/type_infer.js `lowerBodyValues`): a line of it
@@ -145,3 +149,20 @@ Expect: a lambda bound in any `catch`'s lines, or a branch holding its exit, has
 2. Both shapes in `__tests__/keywords/catch.test.js`, every target.
 3. A fixup of "A catch's body is a body" on `t/a-body-ends-alike-on-every-target`, child 1's
    commit rebased on it, and the branch readied again (the full suite).
+
+### Sent back, answered (2026-12-29)
+
+Steps 1 and 2 done, in the fixup of "A catch's body is a body" (child 1's commit rebased on it):
+"a lambda bound in a value catch's lines, or a branch holding the exit, is called after" in
+`__tests__/keywords/catch.test.js`, every target.
+
+| Shape | `main` js / erlang / rust | branch before | branch, all three |
+|---|---|---|---|
+| `val(3)`, `val(10)` (a lambda in a value `catch`) | `30`, `10` each (js `re: [30]`) | rust doesn't build | `30`, `10` (js `re: [30]`) |
+| `inBranch.` (a lambda in a branch holding the exit) | builds each | rust doesn't build | builds, no reply |
+| the test's `lambdas!(3)`, `(1)`, `(10)` | | | `133`, `11`, `120` |
+
+The test binds each call first (`x = h(m)`): taken whole as a value (the `catch`'s value, an exit's,
+a cell's write: `n <- g(m)`), a local lambda's call isn't its one value on js and erlang, on `main`
+as on the branch, a `catch` or none. That is `a-call-isn-t-its-value-as-an-arg-an-operand-or-a-branch`'s
+(noted on `fix-js-replies-a-value-catch-s-value-wrapped-in-a-list`).
