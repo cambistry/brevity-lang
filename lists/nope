@@ -135,7 +135,6 @@ rust-a-call-in-a-lambda-on-an-actor-replied-through-anything-goes-out-on-the-wir
 rust-a-writer-forwarding-a-writer-s-self-errors
 a-forwarded-reply-s-named-value-into-a-remote-service-s-call-isn-t-dropped
 a-function-value-given-by-name-to-another-file-actor-errors
-rust-a-writer-lambda-ending-in-a-statement-if-is-refused
 a-call-s-reply-as-a-call-s-whole-args-is-not-spread-into-them
 a-forwarded-reply-of-a-union-is-tagged-by-its-value
 an-untyped-bind-of-anything-is-tagged-only-on-rust
