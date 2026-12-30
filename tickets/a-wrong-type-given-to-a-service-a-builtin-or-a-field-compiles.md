@@ -106,6 +106,9 @@ Tests: `front/types/wrong_type_given.front.test.js` (new); `html/element.dom.tes
 `core_types/builtin_union_args.test.js` (new: `Text.size(v as Text)`, a guarded `Text?`), green on
 js, erlang, rust and browser.
 
+Rebased on `main` at a2e511fa6: only a function is called, but one claimed a class in place
+(`(k as @Box)(7)`) builds an actor of it, as `main` lowers it (src/typing.js call; `front/types/a_send_needs_a_shape`, `classes/actor_value`).
+
 ### Probed
 
 `main` (fa0ef06b6) beside the branch, compiled on js, erlang and rust: each line the same on all
