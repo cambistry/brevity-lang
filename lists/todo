@@ -1,3 +1,4 @@
+a-multi-line-list-takes-a-trailing-comma
 the-one-value-refusals-are-tested-in-each-place-they-reach
 a-class-read-in-a-parent-s-code-follows-the-running-class-tested
 a-union-of-shapes-spread-as-a-call-s-args

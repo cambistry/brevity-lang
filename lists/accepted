@@ -8,3 +8,4 @@ a-split-declaration-skips-its-type-and-order-checks
 a-header-param-typed-by-a-type-its-own-body-declares-compiles
 a-call-that-may-reply-none-or-a-list-spread-not-of-a-name-compiles-where-one-value-is-wanted
 a-typed-bind-of-a-function-refuses-one-with-a-param-it-can-do-without
+fix-a-bracket-s-items-mix-commas-and-line-breaks
