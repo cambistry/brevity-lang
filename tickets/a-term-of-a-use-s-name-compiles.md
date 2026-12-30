@@ -36,8 +36,9 @@ Tests: a `front` test of each refusal, in `front/classes/header_types.front.test
 Tests: `front/classes/header_types.front.test.js`, two new cases (a term at the file's level, in a
 class and of a destructured member; a class's bind and cell). Front 5881, js 5086, green.
 Rebased on `main` at 278a7effa, the mutation corpus shifted (seed 1) to a comma deleted before a
-line break in a term's fields: the same tree, on `main` too. `syntax/mutation` accepts it, as
-notes/comments-and-fenced-text-2026-12-02.md has it (inside brackets a line break separates items).
+line break in a term's fields: the same tree, on `main` too. A bracket's items take commas or line
+breaks, never both (notes/commas-or-line-breaks-2026-12-29.md), so it's a parser bug, not an
+equivalence: `fix-a-bracket-s-items-mix-commas-and-line-breaks`, which this waits on.
 
 ### Probed
 
