@@ -1,6 +1,6 @@
 ---
 created: 2026-12-29
-children: a-dynamic-value-is-read-by-its-slot-s-type, erlang-doesn-t-read-a-function-value-s-own-type, rust-doesn-t-read-a-function-value-s-own-type, a-rest-param-s-profile-in-a-function-tag
+children: a-dynamic-value-is-read-by-its-slot-s-type, erlang-doesn-t-read-a-function-value-s-own-type, rust-doesn-t-read-a-function-value-s-own-type, a-rest-param-s-profile-in-a-function-tag, an-anything-replied-through-a-function-stays-an-anything
 ---
 # A dynamic value should be read by what it is
 
