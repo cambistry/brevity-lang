@@ -336,5 +336,8 @@ export function tagSlots(ast) {
     for (const [k, v] of Object.entries(n)) if (k !== 'loc' && k !== 'binding' && k !== 'declares' && v && typeof v === 'object') walk(v, actor, cells);
   };
   for (const a of ast.actors || []) walk(a, a, new Map((a.stateVarDecls || []).map(d => [d.name, d])));
+  // Each function value's row (src/fn_arms.js) has its value's type: an actor function's, a hidden
+  // overload's included, as its declaration's value is typed, which is known only now.
+  for (const r of ast.arms || []) if (r.fn?.type === 'FunctionDecl' && r.fn.valueTy !== undefined) r.ty = r.fn.valueTy;
   walk(ast.types, null, new Map());
 }

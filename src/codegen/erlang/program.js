@@ -5,7 +5,7 @@ import { ownCellNames } from '../own_cells.js';
 import { readsCell } from '../file_news.js';
 import { wireDefault } from '../../type_defaults.js';
 import { isDynamicTy } from '../ty_tags.js';
-import { lambdaValue, lambdaArmRows, lambdaClassKey, ownFnArms } from '../send_scopes.js';
+import { lambdaValue, lambdaArmRows, lambdaClassKey, ownFnArms, fnValueTyRows } from '../send_scopes.js';
 import { inspectableFunctions, fnValueTy, fnAddress, fnKey, enclosingFnNames } from '../fn_signature.js';
 import { isInstance } from '../../type_enc.js';
 import { markSendOperands } from '../send_operands.js';
@@ -1476,7 +1476,7 @@ function genChildActorCode(ctx, actors) {
     if (mergedActor.functions.some(f => f.type === 'FunctionDecl' && f.name)) {
       const prefix = `child_${name.toLowerCase()}`;
       // A function value is its address, #<:g:@0>: sent to here, it's the arm its path names.
-      sections.push(`${prefix}_self_send(<<"#<:", _/binary>> = F, Payload) when byte_size(F) > 3 ->\n    case bv_fn_op_(${erlString(lambdaClassKey(name))}, F) of {op, Op_} -> ${prefix}_self_send(Op_, Payload); rooted -> bv_object_pack(bv_rooted_send_(F, Payload)) end;\n${prefix}_self_send(OpName, Payload) ->\n    {Msg_, Arg_} = bv_arg_in_(Payload, #{}),\n    {ok, Re, Ty} = bv_call_as_(fun() -> bv_call_self_(fun() -> ${prefix}_handle_op(OpName, Msg_, Arg_, <<"0">>, <<"__self">>) end) end),\n    bv_tuple_vals_(Re, Ty).\n${prefix}_self_send_re(<<"#<:", _/binary>> = F, Payload) when byte_size(F) > 3 ->\n    case bv_fn_op_(${erlString(lambdaClassKey(name))}, F) of {op, Op_} -> ${prefix}_self_send_re(Op_, Payload); rooted -> bv_re_of_(bv_rooted_send_(F, Payload)) end;\n${prefix}_self_send_re(OpName, Payload) ->\n    {Msg_, Arg_} = bv_arg_in_(Payload, #{}),\n    {ok, Re, _Ty} = bv_call_as_(fun() -> bv_call_self_(fun() -> ${prefix}_handle_op(OpName, Msg_, Arg_, <<"0">>, <<"__self">>) end) end),\n    Re.`);
+      sections.push(`%% A function value held with its tag is its address.\n${prefix}_self_send({bv_dyn, F, _}, Payload) -> ${prefix}_self_send(F, Payload);\n${prefix}_self_send(<<"#<:", _/binary>> = F, Payload) when byte_size(F) > 3 ->\n    case bv_fn_op_(${erlString(lambdaClassKey(name))}, F) of {op, Op_} -> ${prefix}_self_send(Op_, Payload); rooted -> bv_object_pack(bv_rooted_send_(F, Payload)) end;\n${prefix}_self_send(OpName, Payload) ->\n    {Msg_, Arg_} = bv_arg_in_(Payload, #{}),\n    {ok, Re, Ty} = bv_call_as_(fun() -> bv_call_self_(fun() -> ${prefix}_handle_op(OpName, Msg_, Arg_, <<"0">>, <<"__self">>) end) end),\n    bv_tuple_vals_(Re, Ty).\n${prefix}_self_send_re({bv_dyn, F, _}, Payload) -> ${prefix}_self_send_re(F, Payload);\n${prefix}_self_send_re(<<"#<:", _/binary>> = F, Payload) when byte_size(F) > 3 ->\n    case bv_fn_op_(${erlString(lambdaClassKey(name))}, F) of {op, Op_} -> ${prefix}_self_send_re(Op_, Payload); rooted -> bv_re_of_(bv_rooted_send_(F, Payload)) end;\n${prefix}_self_send_re(OpName, Payload) ->\n    {Msg_, Arg_} = bv_arg_in_(Payload, #{}),\n    {ok, Re, _Ty} = bv_call_as_(fun() -> bv_call_self_(fun() -> ${prefix}_handle_op(OpName, Msg_, Arg_, <<"0">>, <<"__self">>) end) end),\n    Re.`);
     }
 
     // Generate per-class start_internal_<class>/1 + bv_loop_<class>/0 so
@@ -2802,10 +2802,14 @@ bv_unwire_payload(Message, Payload0) ->
   // the singleton holding it does: read in that one's process.
   const rootedRows = allActors.filter(a => a.rootPath !== undefined && !publicLabel(a))
     .map(a => [a, a.enclosing]).map(([a, up]) => `bv_rooted_pid_(${erlString(a.rootPath)}) -> ${up ? `case get(state_b_${a.singletonOf}) of P_ when is_pid(P_) -> P_; _ -> get(state_${up.toLowerCase()}_b_${a.singletonOf}) end` : `get(state_b_${a.singletonOf})`};`);
+  const fnTyRows = fnValueTyRows(ctx.program, allActors).map(([cls, at, ty]) => `bv_fn_value_ty_(${erlString(cls)}, ${erlString(at)}) -> ${erlJson(ty)};`);
   const lambdaArmFn = `%% A request to a lambda's address, or a call through its value, runs the arm that answers it.
 ${armRows.join('\n')}
 bv_lambda_arm_(Class, At) when is_binary(At) -> bv_cap_arm_(Class, At);
 bv_lambda_arm_(_, _) -> nomatch.
+%% A function value's own type by its address, under the class whose instance holds it (bv_fn_own_ty_).
+${fnTyRows.join('\n')}
+bv_fn_value_ty_(_, _) -> undefined.
 %% One construction of a closure is its site's path and its id (\`:make!:g:7\`): when it was made, at
 %% a site whose closures capture, its site's arm answers, the construction noted for the arm to
 %% take (bv_cap_note_). Nothing else answers: no id, no site's own path.

@@ -49,6 +49,18 @@ export function lambdaArmRows(ast, fns = null) {
 export const ownFnArms = (actors) => (actors || []).flatMap(a => (a.functions || [])
   .filter(f => typeof f.name === 'string' && /^[a-z_]/i.test(f.name))
   .map(f => [a.name ? lambdaClassKey(a.name) : '', `:~${f.name}`, `~${f.name}`]));
+// Each function value's own type by its address, under the class whose instance holds it:
+// [class, address, ty], from the front end's table (src/fn_arms.js, each row's \`ty\`) and each
+// private function's value type (\`valueTy\`), for a runtime that keeps no tag on a function value.
+export function fnValueTyRows(ast, actors) {
+  const rows = (ast?.arms || []).map(r => [r.actor ? lambdaClassKey(r.actor) : '', r.at, r.ty]);
+  for (const a of actors || []) for (const f of a.functions || []) {
+    if (typeof f.name !== 'string' || !/^[a-z_]/i.test(f.name) || f.valueTy === undefined) continue;
+    rows.push([a.name ? lambdaClassKey(a.name) : '', `:~${f.name}`, f.valueTy]);
+  }
+  const seen = new Set();
+  return rows.filter(([c, at]) => !seen.has(c + ' ' + at) && seen.add(c + ' ' + at));
+}
 // The rows whose body is one of `fns`, by address, each with the arm that answers it: a request
 // to the address, or a call through the value, runs that arm.
 export const lambdaArms = (ast, fns) => Object.fromEntries(lambdaArmRows(ast, fns).map(([, at, arm]) => [at, arm]));

@@ -125,6 +125,8 @@ bv_bracketed_(_) -> false.
 bv_holds_actor_(V) when is_pid(V) -> true;
 bv_holds_actor_({bv_dyn, _, [<<"%f">> | _]}) -> false;
 bv_holds_actor_({bv_dyn, A, _}) -> bv_bracketed_(A);
+%% A function value's address is no actor's: one the program's table has (bv_fn_own_ty_).
+bv_holds_actor_(<<"#<:", _/binary>> = V) -> (bv_mod_()):bv_fn_own_ty_(V) =:= undefined andalso bv_bracketed_(V);
 bv_holds_actor_(V) -> bv_bracketed_(V).
 bv_any_bracketed_(V) when is_binary(V) -> bv_bracketed_(V);
 bv_any_bracketed_(V) when is_list(V) -> lists:any(fun bv_any_bracketed_/1, V);
@@ -2082,7 +2084,11 @@ list_to_json(L) when is_list(L) -> L.
 %% A Tuple, held as its pair, is tagged with its shape (bv_object_ty_), never a name.
 bv_ty_of({bv_dyn, _, T}, _) -> T;
 bv_ty_of({Pos, Named} = V, _) when is_list(Pos), is_list(Named) -> bv_object_ty_(V);
-bv_ty_of(V, M) ->
+%% A function value is its address: tagged by its own type, as the program's table has it.
+bv_ty_of(<<"#<:", _/binary>> = V, M) ->
+    case bv_fn_own_ty_(V) of undefined -> bv_ty_kind_(V, M); T_ -> T_ end;
+bv_ty_of(V, M) -> bv_ty_kind_(V, M).
+bv_ty_kind_(V, M) ->
     K = bv_as_kind(V),
     Alt = case K of <<"Integer">> -> [<<"Float">>, <<"Decimal">>]; <<"null">> -> [<<"List">>]; _ -> [] end,
     %% A type's value already in its wire form is a list, or its named values' map: when the
@@ -2733,6 +2739,22 @@ bv_fn_op_(Class, <<"#<:", Sel/binary>>) ->
     end.
 %% The actor a function value's root path names, as the file's actor holds it: the longest of its
 %% paths that names one (\`~A\` of \`~A:give:@0\`), or none.
+%% A function value's own type: a held one's, or one of the file's by its address (#<:~g>,
+%% #<:h:@0>), or an instance's by its class's row (#<:~Box:1:mk:@0>; in a nested one's, the
+%% innermost: #<:~Out:1:~In:1:mk:@0>), from the program's table (bv_fn_value_ty_). undefined for
+%% any other value.
+bv_fn_own_ty_({bv_dyn, _, T}) -> T;
+bv_fn_own_ty_(<<"#<:", Sel/binary>>) when byte_size(Sel) > 1 ->
+    S_ = binary:part(Sel, 0, byte_size(Sel) - 1),
+    case (bv_mod_()):bv_fn_value_ty_(<<>>, <<":", S_/binary>>) of
+        undefined ->
+            case re:run(S_, <<"^(?:.*:)?~([^:]+):[0-9]+(:.+)$">>, [{capture, [1, 2], binary}]) of
+                {match, [C_, At_]} -> (bv_mod_()):bv_fn_value_ty_(string:lowercase(C_), At_);
+                nomatch -> undefined
+            end;
+        T_ -> T_
+    end;
+bv_fn_own_ty_(_) -> undefined.
 bv_rooted_at_(<<"#<:", Sel/binary>>) ->
     Toks_ = binary:split(binary:part(Sel, 0, byte_size(Sel) - 1), <<":">>, [global]),
     Found_ = [P_ || N_ <- lists:seq(length(Toks_) - 1, 1, -1),
@@ -4204,6 +4226,6 @@ ${RUNTIME}`;
 const RUNTIME_IMPORT = `-import(brevity_rt, [${RUNTIME_FUNCTIONS.join(', ')}]).`;
 
 // What brevity_rt calls back in an actor's module: each generated module exports these.
-const RUNTIME_CALLBACKS = ['bv_lambda_arm_/2', 'bv_rooted_pid_/1', 'bv_type_name/1', 'bv_type_fields/1', 'bv_type_tys/1', 'bv_type_dflt/1', 'bv_forward_ty_/2', 'bv_class_site/1', 'bv_source_key/1', 'bv_read_/2', 'bv_run_as_/3', 'bv_unwire_reply/2', 'bv_unwire_payload/2', 'dispatch/1', 'bv_block_info_/1', 'bv_block_base_class_/1', 'bv_block_remote_/1', 'bv_wire_in_/6', 'bv_block_instance_/1', 'bv_inherited_ty_/2', 'bv_fn_ty_/2', 'bv_inherited_owner_/2', 'bv_cell_ty_/2', 'bv_use_sub_reply_/1'];
+const RUNTIME_CALLBACKS = ['bv_lambda_arm_/2', 'bv_fn_value_ty_/2', 'bv_rooted_pid_/1', 'bv_type_name/1', 'bv_type_fields/1', 'bv_type_tys/1', 'bv_type_dflt/1', 'bv_forward_ty_/2', 'bv_class_site/1', 'bv_source_key/1', 'bv_read_/2', 'bv_run_as_/3', 'bv_unwire_reply/2', 'bv_unwire_payload/2', 'dispatch/1', 'bv_block_info_/1', 'bv_block_base_class_/1', 'bv_block_remote_/1', 'bv_wire_in_/6', 'bv_block_instance_/1', 'bv_inherited_ty_/2', 'bv_fn_ty_/2', 'bv_inherited_owner_/2', 'bv_cell_ty_/2', 'bv_use_sub_reply_/1'];
 
 export { RUNTIME_CALLBACKS, RUNTIME_MODULE, RUNTIME_IMPORT, RESERVED_ERL_VARS, erlVarName, erlString, erlFloat, erlJson, erlStateKey, erlOpExpr, erlOp, erlExKey };

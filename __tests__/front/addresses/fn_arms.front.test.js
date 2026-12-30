@@ -200,3 +200,20 @@ describe("a node's sending scope", () => {
     expect([...new Set(scopes)].sort()).toEqual(['sent from :g', 'sent from :g:@0', 'sent from :g:@1', 'sent from :g:f', 'sent from :g:h', 'sent from the actor']);
   });
 });
+
+// A row's type is its function value's: a hidden overload's, each clause by its own args, as its
+// declaration's value is typed.
+describe("a function value's row, its type", () => {
+  const tree = compileTree(`
+    Box = () -> *{
+      @mk = {
+        g = ((x Integer) -> x + 10, else -> 0)
+        return &g
+      }
+    }
+  `);
+
+  it("is a hidden overload's as its value's, each clause's args its own", () => {
+    expect(printContract(tree).split('\n').filter(l => l.startsWith(':mk:@0 '))).toEqual([':mk:@0 Box ~__clauses0 ((Integer) -> (Integer), (Anything) -> (Integer))']);
+  });
+});

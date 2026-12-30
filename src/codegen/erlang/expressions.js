@@ -860,7 +860,9 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
   if (expr.type === 'MapLiteral') return `brevity_map_new([${expr.entries.map(e => `{${genExprScalar(ctx, e.key, typeEnv, sCtx)}, ${genExprScalar(ctx, e.value, typeEnv, sCtx)}}`).join(', ')}])`;
   if (expr.type === 'ListLiteral') {
     if (expr.elements.length === 0) return '[]';
-    const elems = expr.elements.map(e => genExprScalar(ctx, e, typeEnv, sCtx));
+    // An element held as what it is (src/slot_tags.js \`elementsHeld\`), as an arg is (erlHeldArg).
+    const held = expr.elementsHeld ?? [];
+    const elems = expr.elements.map((e, i) => erlHeldArg(ctx, held[i], e, genExprScalar(ctx, e, typeEnv, sCtx)));
     return `[${elems.join(', ')}]`;
   }
 
