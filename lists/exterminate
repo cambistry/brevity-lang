@@ -11,7 +11,6 @@ a-pattern-that-may-be-a-text-or-a-regex-fails-as-it-runs
 js-a-function-param-named-with-a-bang-generates-invalid-code
 erlang-a-silent-function-firing-itself-past-a-guard-hangs
 fix-a-local-function-calling-one-bound-after-it-compiles-and-fails-on-every-target
-each-target-decides-where-a-body-ends
 rust-a-return-a-launch-or-a-destructure-has-no-code-in-some-bodies
 a-call-isn-t-its-value-as-an-arg-an-operand-or-a-branch
 in-the-page-a-call-isn-t-its-value
