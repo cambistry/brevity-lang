@@ -2,7 +2,6 @@ a-call-used-as-a-value-is-its-one-value
 a-function-value-reaches-the-function-it-names
 a-dynamic-value-is-read-by-what-it-is
 a-held-actor-is-reached-wherever-it-is-held
-an-instance-made-in-a-class-s-handler-and-replied-out-answers-wrongly
 fix-a-self-slot-in-a-reply-is-typed-actor-not-its-class
 a-chained-call-on-an-actor-s-reply-at-file-level-fails-at-load-in-the-browser
 fix-a-pipe-s-condition-clause-beside-a-send-to-an-instance-fails-as-it-runs
