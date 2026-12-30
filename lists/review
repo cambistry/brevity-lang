@@ -7,3 +7,4 @@ a-function-an-actor-in-the-file-hands-out-can-t-be-called-back
 a-body-s-cell-written-by-a-function-it-passes-fails-in-two-places
 a-call-through-a-function-param-reaches-another-name-than-the-param-s
 a-dynamic-value-is-read-by-its-slot-s-type
+erlang-doesn-t-read-a-function-value-s-own-type
