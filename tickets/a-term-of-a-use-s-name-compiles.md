@@ -1,6 +1,6 @@
 ---
 created: 2026-12-29
-assigned: Chriss-Mac-mini
+commit: https://github.com/cambistry/brevity-lang/commit/45ea535e2caa4b8596f8a6bf60a8e2eed0a832a9
 ---
 # Fix: a term of a `use`'s name compiles
 
