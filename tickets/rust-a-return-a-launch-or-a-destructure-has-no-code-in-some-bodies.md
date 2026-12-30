@@ -104,10 +104,11 @@ and a destructure in each body", above `each-target-decides-where-a-body-ends`'s
 3. **A launch in a loop's body** (`genRustStatementLine`): sent, as a body's is.
 4. **A destructure in a sort's function**, by key and by comparator, and **in a `reduce`'s** (the catch
    body, `genRustCatchBodyStmt`): as in a body.
-5. **A writer ending on a lone `if`** (src/writer_body.js `settleTail`): the `if` is a statement, each
-   path falling to the end's self reply, where `main` wrote a `return self` into its branch, making it a
-   guard Rust's statement `if` couldn't hold; one holding a `return` keeps that path. A statement `if`
-   in an inlined body is one in rust's two inlined-body loops.
+5. **A writer ending on a lone `if`**, its branch ending on the `return self` the front end writes
+   there: rust's inlined call drops that return (the path falls to the call's end), and a lambda's
+   arm (src/codegen/rust/handlers.js) writes its guards before its reply, where `main` wrote them
+   only for an arm with no reply, so a writer lambda's `if` was dropped without a word. A statement
+   `if` in an inlined body is one in rust's two inlined-body loops.
 Tests: `__tests__/functions/returns_and_launches_in_loops.test.js` (1, 2, 3, 5, `over!`'s row from
 `each-target-decides-where-a-body-ends`, and a lambda's guard before a bind), and "a destructure in a
 sort's or a reduce's function" in `__tests__/destructure/in_a_list_function_s_lambda.test.js`, every
@@ -130,6 +131,7 @@ Compiled on js, erlang and rust, on `main` (a2e511fa6) and the branch; run on al
 | an `over`'s `return 9` on one element (`overValue!`) | js `4` / erlang `6` (ran on) / refused | `4` |
 | an actor-level writer ending on a lone `if` (`w!`), one with a bare `return` in it, a guard (`v!`) | right each | right each |
 Gate: the 3,348 template sources the test files hold, compiled on each target at child 1's commit and here.
-js and erlang: 13 differ, each a writer's lone `if` written as a statement (its branch's `return self`
-gone, so the function is inlined where it's called) or a guard's rest moved into its `else`. rust: 48,
-the same, with the `over` loop's label and a tuple bind's call scope set before it.
+Each difference is a guard's rest moved into its `else`; on rust also the `over` loop's label, a
+tuple bind's call scope set before it, and a writer lambda's guard in its arm. The full suite's
+mutation sample met one new equivalence, accepted in `__tests__/syntax/mutation.test.js`: a function
+after a call's parens is its last arg, so `f(p: 100,) (v) -> …` is a trailing comma.
