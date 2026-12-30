@@ -1,5 +1,6 @@
 ---
 created: 2026-12-29
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-call-used-as-a-value-is-its-one-value
 children: a-call-isn-t-its-value-as-an-arg-an-operand-or-a-branch, in-the-page-a-call-isn-t-its-value, rust-a-local-function-s-reply-is-lost-or-doesn-t-build
 ---
 # A call used as a value should be its one value
