@@ -27,7 +27,6 @@ a-set-on-a-held-actor-or-an-outer-cell-is-lost
 a-held-actor-isn-t-asked-for-the-type-wanted
 erlang-a-call-on-or-in-an-instance-fails-in-three-places
 rust-a-call-on-a-replied-actor-or-a-writer-s-self-fails
-a-call-through-a-function-param-reaches-another-name-than-the-param-s
 an-element-bound-as-element-is-refused
 parking-a-resumed-ticket-can-t-push-its-rebased-branch
 the-board-s-tests-hang-when-the-board-fails-to-build
