@@ -1,5 +1,6 @@
 ---
 created: 2026-12-29
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-class-can-t-use-the-file-s-function-as-a-value
 ---
 # Fix: a class can't use the file's function as a value
 
