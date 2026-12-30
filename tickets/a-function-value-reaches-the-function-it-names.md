@@ -1,6 +1,6 @@
 ---
 created: 2026-12-29
-children: a-class-can-t-use-the-file-s-function-as-a-value, two-function-values-share-an-address-or-have-none, a-function-an-actor-in-the-file-hands-out-can-t-be-called-back, a-body-s-cell-written-by-a-function-it-passes-fails-in-two-places, a-local-ref-cell-holding-a-lambda-written-calls-the-first-lambda, rust-a-function-param-passed-on-by-reference-to-another-function-doesn-t-build, js-a-function-param-named-with-a-bang-generates-invalid-code, a-constructor-given-as-an-arg-is-called-as-the-function-it-is
+children: a-class-can-t-use-the-file-s-function-as-a-value, two-function-values-share-an-address-or-have-none, a-function-an-actor-in-the-file-hands-out-can-t-be-called-back, a-body-s-cell-written-by-a-function-it-passes-fails-in-two-places, a-local-ref-cell-holding-a-lambda-written-calls-the-first-lambda, a-call-through-a-function-param-reaches-another-name-than-the-param-s, a-constructor-given-as-an-arg-is-called-as-the-function-it-is
 ---
 # A function value should reach the function it names
 
@@ -19,6 +19,7 @@ Its 14 open bugs were merged into these 5 (2026-12-29): the front end and js fir
 | `a-function-an-actor-in-the-file-hands-out-can-t-be-called-back` | 3 | js, erlang, rust |
 | `a-body-s-cell-written-by-a-function-it-passes-fails-in-two-places` | 2 | front, js, erlang |
 | `a-local-ref-cell-holding-a-lambda-written-calls-the-first-lambda` | kept as it is | front, rust |
-| `rust-a-function-param-passed-on-by-reference-to-another-function-doesn-t-build` | added 2026-12-29 | rust |
-| `js-a-function-param-named-with-a-bang-generates-invalid-code` | added 2026-12-29 | js |
+| `a-call-through-a-function-param-reaches-another-name-than-the-param-s` | 2 | js, rust |
 | `a-constructor-given-as-an-arg-is-called-as-the-function-it-is` | added 2026-12-29 | front, js, erlang, rust; waits on its design question |
+
+`rust-a-function-param-passed-on-by-reference-to-another-function-doesn-t-build` and `js-a-function-param-named-with-a-bang-generates-invalid-code` were added and merged into `a-call-through-a-function-param-reaches-another-name-than-the-param-s` (2026-12-29).

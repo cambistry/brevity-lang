@@ -23,3 +23,7 @@ twice! = (f! () => ()) -> {
 Erlang's and rust's generated code holds no `f!`; neither was run.
 
 Expect: `go!` leaves `a` at 2, on every target.
+
+## Closed (2026-12-29)
+
+Merged into `a-call-through-a-function-param-reaches-another-name-than-the-param-s`.

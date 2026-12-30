@@ -23,3 +23,7 @@ holding a function value, is called as an own function `f`.
 
 Expect: `3` on rust, with a runtime test on every target. Given a lambda in place of `&one`, and
 from a class's function, the same.
+
+## Closed (2026-12-29)
+
+Merged into `a-call-through-a-function-param-reaches-another-name-than-the-param-s`.

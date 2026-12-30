@@ -143,3 +143,6 @@ a-pattern-that-may-be-a-text-or-a-regex-fails-as-it-runs
 fix-a-bind-narrowing-an-actor-to-its-class-errors-at-run-time
 rust-an-inlined-body-s-actor-set-reads-an-undefined-sctx
 fix-an-actor-built-through-a-coerced-class-or-a-singleton-held-as-anything-is-sent-wrong
+rust-a-function-param-passed-on-by-reference-to-another-function-doesn-t-build
+js-a-function-param-named-with-a-bang-generates-invalid-code
+erlang-a-silent-function-firing-itself-past-a-guard-hangs

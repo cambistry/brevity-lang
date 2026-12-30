@@ -45,6 +45,29 @@ Each row on a new actor:
 | `launch.`, then `n` | `0` | `1` | `1` | `1` |
 | `over!`, then `n` | `0` | `203` | refused (`rust-a-return-a-launch-or-a-destructure-has-no-code-in-some-bodies`) | `203` |
 
+From `erlang-a-silent-function-firing-itself-past-a-guard-hangs`:
+
+Problem: on erlang, a silent function that returns early on a guard and then fires itself never lets the
+handler waiting on it reply: the router times out ("no reply of actor … within 60 s"). js replies 6.
+The same function with no guard (`if (k > 0) { … add(k - 1)... }`) replies 6 on erlang, and so does a
+guarded silent function that doesn't fire itself (`bump.` in `__tests__/functions/silent_dot.test.js`).
+Seen on `main` (fa0ef06b6) and on `t/every-name-and-call-has-its-type`, which made the unguarded
+form compile (`a-call-s-reply-doesn-t-give-its-type-everywhere-it-s-read`).
+
+```brevity
+x *Integer = 0
+add. = (k Integer) -> {
+  if (k <= 0) { return }
+  x <- x + k
+  add(k - 1)...
+}
+@v! = () -->
+  add(3)...
+  repeat while (x < 6) __tick__()
+  return x
+end @v!
+```
+
 ## Expect
 
 Where a body ends, and which lines are statements, is the front end's to say, once
@@ -63,6 +86,10 @@ Where a body ends, and which lines are statements, is the front end's to say, on
    `over`'s. `{ note(k + 100)... }` parses as an `ImplicitReturn` of the call (`elidedDot`), and
    src/codegen/javascript/classes.js writes a body with nothing in it.
 
+- **From `erlang-a-silent-function-firing-itself-past-a-guard-hangs`:** `v!` replies `re: 6, ty: 'Integer'` on every target. Rust not probed.
+  
+  Tests: a runtime test beside "a silent function fires itself" in `__tests__/functions/silent_dot.test.js`.
+
 Tests: a runtime test of each row on every target, a `front` test of 1 to 3's lowered form. Two more, right on
 every target since ae2b71d6e and in no suite test: `a-file-level-function-destructuring-its-own-recursive-call-never-replies`'s
 `fileSpan`, and `erlang-a-local-lambda-calling-itself-hangs`'s `recur`, in `functions/recursion.test.js`. After it,
@@ -75,6 +102,7 @@ every target since ae2b71d6e and in no suite test: `a-file-level-function-destru
 - `a-silent-function-s-early-return-runs-what-follows-on-erlang-and-rust`
 - `a-silent-function-s-lone-if-with-a-bare-return-compiles`
 - `js-a-lambda-s-launch-of-an-own-silent-function-never-runs`
+- `erlang-a-silent-function-firing-itself-past-a-guard-hangs`
 
 Each holds its own history, probes and send-backs. What is listed above was rechecked on `main`
 (6e6837d42, 2026-12-29), but where it says otherwise.
