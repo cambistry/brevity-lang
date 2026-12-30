@@ -1,6 +1,5 @@
 ---
 created: 2026-12-29
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/rust-a-return-a-launch-or-a-destructure-has-no-code-in-some-bodies
 ---
 # Fix: rust has no code for a return, a launch or a destructure in some bodies
 
