@@ -106,3 +106,55 @@ every target since ae2b71d6e and in no suite test: `a-file-level-function-destru
 
 Each holds its own history, probes and send-backs. What is listed above was rechecked on `main`
 (6e6837d42, 2026-12-29), but where it says otherwise.
+
+## Done
+
+On `t/a-body-ends-alike-on-every-target` (the parent's branch), commit "Where a body ends is decided once".
+
+1. **An `else` beside a branch that returns** (src/type_infer.js `lowerBodyValues`, `branchReturns`): every
+   other branch of an `if` with an `else` written last, a branch of which leaves, is given its `return`,
+   so no target decides what a path falling out of it replies. A branch's value is returned; a bind's is
+   its bound value, by notes/what-a-bind-evaluates-to-2026-12-06.md ("a body ending on a bind replies
+   it", an `if` branch included), so `falls(false)` replies `2`, as js did, not Expect 1's `()`. A branch
+   ending on a lone `if` (or a write, which a replying function can't hold) returns `()`, typed so
+   (`fallsOutOfIf`, read by the typer and the lowering alike: `(Integer) | ()`), and a declared reply
+   `()` isn't one of is refused, as for a lone `if`.
+2. **A line that isn't its branch's last** runs as a statement on `main` already (`line!`, a nested
+   branch, a writer called on an instance, a loop's body): tested, nothing to change.
+3. **A silent function's bare `return`** (src/branch_order.js `lowerSilentBody`): lowered as a replying
+   function's guard is. What follows is the `else` of the one branch that falls through; the `if` is a
+   statement; a `return` ending its path is nothing. A lone `if`, one past statements, an `else if` chain,
+   one nested in a branch; an actor's function, a class's, a local silent function. One with more than
+   one branch falling through, or in a loop's body, is left as written.
+4. **A lambda's launch** (js `genFunctionBodyCode`): it had no code; it's sent as a body's is
+   (`genLaunch`, shared by the three sites). Any other statement reaching that loop is an internal error
+   (none does, in the suite). Rust's if-block takes a launch, which 3 can move into a guard's `else`.
+   `over!`'s row on rust is `rust-a-return-a-launch-or-a-destructure-has-no-code-in-some-bodies`'s: its
+   runtime test goes in with that child.
+Tests: `__tests__/functions/body_ends.test.js` (1, 2, 3, 4's local lambda, every target);
+`__tests__/front/functions/body_ends.front.test.js` (1's and 3's lowered forms, the type, the refusal);
+`fileSpan` and `recur` in `__tests__/functions/recursion.test.js`. `site/board/board.bv`'s workarounds
+are left as written: they run.
+
+### Probed
+
+Compiled on js, erlang and rust, on `main` (a2e511fa6) and the branch; run on all three where it compiles.
+
+| Shape | `main` js / erlang / rust | branch, all three |
+|---|---|---|
+| `falls(false)` | `2` / refused ("An if block can't hold a Return") / `[]` | `2` |
+| `else if` chain, a bind / a lone `if` falling out (`chain(2)`, `chain(3)`) | `5`, `re: null, ty: 'null'` / refused / `[]`, `[]` | `5`, `[]` (typed `(Integer) \| ()`) |
+| a lone `if` ending an `else`, falling out | `re: null` / refused / `[]` | `[]` |
+| a call's value ending an `else` | `5` each | `5` |
+| `line!(true)`, nested branch, writer on an instance mid-branch, loop body | right each | right each |
+| `early.(true)`, then `n` | no reply, `0` / `[]`, `1` / no reply, `1` | no reply, `0` |
+| `lone.(true)` | no reply / refused / refused | no reply |
+| guard past statements, `else if` chain, nested guard | js right; erlang replies `[]` and runs the rest; rust runs the rest | right each |
+| a local silent function's guard (`lambdaGuard.`) | js right but its launch lost; erlang runs the rest; rust refused | right |
+| a class's silent function's guard (`b.gd(true)...`) | js right; erlang and rust run the rest | right |
+| `launch.` (a local lambda's `g...`), then `n` | js `0` / `1` / `1` | `1` |
+| `over!` (`note(k + 100)...` in an `over`), then `n` | js `0` / `203` / refused | js, erlang `203`; rust refused (child 2) |
+| `fileSpan(4)`, `recur(2)` | right each | right each |
+Gate: the 3,345 template sources the test files hold, compiled on each target on `main` and the branch.
+Beside the new tests' own, 4 differ, of the kinds above: a silent guard's `return` gone (its rest the
+`else`), a js lambda's launch sent, and a silent function with no `return` inlined (`silent_dot`).
