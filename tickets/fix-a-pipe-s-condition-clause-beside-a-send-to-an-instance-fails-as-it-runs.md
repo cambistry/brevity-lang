@@ -1,5 +1,6 @@
 ---
 created: 2026-12-29
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/fix-a-pipe-s-condition-clause-beside-a-send-to-an-instance-fails-as-it-runs
 ---
 # Fix: a pipe's condition clause beside a clause sending to an instance fails as it runs
 
