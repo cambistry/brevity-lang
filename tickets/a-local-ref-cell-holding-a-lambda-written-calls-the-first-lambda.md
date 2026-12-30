@@ -1,5 +1,6 @@
 ---
 created: 2026-12-18
+blocked: design
 ---
 # Fix: a local ref cell holding a lambda, written, calls the first lambda
 
