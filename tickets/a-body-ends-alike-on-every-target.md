@@ -1,6 +1,7 @@
 ---
 created: 2026-12-29
 children: each-target-decides-where-a-body-ends, rust-a-return-a-launch-or-a-destructure-has-no-code-in-some-bodies, erlang-a-silent-function-firing-itself-past-a-guard-hangs, rust-a-writer-lambda-ending-in-a-statement-if-is-refused
+assigned: Chriss-Mac-mini
 ---
 # A body should end alike on every target
 
