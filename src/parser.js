@@ -28,6 +28,7 @@ import { lowerClauseList, asNamedBody } from './clause_lists.js';
 import { settleValueClauses } from './value_clauses.js';
 import { settleSplitDecls } from './split_decls.js';
 import { settleDeclines } from './declines.js';
+import { settleRegexPatterns } from './regex_patterns.js';
 import { resolveSuperclassChain } from './subclass.js';
 
 // The cells a setter is synthesized for: values, and references to Self.
@@ -8274,6 +8275,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   }
   // An overload in parens is a named overload before its clauses' declines are settled.
   checkOverloadsExtendedFirst(result);
+  settleRegexPatterns(result);
   settleClauseCalls(result);
   settleDeclines(result);
   settleSilentDecls(result);
