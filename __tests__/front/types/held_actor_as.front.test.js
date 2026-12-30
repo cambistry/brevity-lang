@@ -150,3 +150,25 @@ describe('a typed bind of a name that may hold an actor', () => {
     expect([printContract(setOf('c')), printContract(setOf('d')), printContract(setOf('d').value)]).toEqual(['c sole value', 'd', 'as Integer "Integer"']);
   });
 });
+
+// A List's descriptor: a List of Anything checks each element is a value, no null; a bare List
+// (`List[Anything?]`) checks none; a List of a type, each element by it.
+describe("an as of a List: what it checks of each element", () => {
+  const tree = compileTree(`
+    @any = (xs List) -> {
+      ys List[Anything] = xs as List[Anything]
+      zs List = xs as List
+      ns List[Integer] = xs as List[Integer]
+      return List.size(ys) + List.size(zs) + List.size(ns)
+    }
+  `);
+  const valueOf = (name) => functionIn(tree, '@any').body.find(s => s.type === 'Assign' && s.name === name).value;
+
+  it('a value for Anything, none for a bare List, its type for a List of one', () => {
+    expect(['ys', 'zs', 'ns'].map(n => printContract(valueOf(n)))).toEqual([
+      'as List[Anything] {"l":"Anything"}',
+      'as List[Anything | null] {"l":null}',
+      'as List[Integer] {"l":"Integer"}',
+    ]);
+  });
+});

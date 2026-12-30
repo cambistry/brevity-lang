@@ -15,7 +15,7 @@ import { isDependencyValue } from '../dep_address.js';
 import { isLiteralDefault, orderParamsForDefaults } from '../../param_defaults.js';
 import { inferLiteralType } from '../literal_type.js';
 import { isOneValue } from '../../type_infer.js';
-import { isList as isListEnc, listElement as listElementEnc, isFn, fnReply, isInstance, replyHoldsSeveral } from '../../type_enc.js';
+import { isList as isListEnc, isFn, fnReply, isInstance, replyHoldsSeveral } from '../../type_enc.js';
 import { typeText, leadsWithList, typeTag, paramTag, valueFitType, classNameOf, classOfNullable, knownTy } from '../enc_names.js';
 import { enclosingChain } from '../../outer_reads.js';
 import { isOutside, isSelfCall, isRemoteNew, isBaseCall, layerOf } from '../../call_to.js';
@@ -825,6 +825,8 @@ export function genExpr(ctx, expr) {
     // `??` short-circuits before numeric routing — its falsiness check is
     // null/undefined-only, not value-typed. Route through native JS `??`.
     if (expr.op === '??') return `(${left} ?? ${right})`;
+    // Compared by value (src/slot_tags.js \`byValue\`): two numbers as numbers, any others by \`_bv_eq\`.
+    if (expr.byValue) return `_bv_num_op(${left}, '${expr.op}', ${right})`;
     // Float promotion wins: use native JS operators (coerce BigInt/Decimal to Number)
     if (isFloatOp) return `_bv_float_op(${left}, '${expr.op}', ${right})`;
     if (isDecOp) return `_bv_dec_op(${left}, '${expr.op}', ${right})`;
@@ -864,7 +866,9 @@ export function genExpr(ctx, expr) {
   if (expr.type === 'MapLiteral') return `_bv_map([${(expr.entries || []).map(e => `[${genValue(ctx, e.key)}, ${genValue(ctx, e.value)}]`).join(', ')}])`;
   if (expr.type === 'ListLiteral') {
     if (expr.elements.length === 0) return '_List.empty';
-    return `_List.from([${expr.elements.map(e => genValue(ctx, e)).join(', ')}])`;
+    // An element held as a function value (src/slot_tags.js \`elementsHeld\`) goes with its tag.
+    const held = expr.elementsHeld ?? [];
+    return `_List.from([${expr.elements.map((e, i) => (asLambda(e, held[i]) && held[i] ? jsLambdaArg(ctx, held[i], e) : genValue(ctx, e))).join(', ')}])`;
   }
   if (expr.type === 'ObjectLiteral') {
     return genExpr(ctx, { ...expr, type: 'ObjectConstructor' });
@@ -1792,8 +1796,9 @@ export function jsTag(tag, read) {
   switch (tag.kind) {
     case 'static': case 'self': return JSON.stringify(tag.tag);
     case 'value': return read ? `_bvTyOf(${read}, ${JSON.stringify(tag.members)})` : null;
-    // A function's own tag, where it's read (_bvFn's), else its declared one.
-    case 'fn': return read ? `((_f) => (typeof _f === 'function' && _f[Symbol.for('bv.fn')] ? _f[Symbol.for('bv.fn')].ty : ${JSON.stringify(tag.tag)}))(${read})` : JSON.stringify(tag.tag);
+    // A function's own tag, where it's read (_bvFnOwnTy: its own, or by its address); else its
+    // declared one.
+    case 'fn': return read ? `(_bvFnOwnTy(${read}, this?.constructor?._bvFnTys) ?? ${JSON.stringify(tag.tag)})` : JSON.stringify(tag.tag);
     default: throw new Error(`internal: a slot's tag of kind '${tag.kind}'`);
   }
 }
@@ -1907,10 +1912,9 @@ export function genTypeCondition(ctx, params) {
   const rest = params.some(p => p.rest);
   params = params.filter(p => !p.rest);
   if (params.length === 0) return null;
-  const isListOfAny = t => isListEnc(t) && listElementEnc(t) === 'Anything';
-  const namedParams = params.filter(p => !p.positional && !isListOfAny(p.ty));
+  const namedParams = params.filter(p => !p.positional);
   const named = namedParams.map(p => `[${JSON.stringify(p.key || p.name)},${JSON.stringify(paramTag(ctx, p))}]`);
-  const posParams = params.filter(p => p.positional && !isListOfAny(p.ty));
+  const posParams = params.filter(p => p.positional);
   const pos = posParams.map(p => JSON.stringify(paramTag(ctx, p)));
   if (named.length === 0 && pos.length === 0) return null;
   // Count required positional params (no default value)

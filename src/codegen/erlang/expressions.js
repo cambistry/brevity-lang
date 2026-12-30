@@ -2223,6 +2223,8 @@ function erlBinaryOp(ctx, expr, left, right) {
   if (expr.op === '+' && leadsWithList(leftType) && leadsWithList(rightType)) {
     return `(${left} ++ ${right})`;
   }
+  // Compared by value (src/slot_tags.js \`byValue\`): two numbers as numbers, any others by brevity_eq.
+  if (expr.byValue) return expr.op === '===' ? `bv_eq_by_value_(${left}, ${right})` : `(not bv_eq_by_value_(${left}, ${right}))`;
   const isFloatOp = leftType === 'Float' || rightType === 'Float'
     || expr.left.type === 'FloatLiteral' || expr.right.type === 'FloatLiteral';
   const isDecOp = leftType === 'Decimal' || rightType === 'Decimal'

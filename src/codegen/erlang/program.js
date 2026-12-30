@@ -963,7 +963,7 @@ function genPublicFnBody(ctx, fn, { skipTypeCheck = false, hasOverloads = false,
         spreadTuple = forwardedTuple(ctx, sn, spreadField.forwardFields);
       }
       // The tuple as held, its pair: its entries are made where the reply leaves (bv_out_).
-      tyExpr = genTyBody(ctx, reply.fields, typeEnv, replyCtx);
+      tyExpr = genTyBody(ctx, reply.fields, typeEnv, replyCtx, 'Re');
       replyExpr = tyExpr && !restVars.has(spreadField.name) ? forwardedReply(spreadField.forwardFields, spreadTuple) : spreadTuple;
     } else {
       replyExpr = genReplyBody(ctx, reply.fields, typeEnv, replyCtx);

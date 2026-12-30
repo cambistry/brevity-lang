@@ -4,7 +4,7 @@ import { wireDefault } from '../../type_defaults.js';
 import { oneValueTy, bindsTuple } from '../../shape_holds.js';
 import { makerTag } from '../../actor_values.js';
 import { inspectableFunctions, fnValueTy, fnAddress, fnKey } from '../fn_signature.js';
-import { lambdaValue, lambdaArms, ownFnArms } from '../send_scopes.js';
+import { lambdaValue, lambdaArms, ownFnArms, fnValueTyRows } from '../send_scopes.js';
 import { markSendOperands } from '../send_operands.js';
 import { dependencyAddressing } from '../dep_address.js';
 import { registryEntries, typeTagContext } from '../type_table.js';
@@ -1313,6 +1313,11 @@ ${actor.name ? `  // The actor this one's class is declared in, for its address 
 
   // An actor of this class is tagged with its maker's address (BvObject.argsTy).
   static _bvTag = ${JSON.stringify(actor.name ? makerTag(actor.name) : '*')};
+
+  // Each function value of the program's by its class and path, its own type
+  // (src/codegen/send_scopes.js fnValueTyRows): one held as its address alone is tagged so
+  // (_bvFnOwnTy, jsTag).
+  static _bvFnTys = ${JSON.stringify(Object.fromEntries(fnValueTyRows(ctx.program, ctx.program?.actors).map(([c, at, ty]) => [`${c} ${at}`, ty])))};
 
   static async create(${['binding', ...ctorParamExprs].join(', ')}) {
     const instance = new this(binding);

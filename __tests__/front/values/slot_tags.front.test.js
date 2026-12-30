@@ -2,8 +2,8 @@ import { compileTree, functionIn, printContract } from '../helpers.js';
 
 // Each reply slot's wire tag, decided once in the front end (src/slot_tags.js;
 // notes/codegen-decides-nothing-2026-12-22.md, decision 1): its type's where it's one type, read off
-// its value where its type is a union or admits Anything, a function's own where it was declared
-// wider than it, self's "my class". No slot holds a Tuple (notes/tuples-don-t-nest-2026-12-24.md): a
+// its value where its type is a union or admits Anything, a function value's own, which may be
+// narrower than its slot's, self's "my class". No slot holds a Tuple (notes/tuples-don-t-nest-2026-12-24.md): a
 // Tuple held is spread, each slot by its type (notes/several-values-take-the-spread-2026-12-28.md).
 describe("a reply slot's wire tag", () => {
   const tree = compileTree(`
@@ -309,19 +309,19 @@ describe('an arg held as what it is', () => {
 
   it("is a call's on an instance, positional and named", () => {
     expect(nodes('DotCallExpr', '@onInstance').flatMap(c => c.args.map(printContract))).toEqual([
-      'tagged ["%f",{"args":["Integer"],"re":["Integer"],"writes":false}], held as a function (Integer) -> (Integer)',
+      'tagged its own, else ["%f",{"args":["Integer"],"re":["Integer"],"writes":false}], held as a function (Integer) -> (Integer)',
       'k: tagged "Blob", held as a Blob',
       'tagged "Integer"',
       'k: tagged ":~Box", held as an actor',
-      'tagged ["%f",{"args":["Integer"],"re":["Integer"],"writes":false}], held as a function value (Integer) -> (Integer)',
+      'tagged its own, else ["%f",{"args":["Integer"],"re":["Integer"],"writes":false}], held as a function value (Integer) -> (Integer)',
       'k: tagged "Integer"',
     ]);
   });
 
   it("is a call's on an inherited function, a level up or two; and inside a class, of one it inherits", () => {
     expect(nodes('DotCallExpr', '@inherited').flatMap(c => c.args.map(printContract))).toEqual([
-      'tagged ["%f",{"args":["Integer"],"re":["Integer"],"writes":false}], held as a function (Integer) -> (Integer)',
-      'k: tagged ["%f",{"args":["Integer"],"re":["Integer"],"writes":false}], held as a function value (Integer) -> (Integer)',
+      'tagged its own, else ["%f",{"args":["Integer"],"re":["Integer"],"writes":false}], held as a function (Integer) -> (Integer)',
+      'k: tagged its own, else ["%f",{"args":["Integer"],"re":["Integer"],"writes":false}], held as a function value (Integer) -> (Integer)',
     ]);
     const inner = tree.actors.find(a => a.name === 'Sub').functions.find(f => f.name === '@inner');
     const calls = [];
@@ -350,6 +350,66 @@ describe('an arg held as what it is', () => {
 // A Tuple bound to a name of `Anything` is one value of it, its layout with it: held, or from
 // an `if`'s branch, an expression's or a body's last line. A Tuple bound to a name of its own,
 // or a value not a Tuple, is as it is.
+// By the slot it fills, where that's declared (a bind's, a param's), not the literal's own type: a
+// List of nothing but function values held as Anything holds each so.
+describe('a List written out, its elements held as what they are', () => {
+  const tree = compileTree(`
+    double = (n Integer) -> n * 2
+    listOf = (xs List[Anything]) -> xs
+    @alone = (n Integer) -> {
+      xs List[Anything] = [(x Integer) -> x * n]
+      return xs
+    }
+    @given = { return listOf([&double]) }
+    @mixed = (n Integer) -> {
+      xs List[Anything] = [(x Integer) -> x * 2, n, &double]
+      return xs
+    }
+    @plain = (n Integer) -> {
+      xs List[Integer] = [n, 2]
+      return xs
+    }
+    @replied = (n Integer) : List[Anything] -> [(x Integer) -> x * n]
+    @read = (n Integer) -> {
+      ys = [(x Integer) -> x * n] as List[Anything]
+      return ys
+    }
+  `);
+  const lists = (fn) => {
+    const found = [];
+    const walk = (n, seen = new Set()) => {
+      if (!n || typeof n !== 'object' || seen.has(n)) return;
+      seen.add(n);
+      if (n.type === 'ListLiteral') found.push(printContract(n));
+      for (const v of Object.values(n)) walk(v, seen);
+    };
+    walk(functionIn(tree, fn));
+    return found;
+  };
+
+  it('where its element is a union: a function value, a number none, an own function', () => {
+    expect(lists('@mixed')).toEqual(['a List of 3, elements held as a function value (Integer) -> (Integer), -, as a function (Integer) -> (Integer)']);
+  });
+
+  it("by its slot's element, a bind's or a param's, where every element is a function value", () => {
+    expect([...lists('@alone'), ...lists('@given')]).toEqual([
+      'a List of 1, elements held as a function value (Integer) -> (Integer)',
+      'a List of 1, elements held as a function (Integer) -> (Integer)',
+    ]);
+  });
+
+  it("by the type it's read as: a declared reply's, an `as`", () => {
+    expect([...lists('@replied'), ...lists('@read')]).toEqual([
+      'a List of 1, elements held as a function value (Integer) -> (Integer)',
+      'a List of 1, elements held as a function value (Integer) -> (Integer)',
+    ]);
+  });
+
+  it('where its element is one type: none', () => {
+    expect(lists('@plain')).toEqual(['a List of 2']);
+  });
+});
+
 describe('a tuple in an Anything slot', () => {
   const tree = compileTree(`
     @go = (c Boolean) -> {

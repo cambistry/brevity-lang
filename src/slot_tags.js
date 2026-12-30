@@ -4,9 +4,10 @@
 //   - `{ kind: 'static', tag }`: its type's tag, written out;
 //   - `{ kind: 'value', members }`: read off its value at run time, among `members` (a union's, or
 //     every type's where it admits `Anything`: src/codegen/ty_tags.js tyMembers);
-//   - `{ kind: 'fn', tag, members }`: a function value declared with a reply wider than its own
-//     (`() -> (Anything)`): the value's own tag, else `tag`, the declared one; `members` for a
-//     runtime that keeps no tag on a function value;
+//   - `{ kind: 'fn', tag, members }`: a function value, which may be of a narrower type than its
+//     slot's: the value's own tag, else `tag`, the declared one; for a runtime that keeps no tag on
+//     a function value, `members` to read off it where the declared type admits Anything, else
+//     null, the declared tag;
 //   - `{ kind: 'self', tag }`: `self`'s, "my class" (src/actor_values.js selfSlotTag).
 // A tail value (`ImplicitReturn`) a branch replies has its slot's, as a reply's field does.
 // A function value's reply (a lambda's) has its slots, each tagged, as `replyFields`.
@@ -15,7 +16,8 @@
 // `argHeld` (by its position, a bag's by its keys), an instance call's arg's `heldAs`. Each is one
 // of `{ kind: 'fn', ty }` (an own function as a value, its type as a value), `{ kind: 'lambda', ty }`
 // (a function value written there, by its type), `{ kind: 'Blob' }` or `{ kind: 'actor' }`; null
-// elsewhere. No arg is a Tuple (notes/tuples-don-t-nest-2026-12-24.md).
+// elsewhere. No arg is a Tuple (notes/tuples-don-t-nest-2026-12-24.md). A List written out whose
+// element is Anything or a union holds each element so (\`elementsHeld\`).
 // A List function's call of its function on its values (`over`, `reduce`, `sort by`): each arg's
 // tag, in the call's order (`eachTags`): an accumulator's, an element's, an index's.
 // A Tuple bound to a name of `Anything` or a union is one value of it, its layout with it: its value
@@ -44,7 +46,9 @@ function tagOf(ctx, t) {
   if (t === 'Function') return { kind: 'static', tag: 'Function' };
   // A one-slot shape is its slot (\`(Integer | Text)\`).
   if (Array.isArray(t) && t.length === 1 && !isNamedEntries(t[0]) && !(typeof t[0] === 'string' && t[0].startsWith('%'))) return tagOf(ctx, t[0]);
-  if (isFn(t)) return isDynamicTy(t) ? { kind: 'fn', tag: tag(t), members: tyMembers(t, tag, ctx.typeDecls) } : { kind: 'static', tag: tag(t) };
+  // A function slot may hold a function of a narrower type than its own (a reply narrower, args
+  // wider): its value's own tag goes out.
+  if (isFn(t)) return { kind: 'fn', tag: tag(t), members: isDynamicTy(t) ? tyMembers(t, tag, ctx.typeDecls) : null };
   // An overload's tuple of functions is a function's value, and the empty tuple is none: each is
   // tagged by its type.
   if (isTupleTy(t) && !isOverload(t)) {
@@ -176,6 +180,9 @@ function tagFields(ctx, fields, actor, cells) {
 export function tagSlots(ast) {
   const ctx = typeTagContext(ast);
   const seen = new Set();
+  // The type of the slot a List written out fills, where it's declared: a bind's, a param's, an
+  // \`as\`'s. Its elements are held by it (\`elementsHeld\`), not by the literal's own type.
+  const slotOf = new WeakMap();
   // Each actor's own slots are its own: one actor's walk doesn't go into another's.
   const actors = new Set(ast.actors || []);
   const walk = (n, actor, cells) => {
@@ -183,6 +190,8 @@ export function tagSlots(ast) {
     seen.add(n);
     if (Array.isArray(n)) { n.forEach(x => walk(x, actor, cells)); return; }
     if (n.type === 'Reply' || n.type === 'Return') tagFields(ctx, n.fields, actor, cells);
+    // A List written out and read as a type (\`[…] as T\`, a declared reply's among them) is held by it.
+    if (n.type === 'AsExpr' && n.expr?.type === 'ListLiteral' && n.typeNameEnc !== undefined) slotOf.set(n.expr, n.typeNameEnc);
     // A tail value, which a branch replies (\`if (c) { …; v }\`): its tag, where it has a type.
     if (n.type === 'ImplicitReturn' && !n.slotTag) {
       const t = known(n.ty, heldTy(n.expr));
@@ -196,6 +205,7 @@ export function tagSlots(ast) {
     // A Tuple bound to a name of \`Anything\` or a union is one value of it, its layout with it
     // (\`TupleAsValue\`): its value, or each branch's of an \`if\` giving it.
     if (n.type === 'Assign' && (bindTy(n) === 'Anything' || isUnion(bindTy(n)))) n.value = asValue(n.value, bindTy(n));
+    if (n.type === 'Assign' && n.typeNameEnc !== undefined && n.value?.type === 'ListLiteral') slotOf.set(n.value, bindTy(n));
     // A member call's or read's reply, read as its type where it's one type (\`replyAs\`): its tag.
     if ((n.type === 'DotCallExpr' || n.type === 'DotAccessExpr') && n.replyAs === undefined) {
       const t = heldTy(n);
@@ -225,10 +235,30 @@ export function tagSlots(ast) {
       const decl = ownFns(isOutside(n) ? classes.get(n.to.owner) : actor, classes).get(n.callee.name);
       if (decl) {
         let i = 0;
+        let j = 0;
+        for (const a of n.args) {
+          if (a?.type === 'NamedArgsBag') { for (const [k, v] of Object.entries(a.fields)) if (v?.type === 'ListLiteral' && paramAt(decl, k)) slotOf.set(v, envTypeOf(paramAt(decl, k))); continue; }
+          const p = paramAt(decl, j++);
+          if (a?.type === 'ListLiteral' && p) slotOf.set(a, envTypeOf(p));
+        }
         n.argHeld = n.args.map(a => (a?.type === 'NamedArgsBag'
           ? Object.fromEntries(Object.entries(a.fields).map(([k, v]) => [k, heldAsOf(fnNamed, paramAt(decl, k), v)]))
           : heldAsOf(fnNamed, paramAt(decl, i++), a)));
       }
+    }
+    // An \`==\` or \`!=\` with an operand of Anything, a union or an optional compares by value
+    // (\`byValue\`): two numbers as numbers, values of different kinds unequal.
+    if (n.type === 'BinaryExpr' && (n.op === '===' || n.op === '!==') && n.byValue === undefined) {
+      const dyn = (e) => { const t = heldTy(e); return t !== undefined && !isFn(t) && isDynamicTy(t); };
+      if (dyn(n.left) || dyn(n.right)) n.byValue = true;
+    }
+    // A List written out whose element is Anything or a union: each element held as what it is,
+    // as an arg to a param of that type.
+    if (n.type === 'ListLiteral' && n.elementsHeld === undefined && n.elements.length > 0) {
+      const list = withoutNull(slotOf.get(n) ?? heldTy(n));
+      if (list === undefined) throw new Error('internal: a List written out has no type');
+      const el = isList(list) ? listElement(list) : undefined;
+      if (isDynamicTy(el)) n.elementsHeld = n.elements.map(e => heldAsOf(fnReach(ast, actor), { ty: el }, e));
     }
     if (n.type === 'DotCallExpr' && Array.isArray(n.args)) {
       const cls = classNameOf(heldTy(n.object));

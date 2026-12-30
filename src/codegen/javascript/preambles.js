@@ -702,6 +702,18 @@ const _bvValueFits = (v, t) => {
 // An overload clause's guard for an in-process call: every arg value fits its param.
 const _bvValuesFit = (s, pos, named) =>
   pos.every((t, i) => _bvValueFits(s.positional[i], t)) && named.every(([k, t]) => _bvValueFits(s.named[k], t));
+// A function value's own type: a held one's, or one of the file's by its address (#<:~g>,
+// #<:h:@0>), or an instance's by its class's row (#<:~Box:1:mk:@0>; in a nested one's, the
+// innermost: #<:~Out:1:~In:1:mk:@0>), from the program's table (\`_bvFnTys\`, rows by class and
+// path). undefined for any other value.
+const _bvFnOwnTy = (v, rows) => {
+  if (typeof v === 'function' && v[Symbol.for('bv.fn')]) return v[Symbol.for('bv.fn')].ty;
+  if (typeof v !== 'string' || !rows || !v.startsWith('#<:') || !v.endsWith('>')) return undefined;
+  const sel = v.slice(3, -1);
+  if (rows[' :' + sel] !== undefined) return rows[' :' + sel];
+  const m = /^(?:.*:)?~([^:]+):[0-9]+(:.+)$/.exec(sel);
+  return m ? rows[m[1].replace(/__pub$/, '').toLowerCase() + ' ' + m[2]] : undefined;
+};
 // The tag for a value whose slot is declared as a union or \`Anything\`: the member
 // the value is, else the value's own kind (a list: each element's). \`m\` is
 // [kind, tag] pairs; \`*\` is a member taken when no other matches.

@@ -104,6 +104,8 @@ describe("the tree's contract", () => {
     'FunctionCallExpr.argTags': [{ ...call, argTags: [{ kind: 'static', tag: 'Integer' }] }, (n) => { n.argTags = [other]; }],
     'Arg.slotTag': [{ expr: { type: 'IntLiteral', value: '1' }, positional: true, slotTag: { kind: 'static', tag: 'Integer' } }, (n) => { n.slotTag = other; }],
     'Arg.heldAs': [{ expr: { type: 'IntLiteral', value: '1' }, positional: true, slotTag: { kind: 'static', tag: 'Integer' }, heldAs: { kind: 'Blob' } }, (n) => { n.heldAs = { kind: 'actor' }; }],
+    'BinaryExpr.byValue': [{ type: 'BinaryExpr', op: '===', left: { type: 'IntLiteral', value: 1 }, right: { type: 'IntLiteral', value: 1 } }, (n) => { n.byValue = true; }],
+    'ListLiteral.elementsHeld': [{ type: 'ListLiteral', elements: [{ type: 'IntLiteral', value: 1 }], elementsHeld: [{ kind: 'Blob' }] }, (n) => { n.elementsHeld = [{ kind: 'actor' }]; }],
     'FunctionCallExpr.argHeld': [{ ...call, argTags: [{ kind: 'static', tag: 'Integer' }], argHeld: [{ kind: 'Blob' }] }, (n) => { n.argHeld = [{ kind: 'actor' }]; }],
     'DotCallExpr.replyAs': [member, set('replyAs', 'Integer')],
     'OverExpr.eachTags': [{ type: 'OverExpr', eachTags: [{ kind: 'static', tag: 'Integer' }] }, (n) => { n.eachTags = [other]; }],

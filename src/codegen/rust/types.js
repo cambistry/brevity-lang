@@ -1550,8 +1550,9 @@ export function rustTag(tag, read) {
   switch (tag.kind) {
     case 'static': case 'self': return JSON.stringify(tag.tag);
     case 'value': return read ? rustTyOfMembers(tag.members, read) : null;
-    // A function value keeps no tag of its own here: its declared one's members, read off it.
-    case 'fn': return read ? rustTyOfMembers(tag.members, read) : null;
+    // A function value keeps no tag of its own here: its declared one's members, read off it, where
+    // the front end gives them; else its declared tag.
+    case 'fn': return !tag.members ? JSON.stringify(tag.tag) : read ? rustTyOfMembers(tag.members, read) : null;
     default: throw new Error(`internal: a slot's tag of kind '${tag.kind}'`);
   }
 }

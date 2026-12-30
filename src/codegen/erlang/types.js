@@ -33,8 +33,9 @@ function erlTag(tag, read) {
     case 'static': return erlJson(tag.tag);
     case 'self': return erlString(tag.tag);
     case 'value': return read ? erlTyOfMembers(tag.members, read) : null;
-    // A function value keeps no tag of its own here: its declared one's members, read off it.
-    case 'fn': return read ? erlTyOfMembers(tag.members, read) : null;
+    // A function value keeps no tag of its own here: its declared one's members, read off it, where
+    // the front end gives them; else its declared tag.
+    case 'fn': return !tag.members ? erlJson(tag.tag) : read ? erlTyOfMembers(tag.members, read) : null;
     default: throw new Error(`internal: a slot's tag of kind '${tag.kind}'`);
   }
 }

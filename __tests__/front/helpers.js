@@ -149,6 +149,12 @@ export function printContract(node) {
     // lower layers answer for it, each by the layer (src/call_to.js `forwards`).
     case 'Actor':
       return `${node.name ?? '(file)'}${node.cellToken === undefined ? '' : ` at ${node.cellToken}`}${node.rootPath === undefined ? '' : `, rooted ${node.rootPath}`}${node.forwards?.length ? `, forwards ${node.forwards.map(f => `${f.op ?? `cell ${f.cell}`} to ${f.owner}${f.ty === undefined ? '' : ` ${JSON.stringify(f.ty)}`}`).join(', ')}` : ''}`;
+    // An operator: its op, and whether it compares by value.
+    case 'BinaryExpr':
+      return `${node.op}${node.byValue ? ', by value' : ''}`;
+    // A List written out: what each element is held as, where its element is Anything or a union.
+    case 'ListLiteral':
+      return `a List of ${node.elements.length}${node.elementsHeld?.some(Boolean) ? `, elements held ${node.elementsHeld.map(h => (h ? printHeld(h) : '-')).join(', ')}` : ''}`;
     // A notice to a cell's subscribers of its value: the cell, and the tag its value goes with.
     case 'CellNotify':
       return `notify ${node.cell} tagged ${printSlotTag({ positional: true, slotTag: node.slotTag })}`;

@@ -44,6 +44,8 @@ export function asDescriptor(t, typeDecls, seen = new Set()) {
   if (SCALARS.has(t)) return t;
   if (isList(t)) {
     const element = listElement(t);
+    // A List of Anything holds no null; a bare List's (\`List[Anything?]\`) elements are any value.
+    if (element === 'Anything') return { l: 'Anything' };
     return { l: ofAnything(t) ? null : asDescriptor(element, typeDecls, seen) };
   }
   const decl = typeDecls.get(t);

@@ -1581,7 +1581,18 @@ function genTyBody(ctx, fields, typeEnv, sCtx, reply = null) {
   if (fields[0]?.selfReturn) return null;
   const spread = fields.find(f => f.spread);
   // A call's reply forwarded whole: tagged as the call's (src/call_types.js markForwardedReplies).
-  if (spread?.forwardFields) return genTyBody(ctx, spread.forwardFields, typeEnv, sCtx);
+  // One value is held as itself (forwardedReply); several as their pair, read here as a reply's
+  // values are (\`[Pos…, #{Named}]\`), so a tag read off one reads the reply's.
+  if (spread?.forwardFields) {
+    const fwd = spread.forwardFields;
+    const pos = fwd.filter(f => f.positional).length;
+    const view = !reply ? null
+      : pos === 1 && fwd.length === 1 ? reply
+        : pos === fwd.length ? `element(1, ${reply})`
+          : pos === 0 ? `maps:from_list(element(2, ${reply}))`
+            : `(fun({PFw_, NFw_}) -> PFw_ ++ [maps:from_list(NFw_)] end)(${reply})`;
+    return genTyBody(ctx, fwd, typeEnv, sCtx, view);
+  }
   // A spread of a name holding a tuple, or an open one (a rest param's), is tagged where it's
   // handled, by its values. Only a tuple spreads (src/as_check.js checkSpreadable).
   if (spread) {

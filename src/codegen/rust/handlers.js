@@ -6,7 +6,7 @@ import { bodyValue } from '../../return_shapes.js';
 // handlers.js — Handler and child actor generation for Rust codegen
 import { armOf, lambdaValue } from '../send_scopes.js';
 import { paramTag, typeText, classNameOf, hasType, envTypeOf, valueFitType, declaredReturn, knownTy } from '../enc_names.js';
-import { isFn, isInstance, ofAnything } from '../../type_enc.js';
+import { isFn, isInstance } from '../../type_enc.js';
 import { intrinsicArm, wireLabel, selfAddress } from '../wire_labels.js';
 import { publicLabel } from '../../singleton_classes.js';
 
@@ -161,7 +161,7 @@ function genRustPublicFnCode({ name, params, body: rawBody, actorDef, emptyOverl
   const refNames = new Set(body.filter(s => s.type === 'RefDecl').map(s => s.name));
   G.ctx.refNames = refNames;
 
-  const typedParams = params.filter(p => hasType(p) && !p.rest && !ofAnything(p.ty));
+  const typedParams = params.filter(p => hasType(p) && !p.rest);
   const positionalTyped = typedParams.filter(p => p.positional);
   const namedTyped = typedParams.filter(p => !p.positional);
   let guard = '';
@@ -917,7 +917,7 @@ function untaggedOk(params, message) {
 // A call from outside an instance has its tags checked, as a file handler's are.
 // In-process callers pass values, not tags. Overloads fall through to the next arm.
 function childTagGuard({ params }, overloaded = false) {
-  const typed = params.filter(p => hasType(p) && !p.rest && !ofAnything(p.ty));
+  const typed = params.filter(p => hasType(p) && !p.rest);
   const pos = typed.filter(p => p.positional);
   const named = typed.filter(p => !p.positional);
   const pair = p => `("${p.key || p.name}", ${expectedLit(p)})`;

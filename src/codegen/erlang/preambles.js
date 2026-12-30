@@ -550,6 +550,14 @@ bv_num_op(A, '<', B) -> A < B;
 bv_num_op(A, '>=', B) -> A >= B;
 bv_num_op(A, '<=', B) -> A =< B.
 
+%% Equality by value (src/slot_tags.js byValue): two numbers compare as numbers, whatever
+%% their kinds; any other two values by brevity_eq, a number equal to no other kind.
+bv_eq_by_value_({bv_dyn, A, _}, B) -> bv_eq_by_value_(A, B);
+bv_eq_by_value_(A, {bv_dyn, B, _}) -> bv_eq_by_value_(A, B);
+bv_eq_by_value_(A, B) ->
+    Num = fun(V) -> is_number(V) orelse (is_tuple(V) andalso tuple_size(V) =:= 3 andalso element(1, V) =:= bv_decimal) end,
+    case Num(A) andalso Num(B) of true -> bv_num_op(A, '===', B); false -> brevity_eq(A, B) end.
+
 bv_dec_to_float({bv_decimal, C, S}) ->
     C / math:pow(10, S).
 

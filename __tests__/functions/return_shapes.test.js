@@ -764,8 +764,8 @@ describe('a value in a tail branch', () => {
     );
   });
 
-  // The file forwards the class's reply, whose type is the value's, Text or Integer: untagged
-  // (a-forwarded-reply-of-a-union-is-tagged-by-its-value).
+  // The file forwards the class's reply, whose type is the value's, Text or Integer: tagged by
+  // that value.
   it('in a class', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: { tailInClass: true }, ty: 'Boolean', fr: 'c' } },

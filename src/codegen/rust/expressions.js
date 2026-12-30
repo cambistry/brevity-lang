@@ -652,6 +652,8 @@ function genRustExprBody(expr, typeEnv, eCtx) {
     };
     const left = operand(expr.left);
     const right = operand(expr.right);
+    // Compared by value (src/slot_tags.js \`byValue\`): two numbers as numbers, any others by bv_eq.
+    if (expr.byValue) return `${rustOp === '!=' ? '!' : ''}bv_eq(&bv_val(&${left}), &bv_val(&${right}))`;
     // Detect string concatenation: + with Text operands
     const exprTypeOf = (e) => {
       if (e.type === 'StringLiteral') return 'Text';
@@ -1101,7 +1103,9 @@ ${subRegLines.join('\n')}
     if (expr.elements.length === 0) return 'json!([])';
     // Each element is a Value. Not `json!([…])`: it reads an element's leading `{` (a
     // construction's block) as an object literal.
-    const elems = expr.elements.map(e => rustAsValue(e, typeEnv, eCtx));
+    // An element held as what it is (src/slot_tags.js \`elementsHeld\`), as an arg is (rustHeldArg).
+    const held = expr.elementsHeld ?? [];
+    const elems = expr.elements.map((e, i) => rustHeldArg(held[i], e, rustAsValue(e, typeEnv, eCtx)));
     return `Value::Array(vec![${elems.join(', ')}])`;
   }
   if (expr.type === 'DotCallExpr') {
