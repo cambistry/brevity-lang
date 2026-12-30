@@ -41,7 +41,7 @@
 
 import { CLASS_SELF } from './singleton_classes.js';
 import { nameTy } from './shape_holds.js';
-import { wireLabel, memberOp } from './codegen/wire_labels.js';
+import { wireLabel, memberOp, selfAddress } from './codegen/wire_labels.js';
 import { dependencyAddressing } from './codegen/dep_address.js';
 import { ACTOR_TYPE } from './actor_values.js';
 import { BUILTIN_TYPE_NAMES } from './ast.js';
@@ -193,6 +193,13 @@ export function lowerCallAddresses(ast) {
     for (const [k, v] of Object.entries(node)) if (k !== 'to' && k !== 'loc' && v && typeof v === 'object') walk(v, actor, seen);
     if (node.type === 'FunctionCallExpr') lower(node, actor);
     if (node.type === 'DotCallExpr') lowerMember(node);
+    // A reference to an enclosing actor's function (src/outer_reads.js): to that actor, as its call.
+    // The file's is at its address rooted at the file (\`at\`, \`#<:~double>\`): a class's is under its
+    // instance's, which only the running code knows.
+    if (node.type === 'FnRef' && node.outerFn) {
+      const owner = node.outerClass ?? null;
+      node.to = { ...outside(actor, node.name, owner), ...(owner === null && { at: '#<' + selfAddress(node.name) + '>' }) };
+    }
     // A read or a write of an enclosing actor's cell, by its bare name and its owner, as its
     // function's call is (src/outer_reads.js marks them). One a lower layer holds, or its own an
     // extender may redeclare, by its bare name to self; one `base::` names is the base's

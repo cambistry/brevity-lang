@@ -45,8 +45,10 @@ export const CONTRACT = {
   Program: { arms: 'addresses/fn_arms.front.test.js' },
   // A reference to a function (`&f`): what it reaches, by its name's binding (src/names.js
   // reachOf): a declared function's op, a local lambda's arm, or a function value held in a name,
-  // and then the read of that name (`read`) that gives it; and what it replies (as a call's).
-  FnRef: { reaches: 'functions/fn_ref.front.test.js', read: 'functions/fn_ref.front.test.js', replyShape: 'functions/call_replies.front.test.js', replyOrSelf: 'functions/call_replies.front.test.js', at: 'addresses/fn_arms.front.test.js' },
+  // and then the read of that name (`read`) that gives it; and what it replies (as a call's). An
+  // enclosing actor's function (`to`, src/outer_reads.js, src/call_to.js): that actor, as its call's,
+  // and the file's at its address rooted at the file (`to.at`).
+  FnRef: { reaches: 'functions/fn_ref.front.test.js', to: 'functions/fn_ref.front.test.js', read: 'functions/fn_ref.front.test.js', replyShape: 'functions/call_replies.front.test.js', replyOrSelf: 'functions/call_replies.front.test.js', at: 'addresses/fn_arms.front.test.js' },
   // A hidden overload as a value (\`&g\`, \`g\` a paren group of clauses), and a \`{{ }}\` hole: a lambda
   // where it's written, at its address (\`at\`, src/fn_arms.js).
   FnAddress: { at: 'addresses/fn_arms.front.test.js' },

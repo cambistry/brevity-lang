@@ -631,6 +631,14 @@ export function genExpr(ctx, expr) {
   if (expr.type === 'NullLiteral')    return 'null';
   if (expr.type === 'BoolLiteral')    return expr.value ? 'true' : 'false';
   if (expr.type === 'FnRef') {
+    // An enclosing actor's function (\`to\` that actor, src/call_to.js): a call of it a call to that
+    // actor, and the value its address, under that actor's, and its signature.
+    if (isOutside(expr)) {
+      ctx.usesChildSend = true;
+      const call = `(async (_s) => BvObject.pack(await this.#childSend(this.#_up(${expr.to.up}), [BvObject.args(_s), "${wireLabel(expr.name)}"], undefined, Object.keys(_s.named).length > 0)))`;
+      const at = expr.to.at !== undefined ? JSON.stringify(expr.to.at) : `this.#chain[${expr.to.up - 1}]._own(${JSON.stringify(fnAddressOf(expr.name))})`;
+      return `_bvFn(${call}, ${at}, ${JSON.stringify(expr.ty)})`;
+    }
     // One of the actor's own functions: a call of it a call to us, and the value its address and
     // signature (_bvFn), as it goes out bare (src/validate.js lowerFnRefReplies).
     if (ctx.actorFnNames.has(expr.name)) {

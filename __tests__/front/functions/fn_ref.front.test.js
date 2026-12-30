@@ -41,6 +41,41 @@ describe('what a reference to a function reaches', () => {
       '&fc value, read fc',
       '&p value, read p',
     ]);
-    expect(refs(functionIn(tree, '@s', 'Bx')).map(printContract)).toEqual(['&larger function']);
+    expect(refs(functionIn(tree, '@s', 'Bx')).map(printContract)).toEqual(['&larger function to static larger in (file), 1 up at #<:~larger>']);
+  });
+});
+
+// A reference in a class to an enclosing actor's function is to that actor, as its call is
+// (src/outer_reads.js, src/call_to.js): the file's, or an enclosing class's. Its own function's, and a
+// param's, aren't.
+describe("a reference to an enclosing actor's function", () => {
+  const tree = compileTree(`
+    double = (n Integer) -> n * 2
+    take = (v Anything) -> v
+    A = () -> *{
+      k = (n Integer) -> n + 1
+      N = () -> *{
+        m = (n Integer) -> n
+        @refs = (p (Integer) -> (Integer)) -> {
+          return take(&double), take(&k), take(&m), take(&p)
+        }
+      }
+    }
+  `);
+  const refs = (node, out = [], seen = new Set()) => {
+    if (!node || typeof node !== 'object' || seen.has(node)) return out;
+    seen.add(node);
+    if (node.type === 'FnRef') out.push(node);
+    for (const v of Object.values(node)) refs(v, out, seen);
+    return out;
+  };
+
+  it("is to the actor whose function it is", () => {
+    expect(refs(functionIn(tree, '@refs', 'N')).map(printContract)).toEqual([
+      '&double function to static double in (file), 2 up at #<:~double>',
+      '&k function to static k in A, 1 up',
+      '&m function replies 1',
+      '&p value, read p',
+    ]);
   });
 });

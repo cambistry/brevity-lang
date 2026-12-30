@@ -306,6 +306,17 @@ export function markOuterReads(program) {
       if (members) throw notClosedOver(node.name, members);
     };
 
+    // A reference to an enclosing actor's function (\`&double\`, in a class, of the file's): marked as
+    // its call is, so its value is that actor's function, at that actor's address.
+    const checkFnRef = (node, bound) => {
+      if (!actor.name || node.reaches !== 'function' || bound.has(node.name) || own.has(node.name) || ownFunctions.has(node.name)) return;
+      const at = chain.findIndex(l => !l.opaque && l.functions.has(node.name));
+      if (at < 0) return;
+      node.outerFn = true;
+      node.outerLevel = at + 1;
+      node.outerClass = chain[at].owner;
+    };
+
     const visit = (node, bound) => {
       if (!node || typeof node !== 'object') return;
       if (Array.isArray(node)) { node.forEach(n => visit(n, bound)); return; }
@@ -322,6 +333,7 @@ export function markOuterReads(program) {
         if (locals.length) bound = new Set([...bound, ...locals]);
       }
       if (node.type === 'FunctionCallExpr') checkCall(node, bound);
+      if (node.type === 'FnRef') checkFnRef(node, bound);
       if (node.type === 'SetStatement') markSet(node, bound);
       // Its address is global (src/wire.js): a dependency, or a path through one.
       const dep = node.type === 'DotCallExpr' && node.to?.wire !== undefined ? node.to.dep : null;
@@ -401,7 +413,7 @@ export function hasOuterReads(program) {
   const walk = (node) => {
     if (found || !node || typeof node !== 'object') return;
     if (Array.isArray(node)) { node.forEach(walk); return; }
-    if (node.outer === true || node.outerCall === true || node.outerFnCall === true || node.type === 'OuterSet') { found = true; return; }
+    if (node.outer === true || node.outerCall === true || node.outerFnCall === true || node.outerFn === true || node.type === 'OuterSet') { found = true; return; }
     for (const v of Object.values(node)) if (v && typeof v === 'object') walk(v);
   };
   for (const a of program.actors) if (a.name) walk(a);

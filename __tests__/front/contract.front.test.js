@@ -85,6 +85,7 @@ describe("the tree's contract", () => {
     'Return.forwardFields': [{ ...reply, type: 'Return' }, set('forwardFields', [{ positional: true, ty: 'Text' }])],
     'FnRef.reaches': [passed, (n) => { n.reaches = 'value'; }],
     'FnRef.read': [passed, (n) => { n.read = { ...n.read, name: 'other' }; }],
+    'FnRef.to': [{ type: 'FnRef', name: 'k', reaches: 'function' }, set('to', { kind: 'static', name: 'k', owner: 'Other', up: 1 })],
     'Function.captures': [lambda, (n) => { n.captures = []; }],
     'Capture.by': [lambda.captures[0], (n) => { n.by = 'cell'; }],
     'Function.readsItself': [lambda, (n) => { n.readsItself = true; }],

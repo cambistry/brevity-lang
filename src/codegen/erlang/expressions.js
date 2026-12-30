@@ -298,7 +298,7 @@ function erlActorSet(ctx, s, sCtx, typeEnv, val) {
 // address and its type as a value. Elsewhere the param's type says it.
 function erlHeldArg(ctx, held, node, code) {
   switch (held?.kind) {
-    case 'fn': return `{bv_dyn, ${erlRootedFn(ctx, fnAddressOf(node.name))}, ${erlJson(held.ty)}}`;
+    case 'fn': return `{bv_dyn, ${isOutside(node) ? erlOuterFn(node) : erlRootedFn(ctx, fnAddressOf(node.name))}, ${erlJson(held.ty)}}`;
     case 'Blob': return `bv_dyn_(${code}, <<"Blob">>)`;
     case 'actor': return `bv_dyn_(${code}, <<"*">>)`;
     case 'lambda': return `{bv_dyn, ${code}, ${erlJson(held.ty)}}`;
@@ -392,7 +392,7 @@ function erlEachCall(ctx, fnExpr, to, args, list) {
   const callArg = erlCallArgTyped(ctx, args.map((code, i) => [null, code, tags[i]]));
   const send = ctx.selfSendPrefix ? `${ctx.selfSendPrefix}_self_send` : 'self_send';
   if (unused) return `begin _ = ${send}(${to}, ${callArg}), null end`;
-  let shape = fnExpr.type === 'FnRef' && ctx.actorFnNames.has(fnExpr.name) ? fnExpr.replyShape : null;
+  let shape = fnExpr.type === 'FnRef' && !isOutside(fnExpr) && ctx.actorFnNames.has(fnExpr.name) ? fnExpr.replyShape : null;
   if (fnExpr.type === 'Function') {
     // Ending in a call of a function that can reply self (a writer: src/call_types.js), its value
     // is that reply, which may hold nothing.
@@ -1005,6 +1005,9 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
   if (expr.type === 'FnRef') {
     // As a value, a function reference is its address (\`#<:~f>\`), as a lambda's is; a call
     // through it reaches the function (self_send).
+    // An enclosing actor's function (\`to\` that actor, src/call_to.js): its address, the file's
+    // rooted at the file (\`#<:~double>\`).
+    if (isOutside(expr)) return erlOuterFn(expr);
     if (ctx.actorFnNames.has(expr.name)) return erlRootedFn(ctx, fnAddressOf(expr.name));
     // A local holding a lambda is its label already, whatever its arity.
     if (ctx.lambdaVarNames.has(expr.name)) return genExpr(ctx, { type: 'Identifier', name: expr.name }, typeEnv, sCtx);
@@ -2139,14 +2142,14 @@ function genOverExpr(ctx, expr, typeEnv, sCtx) {
     end)`;
   }
   let fn;
-  if (expr.fn.type === 'FnRef' && expr.fn.reaches === 'function' && ctx.actorFnNames.has(expr.fn.name)) {
+  if (expr.fn.type === 'FnRef' && expr.fn.reaches === 'function' && !isOutside(expr.fn) && ctx.actorFnNames.has(expr.fn.name)) {
     fn = `fun(Item_) -> ${erlEachCall(ctx, expr.fn, erlOp(expr.fn.name), 'Item_', expr)} end`;
   } else if (expr.fn.type === 'FnRef' && expr.fn.reaches === 'lambda') {
     const varRef = genExpr(ctx, { type: 'Identifier', name: expr.fn.name }, typeEnv, sCtx);
     const sent = `${ctx.selfSendPrefix ? `${ctx.selfSendPrefix}_self_send` : 'self_send'}(${varRef}, bv_arg_(Item_))`;
     fn = `fun(Item_) -> ${erlRestoreCaptures(ctx, expr.fn.name, typeEnv, sCtx)}${expr.unused ? `begin _ = ${sent}, null end` : `bv_object_one(${sent})`} end`;
-  } else if (expr.fn.type === 'FnRef' && expr.fn.reaches !== 'function') {
-    fn = `fun(Item_) -> ${erlCallValue(ctx, genExpr(ctx, expr.fn.read, typeEnv, sCtx), ['Item_'])} end`;
+  } else if (expr.fn.type === 'FnRef' && (expr.fn.reaches !== 'function' || isOutside(expr.fn))) {
+    fn = `fun(Item_) -> ${erlCallValue(ctx, erlFnValue(ctx, expr.fn, typeEnv, sCtx), ['Item_'])} end`;
   } else if (expr.fn.type === 'Function' && !erlLambdaUsesOuterRefs(ctx, expr.fn)) {
     const label = erlGenLambdaArgLabel(ctx, expr.fn, typeEnv, sCtx);
     const item = takesIndex(expr) ? 'Item_, Ix_' : 'Item_';
@@ -2158,17 +2161,25 @@ function genOverExpr(ctx, expr, typeEnv, sCtx) {
   return `brevity_map${takesIndex(expr) ? '_ix' : ''}(${list}, ${fn})`;
 }
 
+// A function reference called through its value: a held one's read, an enclosing actor's address.
+const erlFnValue = (ctx, fn, typeEnv, sCtx) => genExpr(ctx, fn.reaches === 'function' ? fn : fn.read, typeEnv, sCtx);
+// An enclosing actor's function as a value: the file's, rooted at the file.
+function erlOuterFn(expr) {
+  if (expr.to.at === undefined) throw new Error(`erlang: '&${expr.name}', a function of an enclosing class, as a value has no address`);
+  return erlString(expr.to.at);
+}
+
 function genReduceExpr(ctx, expr, typeEnv, sCtx) {
   const list = erlListOf(expr.collection, genExpr(ctx, expr.collection, typeEnv, sCtx));
   const ix = takesIndex(expr);
   let fn;
-  if (expr.fn.type === 'FnRef' && expr.fn.reaches === 'function' && ctx.actorFnNames.has(expr.fn.name)) {
+  if (expr.fn.type === 'FnRef' && expr.fn.reaches === 'function' && !isOutside(expr.fn) && ctx.actorFnNames.has(expr.fn.name)) {
     fn = `fun(Item_, Acc_) -> ${erlEachCall(ctx, expr.fn, erlOp(expr.fn.name), 'Acc_, Item_', expr)} end`;
   } else if (expr.fn.type === 'FnRef' && expr.fn.reaches === 'lambda') {
     const varRef = genExpr(ctx, { type: 'Identifier', name: expr.fn.name }, typeEnv, sCtx);
     fn = `fun(Item_, Acc_) -> ${erlRestoreCaptures(ctx, expr.fn.name, typeEnv, sCtx)}bv_object_one(${ctx.selfSendPrefix ? `${ctx.selfSendPrefix}_self_send` : 'self_send'}(${varRef}, bv_args_([Acc_, Item_], #{}))) end`;
-  } else if (expr.fn.type === 'FnRef' && expr.fn.reaches !== 'function') {
-    fn = `fun(Item_, Acc_) -> ${erlCallValue(ctx, genExpr(ctx, expr.fn.read, typeEnv, sCtx), ['Acc_', 'Item_'])} end`;
+  } else if (expr.fn.type === 'FnRef' && (expr.fn.reaches !== 'function' || isOutside(expr.fn))) {
+    fn = `fun(Item_, Acc_) -> ${erlCallValue(ctx, erlFnValue(ctx, expr.fn, typeEnv, sCtx), ['Acc_', 'Item_'])} end`;
   } else if (expr.fn.type === 'Function' && !erlLambdaUsesOuterRefs(ctx, expr.fn)) {
     const label = erlGenLambdaArgLabel(ctx, expr.fn, typeEnv, sCtx);
     fn = ix ? `fun(Item_, Acc_, Ix_) -> ${erlEachCall(ctx, expr.fn, label, 'Acc_, Item_, Ix_', expr)} end`
@@ -2194,10 +2205,10 @@ function genSortByExpr(ctx, expr, typeEnv, sCtx) {
   const send = ctx.selfSendPrefix ? `${ctx.selfSendPrefix}_self_send` : 'self_send';
   const args = expr.byKey ? ['X_'] : ['A_', 'B_'];
   let call;
-  if (expr.fn.type === 'FnRef' && expr.fn.reaches === 'function' && ctx.actorFnNames.has(expr.fn.name)) call = erlEachCall(ctx, expr.fn, erlOp(expr.fn.name), args, expr);
+  if (expr.fn.type === 'FnRef' && expr.fn.reaches === 'function' && !isOutside(expr.fn) && ctx.actorFnNames.has(expr.fn.name)) call = erlEachCall(ctx, expr.fn, erlOp(expr.fn.name), args, expr);
   else if (expr.fn.type === 'FnRef' && expr.fn.reaches === 'lambda') call = `${erlRestoreCaptures(ctx, expr.fn.name, typeEnv, sCtx)}bv_object_one(${send}(${genExpr(ctx, { type: 'Identifier', name: expr.fn.name }, typeEnv, sCtx)}, ${erlCallArg(args)}))`;
   // A name bound to a function value, read as its binding is (a rebind's renamed name).
-  else if (expr.fn.type === 'FnRef' && expr.fn.reaches !== 'function') call = erlCallValue(ctx, genExpr(ctx, expr.fn.read, typeEnv, sCtx), args);
+  else if (expr.fn.type === 'FnRef' && (expr.fn.reaches !== 'function' || isOutside(expr.fn))) call = erlCallValue(ctx, erlFnValue(ctx, expr.fn, typeEnv, sCtx), args);
   else if (expr.fn.type === 'Function' && !erlLambdaUsesOuterRefs(ctx, expr.fn)) call = erlEachCall(ctx, expr.fn, erlGenLambdaArgLabel(ctx, expr.fn, typeEnv, sCtx), args, expr);
   else call = `(${genExpr(ctx, expr.fn, typeEnv, sCtx)})(${args.join(', ')})`;
   if (expr.byKey) return `[V_ || {_, V_} <- lists:keysort(1, [{(fun(X_) -> ${call} end)(X_), X_} || X_ <- ${list}])]`;

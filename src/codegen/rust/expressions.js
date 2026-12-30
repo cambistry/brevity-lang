@@ -35,6 +35,12 @@ import { domNewTy } from '../dom_new_ty.js';
 import { BLOB_FROM_TEXT } from '../../text_methods.js';
 import { RUST_BLOB_METHODS, RUST_TEXT_METHODS, RUST_GRAPHEME_METHODS, RUST_LIST_METHODS, RUST_MAP_METHODS, dispatchMethod } from './method_tables.js';
 import { declaredBind } from '../../ast.js';
+
+// An enclosing actor's function as a value: the file's, rooted at the file.
+function rustOuterFn(expr) {
+  if (expr.to.at === undefined) throw new Error(`rust: '&${expr.name}', a function of an enclosing class, as a value has no address`);
+  return `json!(${JSON.stringify(expr.to.at)})`;
+}
 const isBind = (s) => s?.type === 'Assign';
 
 // Classify the source numeric type of an operand for coercion
@@ -1402,6 +1408,9 @@ ${subRegLines.join('\n')}
         ${awaitUnlessSilent('send_id')}
     }`;
   }
+  // An enclosing actor's function (\`to\` that actor, src/call_to.js): its address, the file's
+  // rooted at the file (\`#<:~double>\`).
+  if (expr.type === 'FnRef' && isOutside(expr)) return rustOuterFn(expr);
   // As a value, a function reference is its address (\`#<:~f>\`), as a lambda's is.
   if (expr.type === 'FnRef' && G.ctx.actorFnNames.has(expr.name)) {
     return rustOwnFn(fnAddressOf(expr.name));
@@ -1721,7 +1730,7 @@ ${subRegLines.join('\n')}
     }`;
     }
     // Handle FnRef (actor function) — call the fn method for each element
-    if (fn.type === 'FnRef' && G.ctx.actorFnNames.has(fn.name)) {
+    if (fn.type === 'FnRef' && !isOutside(fn) && G.ctx.actorFnNames.has(fn.name)) {
       const fnName = rustIdent(fn.name);
       return `{ let mut _result = Vec::new(); if let Some(_arr) = ${coll}.as_array() { for _el in _arr { let _s = BvObject { positional: vec![_el.clone()], named: BvNamed::new() }; _result.push(self.${fnName}_fn(&_s)${rustOne()}); } } Value::Array(_result) }`;
     }
@@ -1732,9 +1741,9 @@ ${subRegLines.join('\n')}
     }
     // A local function held as a value (\`&w\` where \`w\` is lifted: named in a branch, say), or a
     // function param's: called through its value for each element.
-    if (fn.type === 'FnRef' && fn.reaches !== 'function') {
+    if (fn.type === 'FnRef' && (fn.reaches !== 'function' || isOutside(fn))) {
       const call = callFnCode('_fv', '&Value::Array(vec![_el.clone()])');
-      return `{ let _fv = ${genRustExpr(fn.read, typeEnv, eCtx)}.clone(); let mut _out: Vec<Value> = Vec::new(); if let Some(_arr) = (${coll}).as_array().cloned() { for _el in _arr { let _cfr = ${call}; _out.push(BvObject::pack(&_cfr)${rustOneOrNull()}); } } Value::Array(_out) }`;
+      return `{ let _fv = ${genRustExpr(fn.reaches === 'function' ? fn : fn.read, typeEnv, eCtx)}.clone(); let mut _out: Vec<Value> = Vec::new(); if let Some(_arr) = (${coll}).as_array().cloned() { for _el in _arr { let _cfr = ${call}; _out.push(BvObject::pack(&_cfr)${rustOneOrNull()}); } } Value::Array(_out) }`;
     }
     const params = fn.params || [];
     const param = params[0];
@@ -1804,7 +1813,7 @@ ${subRegLines.join('\n')}
     const init = expr.initial ? genRustExpr(expr.initial, typeEnv, eCtx) : 'Value::Null';
     let fn = expr.fn;
     // Handle FnRef (actor function) — call the fn method with (acc, item) for each element
-    if (fn.type === 'FnRef' && G.ctx.actorFnNames.has(fn.name)) {
+    if (fn.type === 'FnRef' && !isOutside(fn) && G.ctx.actorFnNames.has(fn.name)) {
       const fnName = rustIdent(fn.name);
       if (expr.initial) {
         const initVal = forceJsonWrap(init);
@@ -1819,9 +1828,9 @@ ${subRegLines.join('\n')}
       if (tracked) fn = tracked.node;
     }
     // A local function held as a value, as for a map: called through its value with (acc, item).
-    if (fn.type === 'FnRef' && fn.reaches !== 'function') {
+    if (fn.type === 'FnRef' && (fn.reaches !== 'function' || isOutside(fn))) {
       const step = `{ let _cfr = ${callFnCode('_fv', '&Value::Array(vec![_acc.clone(), _el.clone()])')}; BvObject::pack(&_cfr)${rustOneOrNull()} }`;
-      const fv = `let _cv = (${coll}).clone(); let _fv = ${genRustExpr(fn.read, typeEnv, eCtx)}.clone();`;
+      const fv = `let _cv = (${coll}).clone(); let _fv = ${genRustExpr(fn.reaches === 'function' ? fn : fn.read, typeEnv, eCtx)}.clone();`;
       return expr.initial
         ? `{ ${fv} let mut _acc: Value = ${forceJsonWrap(init)}; if let Some(_arr) = _cv.as_array().cloned() { for _el in _arr { _acc = ${step}; } } _acc }`
         : `{ ${fv} match _cv.as_array().cloned() { Some(_arr) if !_arr.is_empty() => { let mut _acc = _arr[0].clone(); for _el in _arr[1..].iter().cloned() { _acc = ${step}; } _acc } _ => Value::Null } }`;
@@ -2631,7 +2640,7 @@ function genRustDefaultValue(node, _brevityType) {
 // address and its type as a value. Elsewhere the param's type says it.
 function rustHeldArg(held, node, code) {
   switch (held?.kind) {
-    case 'fn': return `Value::Fn(${rustOwnFn(fnAddressOf(node.name))}.as_str().unwrap_or("").to_string(), Box::new(json!(${JSON.stringify(held.ty)})))`;
+    case 'fn': return `Value::Fn(${isOutside(node) ? rustOuterFn(node) : rustOwnFn(fnAddressOf(node.name))}.as_str().unwrap_or("").to_string(), Box::new(json!(${JSON.stringify(held.ty)})))`;
     case 'lambda': return `bv_dyn(${code}, Some(&json!(${JSON.stringify(held.ty)})))`;
     case 'Blob': return `bv_dyn(${code}, Some(&json!("Blob")))`;
     case 'actor': return `bv_dyn(${code}, Some(&json!("*")))`;

@@ -85,10 +85,10 @@ export function printContract(node) {
       return `${node.expr?.type} as one value of ${show(node.ty)}`;
     case 'OuterSet':
       return `${node.name} <-${sentTo(node)}${node.slotTag ? `, tagged ${printSlotTag({ positional: true, slotTag: node.slotTag })}` : ''}`;
-    // A reference to a function: its name, what it reaches, the read that gives it a value, and
-    // what it replies.
+    // A reference to a function: its name, what it reaches, an enclosing actor's the address it's
+    // that actor's at, the read that gives it a value, and what it replies.
     case 'FnRef':
-      return `&${node.name} ${node.reaches}${node.read ? `, read ${node.read.name}${node.read.binding === node.binding ? '' : ' (another binding)'}` : ''}${replies(node)}${atOf(node)}`;
+      return `&${node.name} ${node.reaches}${sentTo(node)}${node.read ? `, read ${node.read.name}${node.read.binding === node.binding ? '' : ' (another binding)'}` : ''}${replies(node)}${atOf(node)}`;
     // A hidden overload's address as a value, and a hole: where each is a lambda.
     case 'FnAddress':
       return `&${node.name}${atOf(node)}`;
@@ -174,7 +174,7 @@ const sentTo = (n) => {
   const where = to.kind === 'self' ? `self${to.name ? ` ${to.name}` : ''}${to.late ? ' late' : ''}`
     : to.kind === 'static' ? `static ${to.actor ?? (to.wire !== undefined ? to.wire : `${to.name} in ${to.owner ?? '(file)'}, ${to.base ? 'base' : `${to.up} up`}`)}`
     : `value ${to.name ?? '(expression)'}${to.path?.length ? ` ${to.path.join(' ')}` : ''}`;
-  return ` to ${where}${to.reply ? ' reply' : ''}${to.entry ? ' entry' : ''}${to.held ? ' held' : ''}${n.op === undefined ? '' : ` op ${n.op}`}`;
+  return ` to ${where}${to.at === undefined ? '' : ` at ${to.at}`}${to.reply ? ' reply' : ''}${to.entry ? ' entry' : ''}${to.held ? ' held' : ''}${n.op === undefined ? '' : ` op ${n.op}`}`;
 };
 
 // What a call replies: its shape (its positional count, then its named fields), or that it may

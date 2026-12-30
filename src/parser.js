@@ -8778,7 +8778,13 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       };
       // The clauses of the actor's function `name`; one of them as a function that calls it with
       // its args, or, taking a rest (which no call spreads), as a copy of it.
-      const clausesOf = (name) => (actor.functions || []).filter(f => f.type === 'FunctionDecl' && f.name === name && !f.actorDef && !f.emptyOverload);
+      // An actor's own, else the nearest enclosing actor's that has it, the file's last: the one its
+      // name reaches (src/outer_reads.js).
+      const clausesIn = (a, name) => (a?.functions || []).filter(f => f.type === 'FunctionDecl' && f.name === name && !f.actorDef && !f.emptyOverload);
+      const outerOf = (a) => (a.enclosing ? program.actors.find(x => x.name === a.enclosing) : a.name ? program.actors.find(x => !x.name) : null);
+      const reach = [];
+      for (let a = actor; a; a = outerOf(a)) reach.push(a);
+      const clausesOf = (name) => reach.map(a => clausesIn(a, name)).find(cs => cs.length) ?? [];
       const forwarding = (name, clause) => {
         if ((clause.params || []).some(p => p.rest)) return AST.functionNode(clause.params.map(p => ({ ...p })), structuredClone(clause.body));
         // Named apart from the names of the function it's called in, which go along with it; a named
