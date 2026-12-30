@@ -1599,7 +1599,7 @@ export function genDestructure(ctx, params, indent = '        ') {
   if (rest) return `\n${indent}const ${rest.name} = _s;`;
   const pos = params.filter(p => p.positional);
   const named = params.filter(p => !p.positional);
-  const namedPart = p => p.key ? `${p.key}: ${p.name}` : p.name;
+  const namedPart = p => p.key ? `${p.key}: ${jsIdent(p.name)}` : jsIdent(p.name) === p.name ? p.name : `${JSON.stringify(p.name)}: ${jsIdent(p.name)}`;
   const isListType = leadsWithList;
   const hasDefaults = params.some(p => p.defaultValue);
   const hasIntParams = params.some(p => p.ty === 'Integer' && !p.ref);
@@ -1630,13 +1630,13 @@ export function genDestructure(ctx, params, indent = '        ') {
           late.set(p, [`_s.positional.length > ${i}`, wrapParam(`_s.positional[${i}]`, p, `positional[${i}]`)]);
         } else if (p.defaultValue) {
           const dv = genDefaultValue(p.defaultValue);
-          code += `\n${indent}const ${p.name} = _s.positional.length > ${i} ? ${wrapParam(`_s.positional[${i}]`, p, `positional[${i}]`)} : ${dv};`;
+          code += `\n${indent}const ${jsIdent(p.name)} = _s.positional.length > ${i} ? ${wrapParam(`_s.positional[${i}]`, p, `positional[${i}]`)} : ${dv};`;
         } else {
-          code += `\n${indent}const ${p.name} = ${wrapParam(`_s.positional[${i}]`, p, `positional[${i}]`)};`;
+          code += `\n${indent}const ${jsIdent(p.name)} = ${wrapParam(`_s.positional[${i}]`, p, `positional[${i}]`)};`;
         }
       }
     } else {
-      code += `\n${indent}const [${pos.map(p => p.name).join(', ')}] = _s.positional;`;
+      code += `\n${indent}const [${pos.map(p => jsIdent(p.name)).join(', ')}] = _s.positional;`;
     }
   }
   const listNamed = named.filter(p => isListType(p.ty));
@@ -1650,9 +1650,9 @@ export function genDestructure(ctx, params, indent = '        ') {
           late.set(p, [`${JSON.stringify(key)} in _s.named`, wrapParam(`_s.named[${JSON.stringify(key)}]`, p, `named[${JSON.stringify(key)}]`)]);
         } else if (p.defaultValue) {
           const dv = genDefaultValue(p.defaultValue);
-          code += `\n${indent}const ${p.name} = ${JSON.stringify(key)} in _s.named ? ${wrapParam(`_s.named[${JSON.stringify(key)}]`, p, `named[${JSON.stringify(key)}]`)} : ${dv};`;
+          code += `\n${indent}const ${jsIdent(p.name)} = ${JSON.stringify(key)} in _s.named ? ${wrapParam(`_s.named[${JSON.stringify(key)}]`, p, `named[${JSON.stringify(key)}]`)} : ${dv};`;
         } else {
-          code += `\n${indent}const ${p.name} = ${wrapParam(`_s.named[${JSON.stringify(key)}]`, p, `named[${JSON.stringify(key)}]`)};`;
+          code += `\n${indent}const ${jsIdent(p.name)} = ${wrapParam(`_s.named[${JSON.stringify(key)}]`, p, `named[${JSON.stringify(key)}]`)};`;
         }
       }
     } else {
@@ -1661,12 +1661,12 @@ export function genDestructure(ctx, params, indent = '        ') {
   }
   for (const p of listNamed) {
     const key = p.key || p.name;
-    code += `\n${indent}const ${p.name} = _List.from(_s.named[${JSON.stringify(key)}]);`;
+    code += `\n${indent}const ${jsIdent(p.name)} = _List.from(_s.named[${JSON.stringify(key)}]);`;
   }
   for (const p of orderParamsForDefaults(params)) {
     if (!late.has(p)) continue;
     const [given, value] = late.get(p);
-    code += `\n${indent}const ${p.name} = ${given} ? ${value} : ${genTailValue(ctx, p.defaultValue)};`;
+    code += `\n${indent}const ${jsIdent(p.name)} = ${given} ? ${value} : ${genTailValue(ctx, p.defaultValue)};`;
   }
   return code;
 }

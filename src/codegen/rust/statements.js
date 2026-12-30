@@ -240,11 +240,13 @@ function handleTypedBind_ActorFnCall(s, typeEnv, fnDefs, I, lines, fns) {
         fnFunctionParams.set(pp.name, { kind: 'inline', node: arg });
         continue;
       }
+      // A `&` of a value (a param, a cell: `reaches`, src/names.js) is called through the value bound
+      // above; one of a function, by that function.
       if (arg?.type === 'FnRef') {
-        const resolved = fnDefs.get(arg.name);
+        const resolved = arg.reaches === 'value' ? null : fnDefs.get(arg.name);
         if (resolved) {
           fnFunctionParams.set(pp.name, { kind: 'inline', node: resolved.node });
-        } else {
+        } else if (arg.reaches !== 'value') {
           fnFunctionParams.set(pp.name, { kind: 'method', name: arg.name });
         }
         continue;
@@ -518,6 +520,8 @@ export function handleTypedBind_FunctionCallExpr(s, typeEnv, fnDefs, I, lines, s
           if (oneExpr(arg)) fnParams.set(param.name, { kind: 'inline', node: arg });
           continue;
         }
+        // A `&` of a value is called through the value bound above.
+        if (arg?.type === 'FnRef' && arg.reaches === 'value') continue;
         if (arg?.type === 'FnRef') {
           if (G.ctx.actorFnNames.has(arg.name)) {
             fnParams.set(param.name, { kind: 'method', name: arg.name });
