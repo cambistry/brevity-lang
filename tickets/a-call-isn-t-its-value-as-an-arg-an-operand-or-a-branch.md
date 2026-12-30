@@ -1,5 +1,6 @@
 ---
 created: 2026-12-29
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-call-isn-t-its-value-as-an-arg-an-operand-or-a-branch
 ---
 # Fix: a call isn't its value as an arg, an operand or a branch
 
