@@ -30,7 +30,6 @@ fix-a-local-function-s-name-rebound-is-unchecked
 a-file-or-class-name-with-no-star-can-be-written
 an-element-bound-as-element-is-refused
 parking-a-resumed-ticket-can-t-push-its-rebased-branch
-the-board-s-tests-hang-when-the-board-fails-to-build
 plover-callback-on-rust-times-out-under-the-full-run
 the-reader-takes-an-unreduced-inner-ty
 an-actor-literal-after-an-arrow-in-a-local-function-an-arg-a-return-or-an-if-doesn-t-parse
