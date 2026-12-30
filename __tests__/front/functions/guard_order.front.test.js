@@ -8,7 +8,7 @@ const kinds = (body) => body.map(s => (s.type === 'ImplicitReturn' && s.expr?.ty
   ? `guard, else ${s.expr.else ? `[${kinds(s.expr.else.body).join(', ')}]` : 'none'}` : `${s.type}${s.name ? ` ${s.name}` : ''}`));
 
 describe('the statements after a guard', () => {
-  it('are its else: a reply taken apart, an actor made, a function bound; past two guards, each its own', () => {
+  it('are its else: a reply taken apart, an actor made, a function bound; past two guards, each its own, answered at a construction', () => {
     const tree = compileTree(`
       two = () -> { return 1, 2 }
       Box = (n Integer) -> *{ @get = { return n } }

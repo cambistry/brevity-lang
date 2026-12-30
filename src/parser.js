@@ -8707,6 +8707,16 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       return scope;
     };
     // The reads of the name `from` in a node, of `to`: not in a function that binds `from` itself.
+    // Each read of \`cell\`, a capture an overload keeps in it: read from the construction a call
+    // reaches it by, where it's one (src/tree_contract.js \`fromConstruction\`).
+    const markConstructed = (node, cell) => {
+      if (!node || typeof node !== 'object') return node;
+      if (Array.isArray(node)) { node.forEach(x => markConstructed(x, cell)); return node; }
+      if (node.type === 'Function' && (node.params || []).some(p => p.name === cell)) return node;
+      if (['Identifier', 'RefRead'].includes(node.type) && node.name === cell) node.fromConstruction = true;
+      for (const [k, v] of Object.entries(node)) if (k !== 'loc' && v && typeof v === 'object') markConstructed(v, cell);
+      return node;
+    };
     const renameRead = (node, from, to) => {
       if (!node || typeof node !== 'object') return node;
       if (Array.isArray(node)) return node.map(x => renameRead(x, from, to));
@@ -8738,7 +8748,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
           // A clause whose own param is named as one reads its param.
           fns = fns.map(f => {
             let g = f;
-            for (const [x, cell] of cells) if (!(f.params || []).some(p => p.name === x)) g = { ...g, body: renameRead(g.body, x, cell), expr: renameRead(g.expr, x, cell) };
+            for (const [x, cell] of cells) if (!(f.params || []).some(p => p.name === x)) g = { ...g, body: markConstructed(renameRead(g.body, x, cell), cell), expr: markConstructed(renameRead(g.expr, x, cell), cell) };
             return g;
           });
         }
@@ -8756,13 +8766,18 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
           // A clause's value is its reply, though it writes: a `!` function's tail isn't.
           const last = decl.body[decl.body.length - 1];
           if (name.endsWith('!') && (last?.type === 'ImplicitReturn' || last?.type === 'ExprStatement') && last.expr) decl.body = [...decl.body.slice(0, -1), AST.reply([{ expr: last.expr, type: null, positional: true }])];
+          // The cells its captures are kept in, which a construction of its value keeps its own of
+          // (src/tree_contract.js \`constructedCells\`).
+          if (cells) decl.constructedCells = [...cells.values()];
           actor.functions.push(decl);
         });
         return { name, caps: cells ? [] : caps, cells };
       };
-      const asValue = ({ name, caps }, shown) => {
+      // As a value: a reference to it; one whose captures are in cells, a construction of it, those
+      // cells' values kept as it's made (\`constructs\`).
+      const asValue = ({ name, caps, cells }, shown) => {
         if (caps.length) throw new Error(`${shown} reads ${caps.map(c => `'${c}'`).join(', ')} of the function it's in, so it's called where it's bound, not passed as a value`);
-        return AST.fnRef(name);
+        return cells ? { ...AST.fnRef(name), constructs: [...cells.values()] } : AST.fnRef(name);
       };
       const callOf = (node, { name, caps }) => ({ ...node, callee: AST.identifier(name), args: [...caps.map(x => AST.identifier(x)), ...node.args] });
       // The reads of a body-local overload `g` after its binds: calls of it, and it as a value.

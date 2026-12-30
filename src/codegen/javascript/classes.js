@@ -4,7 +4,7 @@ import { wireDefault } from '../../type_defaults.js';
 import { oneValueTy, bindsTuple } from '../../shape_holds.js';
 import { makerTag } from '../../actor_values.js';
 import { inspectableFunctions, fnValueTy, fnAddress, fnKey } from '../fn_signature.js';
-import { lambdaValue, lambdaArms, ownFnArms } from '../send_scopes.js';
+import { lambdaValue, lambdaArms, ownFnArms, constructionRows } from '../send_scopes.js';
 import { markSendOperands } from '../send_operands.js';
 import { dependencyAddressing } from '../dep_address.js';
 import { registryEntries, typeTagContext } from '../type_table.js';
@@ -1083,16 +1083,16 @@ function genClass(ctx, actor, exportKw, remotes = null) {
   // Each lambda's address (\`:g:@0\`) with the arm that answers it.
   // Its lambdas by address, and its private functions (`:~helper`, ownFnArms): one of ours passed
   // down to an instance goes as one of ours, and its call comes back up, as on erlang and rust.
-  const lambdaArmsOf = lambdaArms(ctx.program, new Set([...ctx.lambdaHandlers.map(h => h.fn), ...(mergedActor.functions || [])]));
+  const ownFns = new Set([...ctx.lambdaHandlers.map(h => h.fn), ...(mergedActor.functions || [])]);
+  const lambdaArmsOf = lambdaArms(ctx.program, ownFns);
   const armsJs = JSON.stringify({
     ...Object.fromEntries(ownFnArms([mergedActor]).map(([, at, arm]) => [at, arm])),
     ...lambdaArmsOf,
   });
   // The addresses its lambdas and local functions answer at, by their arms.
   const lambdaAtJs = JSON.stringify(Object.keys(lambdaArmsOf));
-  // The sites of its closures that are each construction their own (src/captures.js
-  // perConstruction): each answers only at a construction's own path.
-  const capSitesJs = JSON.stringify(Object.keys(lambdaArms(ctx.program, new Set(ctx.lambdaHandlers.map(h => h.fn).filter(f => f?.perConstruction)))));
+  // The sites that answer only at a construction's own path (src/captures.js \`construction\`).
+  const capSitesJs = JSON.stringify(constructionRows(ctx.program, ownFns).map(([, at]) => at));
   // Every function of ours a value can name: its lambdas and its private functions.
   const ownArmsJs = armsJs;
   // The file's \`use\` names, each with the source its parent knows it by (\`Svc\`: \`svc.bv\`).

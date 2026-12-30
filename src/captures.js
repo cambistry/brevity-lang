@@ -78,6 +78,11 @@ export function lowerCaptures(ast) {
     // that keeps none (it captures nothing, or only cells, read in place) is its site's address.
     if (fn.type === 'Function' && typeof fn.at === 'string' && captures.some(c => c.by === 'value')) fn.perConstruction = true;
   }
+  // Each function whose arm answers only at a construction's own path (\`construction\`): a closure each of
+  // whose constructions is its own, and an overload clause whose value is a construction
+  // (\`constructedCells\`, src/parser.js liftOverload). Decided here, read by every target.
+  for (const fn of functions) if (fn.perConstruction) fn.construction = true;
+  for (const a of ast.actors || []) for (const f of a.functions || []) if (f.constructedCells) f.construction = true;
 }
 
 // Writes of a cell, which point to it as a read does (src/names.js).

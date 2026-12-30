@@ -1730,7 +1730,8 @@ export function givesValue(e) {
     case 'ParenExpr': return givesValue(e.expr);
     case 'StateVar': case 'RefRead': return true;
     // A cell of an enclosing actor is read as its type (outerRead).
-    case 'Identifier': return !outsideOrBase(e) && !!G.ctx.stateVarNames?.has(e.name);
+    // A capture an overload keeps in a cell, read as its construction's (bv_cap_kept), is a Value too.
+    case 'Identifier': return !!e.fromConstruction || (!outsideOrBase(e) && !!G.ctx.stateVarNames?.has(e.name));
     case 'BinaryExpr': return (e.op === '??' && !CONVERTED.has(e)) || DYNAMIC_ARITH.has(e);
     case 'IndexExpr': case 'ReduceExpr': case 'DotAccessExpr': return true;
     case 'ListMethodExpr': return ['at', 'first', 'last'].includes(e.method);

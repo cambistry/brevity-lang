@@ -86,8 +86,14 @@ function deepCopy(node, seen = new Map()) {
     if ('value' in d) d.value = deepCopy(d.value, seen);
     Object.defineProperty(out, key, d);
   }
+  // A function value copied is the one written: its arm's row is that one's (writtenAs).
+  if (node.type === 'Function') WRITTEN.set(out, writtenAs(node));
   return out;
 }
+
+// The function written, of one or of a copy of it made here (deepCopy, renamedCopy).
+const WRITTEN = new WeakMap();
+export const writtenAs = (fn) => WRITTEN.get(fn) ?? fn;
 
 // Whether `node` names any of `names`. An interned type encoding is a type, never code
 // that names one, so it isn't walked.
@@ -116,6 +122,7 @@ function renamedCopy(node, renames) {
     const copy = deepCopy(item);
     for (const [from, to] of renames) renameIn(copy, from, to);
     Object.defineProperty(copy, 'origin', { value: item.origin ?? item, configurable: true });
+    WRITTEN.set(copy, writtenAs(item));
     return copy;
   };
   return Array.isArray(node) ? node.map(one) : one(node);

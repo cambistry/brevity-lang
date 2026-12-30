@@ -412,6 +412,13 @@ function builtClass(ctx, call) {
   return call.to?.kind === 'self' && call.to.name === 'class' && ctx.childActorName ? ctx.childActorName : call.callee.name;
 }
 
+// A construction of an overload whose captures are in \`cells\` (\`constructs\`): its site's next id
+// at \`at\`, the cells' values kept under it (bv_cap_new_).
+function erlConstruct(ctx, at, cells) {
+  const kept = `#{${cells.map(c => `${erlString(c)} => get(${erlStateKey(ctx, c)})`).join(', ')}}`;
+  return `bv_cap_new_(${erlString(at.slice(2, -1))}, ${erlRootedFn(ctx, at)}, ${kept})`;
+}
+
 function genExpr(ctx, expr, typeEnv, sCtx) {
   if (expr?.onceRead && !ONCE_WRAPPING.has(expr)) {
     ONCE_WRAPPING.add(expr);
@@ -604,6 +611,9 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
   }
   if (expr.type === 'Identifier') {
     const name = expr.name;
+    // A capture an overload keeps in a cell (\`fromConstruction\`): the construction's own, where a
+    // call reached the overload by one (bv_cap_kept_).
+    if (expr.fromConstruction) return `bv_cap_kept_(get(bv_cap_run_), ${erlString(name)}, ${erlStateKey(ctx, name)})`;
     // A bind of the block it's read in, by the name the block gave it (genIfBlockBody).
     if (sCtx?.blockNames?.has(name)) return sCtx.blockNames.get(name);
     if (ctx.stateVarNames.has(name)) return `get(${erlStateKey(ctx, name)})`;
@@ -1008,6 +1018,9 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
     // An enclosing actor's function (\`to\` that actor, src/call_to.js): its address, the file's
     // rooted at the file (\`#<:~double>\`).
     if (isOutside(expr)) return erlOuterFn(expr);
+    // A construction (\`constructs\`, an overload's captures in cells): its site's next id, the cells'
+    // values kept under it (bv_cap_new_).
+    if (expr.constructs) return erlConstruct(ctx, valueAddressOf(expr, fnAddressOf(expr.name)), expr.constructs);
     if (ctx.actorFnNames.has(expr.name)) return erlRootedFn(ctx, fnAddressOf(expr.name));
     // A local holding a lambda is its label already, whatever its arity.
     if (ctx.lambdaVarNames.has(expr.name)) return genExpr(ctx, { type: 'Identifier', name: expr.name }, typeEnv, sCtx);
@@ -1236,7 +1249,7 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
   if (expr.type === 'CellAddress') return erlString(`#<:${wireLabel(expr.name)}>`);
   if (expr.type === 'ActorValue') return erlString(expr.declaredAddress);
   // One of the actor's own functions as a value (src/validate.js lowerFnRefReplies).
-  if (expr.type === 'FnAddress') return erlRootedFn(ctx, valueAddressOf(expr, expr.address));
+  if (expr.type === 'FnAddress') { const a = valueAddressOf(expr, expr.address); return expr.constructs ? erlConstruct(ctx, a, expr.constructs) : erlRootedFn(ctx, a); }
   // A block (src/placed_spreads.js): its statements, then its last line's value, where it stands.
   if (expr.type === 'BlockExpr') return `begin ${genIfBlockBody(ctx, expr.body, typeEnv, sCtx)} end`;
   throw new Error(`Unsupported Erlang expression: ${expr.type}`);

@@ -221,12 +221,16 @@ export function erlConstruction(ctx, fn, captures, typeEnv, sCtx) {
   return `bv_cap_new_(${erlString(value.slice(2, -1))}, ${erlRootedFn(ctx, value)}, ${caps})`;
 }
 
+// The handler of \`fn\` the actor being generated has made already, if any: a class's own (from
+// \`ctx.lambdaFrom\`), as a function it inherits is its arm in each class that has it.
+export const erlClassHandler = (ctx, fn) => ctx.lambdaHandlers.slice(ctx.lambdaFrom ?? 0).find(h => h.fn === fn && h.selector != null);
+
 // A lambda as a value: its address at its root path, answered by its arm, that address's path
 // (notes/addresses-are-rooted-at-the-file-2026-12-19.md).
 function erlGenLambdaArgLabel(ctx, funcNode, typeEnv, sCtx) {
   // A body generated again (each clause of a function, say) names the same arm: the lambda has
   // one address, and its captures are put under that arm's name.
-  const existing = ctx.lambdaHandlers.find(h => h.fn === funcNode && h.selector != null);
+  const existing = erlClassHandler(ctx, funcNode);
   const lambdaName = existing?.name ?? lambdaIdent(ctx.program, funcNode);
   const selector = existing ? existing.selector : armOf(funcNode);
   const { captures, refs } = erlLambdaCaptures(funcNode, lambdaName, sCtx);

@@ -6,7 +6,7 @@ import { wireDefault } from '../../type_defaults.js';
 import { ownCellsByOp } from '../own_cells.js';
 import { readsCell } from '../file_news.js';
 import { isDynamicTy } from '../ty_tags.js';
-import { lambdaValue, lambdaArmRows, ownFnArms } from '../send_scopes.js';
+import { lambdaValue, lambdaArmRows, ownFnArms, constructionRows } from '../send_scopes.js';
 import { inspectableFunctions, fnValueTy, fnAddress, fnKey } from '../fn_signature.js';
 import { markSendOperands } from '../send_operands.js';
 // The state key of each name an actor answers `$get` for, by class ("" is the
@@ -2547,6 +2547,16 @@ ${G.ctx.readsOuter ? `        let at = f.strip_prefix("#<:").and_then(|s| s.stri
         self.state.get(field).cloned().unwrap_or(Value::Null)
     }
 
+    // A capture an overload keeps in a cell, as a clause reads it: the construction's a call reached
+    // the overload by (\`run\`, bv_cap_note), else the cell, as last made.
+    #[allow(dead_code)]
+    fn bv_cap_kept(&self, run: &Option<(String, String)>, name: &str, field: &str) -> Value {
+        if let Some((_, at)) = run {
+            if let Some(v) = self.state.get(&format!("__caps{}", at)).and_then(|m| m.get(name)) { return v.clone(); }
+        }
+        self.state.get(field).cloned().unwrap_or(Value::Null)
+    }
+
     // The arm answering a lambda's address (bv_lambda_arm), when it is no construction (bv_cap_arm)
     // or one this actor made.
     #[allow(dead_code)]
@@ -2654,9 +2664,9 @@ ${hasDotCallAwait ? `        // One of another actor's (\`#<x:~g>\`, notes/funct
 
   // Each lambda's address (`:g:@0`), under the class whose instance holds it ("box";
   // the file actor's, ""), with the arm that answers it.
-  // A site whose closures are each construction their own (src/captures.js perConstruction)
-  // answers only at a construction's own path (bv_cap_site).
-  const capSites = lambdaArmRows(G.ctx.outerProgram ?? G.ctx.program, new Set(G.ctx.lambdaHandlers.map(lh => lh.fn).filter(f => f?.perConstruction)));
+  // A site that answers only at a construction's own path, as the front end marks it (src/captures.js
+  // \`construction\`).
+  const capSites = constructionRows(G.ctx.outerProgram ?? G.ctx.program);
   const capKeys = new Set(capSites.map(([c, at]) => c + ' ' + at));
   const armRows = lambdaArmRows(G.ctx.outerProgram ?? G.ctx.program).concat(ownFnArms(allActors)).filter(([c, at]) => !capKeys.has(c + ' ' + at));
   const lambdaArmFn = `// A request to a lambda's address, or a call through its value, runs the arm that answers it.

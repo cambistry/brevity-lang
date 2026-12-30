@@ -33,7 +33,7 @@ export const CONTRACT = {
   // src/slot_tags.js).
   Function: {
     at: 'addresses/fn_arms.front.test.js', replyShape: 'functions/call_replies.front.test.js', replyOrSelf: 'functions/call_replies.front.test.js',
-    captures: 'functions/captures.front.test.js', readsItself: 'functions/captures.front.test.js', perConstruction: 'functions/captures.front.test.js',
+    captures: 'functions/captures.front.test.js', readsItself: 'functions/captures.front.test.js', perConstruction: 'functions/captures.front.test.js', construction: 'functions/overload_constructions.front.test.js',
     replyFields: 'values/slot_tags.front.test.js', valueTag: 'values/slot_tags.front.test.js',
   },
   // A name a function value captures (src/captures.js): copied where the closure is made, or a
@@ -48,10 +48,12 @@ export const CONTRACT = {
   // and then the read of that name (`read`) that gives it; and what it replies (as a call's). An
   // enclosing actor's function (`to`, src/outer_reads.js, src/call_to.js): that actor, as its call's,
   // and the file's at its address rooted at the file (`to.at`).
-  FnRef: { reaches: 'functions/fn_ref.front.test.js', to: 'functions/fn_ref.front.test.js', read: 'functions/fn_ref.front.test.js', replyShape: 'functions/call_replies.front.test.js', replyOrSelf: 'functions/call_replies.front.test.js', at: 'addresses/fn_arms.front.test.js' },
+  // An overload whose captures are in cells, as a value (\`constructs\`, src/parser.js liftOverload):
+  // a construction of it, those cells' values kept under its id.
+  FnRef: { constructs: 'functions/overload_constructions.front.test.js', reaches: 'functions/fn_ref.front.test.js', to: 'functions/fn_ref.front.test.js', read: 'functions/fn_ref.front.test.js', replyShape: 'functions/call_replies.front.test.js', replyOrSelf: 'functions/call_replies.front.test.js', at: 'addresses/fn_arms.front.test.js' },
   // A hidden overload as a value (\`&g\`, \`g\` a paren group of clauses), and a \`{{ }}\` hole: a lambda
   // where it's written, at its address (\`at\`, src/fn_arms.js).
-  FnAddress: { at: 'addresses/fn_arms.front.test.js' },
+  FnAddress: { at: 'addresses/fn_arms.front.test.js', constructs: 'functions/overload_constructions.front.test.js' },
   closure_ref: { at: 'addresses/fn_arms.front.test.js' },
   // What a call of the actor's own function, a lambda local or a function given by reference
   // (\`&f\`), or a lambda given to what calls it, replies (src/call_types.js markReplyShapes, from
@@ -74,8 +76,10 @@ export const CONTRACT = {
   // is read through src/call_to.js's `isBaseCall` and `layerOf`.
   Address: { wire: 'functions/call_to.front.test.js', held: 'functions/call_to.front.test.js', up: 'functions/call_to.front.test.js',
     late: 'functions/call_to.front.test.js', reply: 'functions/call_to.front.test.js' },
-  // A read or write of an enclosing actor's cell: its address (src/call_to.js).
-  Identifier: { to: 'functions/call_to.front.test.js' },
+  // A read or write of an enclosing actor's cell: its address (src/call_to.js). A clause's read of a
+  // cell its overload keeps a capture in (\`fromConstruction\`): the construction's own, where a call
+  // reached it by one.
+  Identifier: { to: 'functions/call_to.front.test.js', fromConstruction: 'functions/overload_constructions.front.test.js' },
   RefRead: { to: 'functions/call_to.front.test.js' },
   // A write to an enclosing actor's cell, or a base's: where it's sent, and its cell's tag.
   OuterSet: { to: 'functions/call_to.front.test.js', slotTag: 'values/slot_tags.front.test.js' },
@@ -124,7 +128,9 @@ export const CONTRACT = {
   // when it replies nothing (\`replyTag\`); its clause's type (\`sigTy\`); the type of the
   // function as a value, its clauses' together (\`valueTy\`); the cells it replays on
   // (\`cellReads\`, src/captures.js).
-  FunctionDecl: { replyTag: 'functions/function_types.front.test.js', sigTy: 'functions/function_types.front.test.js', valueTy: 'functions/function_types.front.test.js', cellReads: 'functions/cell_reads.front.test.js', at: 'addresses/fn_arms.front.test.js' },
+  // An overload's clause whose captures are in cells (\`constructedCells\`, src/parser.js
+  // liftOverload): those cells, which a construction of its value keeps its own of.
+  FunctionDecl: { constructedCells: 'functions/overload_constructions.front.test.js', construction: 'functions/overload_constructions.front.test.js', replyTag: 'functions/function_types.front.test.js', sigTy: 'functions/function_types.front.test.js', valueTy: 'functions/function_types.front.test.js', cellReads: 'functions/cell_reads.front.test.js', at: 'addresses/fn_arms.front.test.js' },
   // An `as` (src/as_check.js): the check's descriptor (null: none), and `ask`, an actor asked for
   // the type first: 'actor' where the value is one, 'either' where it may be, asked only if it is.
   AsExpr: { desc: 'types/held_actor_as.front.test.js', ask: 'types/held_actor_as.front.test.js' },

@@ -1,5 +1,7 @@
 import { wireLabel, selfAddress } from './codegen/wire_labels.js';
 import { fnValueForm } from './fn_forms.js';
+import { resolveSuperclassChain } from './subclass.js';
+import { writtenAs } from './super_calls.js';
 
 // The scope a request is sent from, as it goes in the request's `fr`.
 // See notes/from-names-the-sending-scope-2026-11-29.md.
@@ -45,6 +47,27 @@ export function nameFnArms(ast) {
   // An actor's walk stops at another actor, which is walked as its own.
   const others = actors.flatMap(a => [a, a.functions].filter(Boolean));
   for (const actor of actors) markActor(actor, others, ast.arms);
+  // A lambda in a function a class inherits is answered by the class's instance too: a row of its
+  // own, at the lambda's address, its arm the one it has where it's written.
+  const byName = new Map(actors.filter(a => a.name).map(a => [a.name, a]));
+  for (const actor of actors) {
+    if (!actor.name || !(actor.supertypes || []).length) continue;
+    const own = new Set(actor.functions || []);
+    for (const f of resolveSuperclassChain(byName, actor).inheritedFunctions) {
+      if (own.has(f)) continue;
+      for (const r of ast.arms.filter(r => r.fn !== f && within(writtenAs(f), r.fn))) {
+        if (!ast.arms.some(o => o.at === r.at && o.actor === actor.name)) ast.arms.push({ ...r, actor: actor.name });
+      }
+    }
+  }
+}
+
+// Whether \`fn\` is in \`node\`.
+function within(node, fn, seen = new Set()) {
+  if (!node || typeof node !== 'object' || seen.has(node)) return false;
+  if (node === fn) return true;
+  seen.add(node);
+  return Object.values(node).some(v => within(v, fn, seen));
 }
 
 function markActor(actor, others, rows) {
@@ -62,7 +85,10 @@ function markActor(actor, others, rows) {
     walk(f.params, addr, { n: 0 }, seen, closures);
     walk(f.body, addr, { n: 0 }, seen, closures);
   }
-  const actorLevel = { n: 0 };
+  // Numbered after the actor's closures (\`@0\`, src/extract_passes.js assignClosureAddresses): one
+  // count, so no lambda at the actor's level shares a closure's address. A hole isn't one: it's
+  // numbered here, at its address.
+  const actorLevel = { n: Math.max(0, ...(actor.functions || []).filter(f => !f.hole).map(f => /^@(\d+)$/.exec(f.name ?? '')).filter(Boolean).map(m => Number(m[1]) + 1)) };
   for (const [k, v] of Object.entries(actor)) {
     if (k === 'functions' || !v || typeof v !== 'object') continue;
     walk(v, '', actorLevel, seen, closures);

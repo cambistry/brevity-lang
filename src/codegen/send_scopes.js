@@ -1,4 +1,5 @@
 import { selfAddress } from './wire_labels.js';
+import { writtenAs } from '../super_calls.js';
 
 // The scope a request is sent from, and each function value's address and arm, are named in
 // the front end (src/fn_arms.js); these read them.
@@ -20,9 +21,10 @@ export function armOf(n) {
   return at.slice(1);
 }
 // A lambda's name inside a target (its capture fields', `_cap__lambda_3_v`): by its row in the
-// front end's table.
+// front end's table. A copy of one (a parent's function seen by a class that builds its base,
+// src/super_calls.js parentView) is named as the one written.
 export function lambdaIdent(program, n) {
-  const i = (program?.arms || []).findIndex(r => r.fn === n);
+  const i = (program?.arms || []).findIndex(r => r.fn === writtenAs(n));
   if (i < 0) throw new Error(`a function value with no row in the arm table (${n?.at ?? 'no address'})`);
   return `_lambda_${i}`;
 }
@@ -43,6 +45,9 @@ export function lambdaArmRows(ast, fns = null) {
   return (ast?.arms || []).filter(r => (fns === null || fns.has(r.fn)) && r.at !== selfAddress(r.op))
     .map(r => [r.actor ? lambdaClassKey(r.actor) : '', r.at, r.op]);
 }
+// The rows that answer only at a construction's own path (src/captures.js \`construction\`), as
+// lambdaArmRows' rows, of \`fns\` when given.
+export const constructionRows = (ast, fns = null) => lambdaArmRows({ arms: (ast?.arms || []).filter(r => r.fn?.construction) }, fns);
 // An actor's private functions by address (`:~helper`), each answered by its op: a function of
 // ours passed by name to another actor is at our root path, as a lambda is, and its call comes
 // back to us. [class, address, arm], as lambdaArmRows' rows.

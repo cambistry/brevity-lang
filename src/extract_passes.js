@@ -694,6 +694,26 @@ export function synthesizeReactiveElementBodies(ast) {
   }
 }
 
+// Whether a function reads a \`*\` cell that isn't its own: one it declares (\`seen *List = []\`) is
+// local state, nothing to subscribe to.
+function readsActorCell(fn) {
+  const own = new Set();
+  const decls = (n) => {
+    if (!n || typeof n !== 'object') return;
+    if (Array.isArray(n)) { n.forEach(decls); return; }
+    if (n.type === 'RefDecl' && typeof n.name === 'string') own.add(n.name);
+    for (const k of Object.keys(n)) if (k !== 'type') decls(n[k]);
+  };
+  decls(fn.body);
+  const reads = (n) => {
+    if (!n || typeof n !== 'object') return false;
+    if (Array.isArray(n)) return n.some(reads);
+    if (n.type === 'RefRead' && !own.has(n.name)) return true;
+    return Object.keys(n).some(k => k !== 'type' && reads(n[k]));
+  };
+  return reads(fn.body);
+}
+
 export function assignClosureAddresses(ast) {
   // Bare-named function decls that look like reactive closures — parameter-
   // less AND reading at least one captured `*` ref — become addressable as
@@ -711,7 +731,7 @@ export function assignClosureAddresses(ast) {
       if (fn.name.endsWith('!')) continue; // a function that writes has nothing to subscribe to
       if (fn.name.endsWith('.')) continue; // nor does a silent one, which replies nothing
       if (fn.params && fn.params.length > 0) continue;
-      if (!hasRefRead(fn.body) && !fn.liveText) continue;
+      if (!readsActorCell(fn) && !fn.liveText) continue;
       fn.sourceName = fn.name;
       fn.name = '@' + counter;
       counter++;

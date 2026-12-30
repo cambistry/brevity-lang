@@ -45,6 +45,9 @@ const capturesOf = (node) => node.captures?.length ? ` captures ${node.captures.
 export const printScope = (node) => (!Object.hasOwn(node, 'sendFrom') ? 'not reached' : `sent from ${node.sendFrom || 'the actor'}`);
 // A function value's address, where the front end gave the node one (src/fn_arms.js).
 const atOf = (node) => (node.at === undefined ? '' : `, at ${node.at}`);
+// A construction of an overload (\`constructs\`): the cells whose values it keeps.
+const constructs = (node) => (node.constructs ? `, made keeping ${node.constructs.join(', ')}` : '');
+
 export function printContract(node) {
   // A name's binding: its type, and what declares it.
   if (node instanceof Binding) {
@@ -62,7 +65,7 @@ export function printContract(node) {
     // A function value: its address, what it captures, what it replies to what calls it, and its
     // reply's slots' tags where its type gives them.
     case 'Function':
-      return `${node.at ?? '(no address)'}${capturesOf(node)}${node.readsItself ? ', reads itself' : ''}${node.perConstruction ? ', each its own' : ''}${replies(node)}${node.replyFields ? `, slots tagged ${node.replyFields.map(printSlotTag).join(', ')}` : ''}${node.valueTag ? `, value tagged ${printSlotTag({ positional: true, slotTag: node.valueTag })}` : ''}`;
+      return `${node.at ?? '(no address)'}${capturesOf(node)}${node.readsItself ? ', reads itself' : ''}${node.perConstruction ? ', each its own' : ''}${node.construction ? ', answered at a construction' : ''}${replies(node)}${node.replyFields ? `, slots tagged ${node.replyFields.map(printSlotTag).join(', ')}` : ''}${node.valueTag ? `, value tagged ${printSlotTag({ positional: true, slotTag: node.valueTag })}` : ''}`;
     // A call of a function: what it replies.
     case 'FunctionCallExpr':
       return `${node.callee?.name ?? '(call)'}()${sentTo(node)}${replies(node)}${node.argTags?.length ? `, args tagged ${argTagsOf(node.argTags)}` : ''}${node.argHeld?.some(h => h !== null && (h.kind !== undefined || Object.values(h).some(Boolean))) ? `, args held ${node.argHeld.map(h => (h === null ? '-' : h.kind !== undefined ? printHeld(h) : `{ ${Object.entries(h).map(([k, u]) => `${k}: ${u ? printHeld(u) : '-'}`).join(', ')} }`)).join(', ')}` : ''}${node.heldTag ? `, replies tagged ${printSlotTag({ positional: true, slotTag: node.heldTag })}` : ''}`;
@@ -74,7 +77,7 @@ export function printContract(node) {
       return `.${node.property}${node.replyAs === undefined ? '' : `, read as ${JSON.stringify(node.replyAs)}`}`;
     // A read or write of an enclosing actor's cell: the address it is sent to.
     case 'Identifier': case 'RefRead':
-      return `${node.name}${sentTo(node)}`;
+      return `${node.name}${sentTo(node)}${node.fromConstruction ? ", its construction's" : ''}`;
     // A List function: its call of its function, its args' tags (src/slot_tags.js \`eachTags\`).
     // An \`over\`: \`unused\` when it stands as a statement, its function's replies read by none.
     case 'OverExpr': case 'ReduceExpr': case 'SortByExpr':
@@ -88,10 +91,10 @@ export function printContract(node) {
     // A reference to a function: its name, what it reaches, an enclosing actor's the address it's
     // that actor's at, the read that gives it a value, and what it replies.
     case 'FnRef':
-      return `&${node.name} ${node.reaches}${sentTo(node)}${node.read ? `, read ${node.read.name}${node.read.binding === node.binding ? '' : ' (another binding)'}` : ''}${replies(node)}${atOf(node)}`;
+      return `&${node.name} ${node.reaches}${sentTo(node)}${node.read ? `, read ${node.read.name}${node.read.binding === node.binding ? '' : ' (another binding)'}` : ''}${replies(node)}${constructs(node)}${atOf(node)}`;
     // A hidden overload's address as a value, and a hole: where each is a lambda.
     case 'FnAddress':
-      return `&${node.name}${atOf(node)}`;
+      return `&${node.name}${constructs(node)}${atOf(node)}`;
     case 'closure_ref':
       return `{{ ${node.name} }}${atOf(node)}`;
     // A reply: the types it forwards, its own and its field's, and each slot's wire tag.
@@ -116,7 +119,7 @@ export function printContract(node) {
     // A declared function: its name, its reply's tag, its clause's type and its value's, and the
     // cells it replays on.
     case 'FunctionDecl':
-      return `${node.name} replies ${JSON.stringify(node.replyTag)}, ${show(node.sigTy)}, as a value ${show(node.valueTy)}${readsOf(node)}${atOf(node)}`;
+      return `${node.name} replies ${JSON.stringify(node.replyTag)}, ${show(node.sigTy)}, as a value ${show(node.valueTy)}${readsOf(node)}${node.constructedCells ? `, its captures in ${node.constructedCells.join(', ')}` : ''}${node.construction ? ', answered at a construction' : ''}${atOf(node)}`;
     // An `as`: its type, the check's descriptor (null: none), and whether an actor is asked first
     // (`asks actor`, or `asks either`: only if the value is one).
     case 'AsExpr':

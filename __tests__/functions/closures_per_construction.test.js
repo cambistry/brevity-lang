@@ -150,3 +150,89 @@ describe('a closure kept after its site makes another', () => {
     );
   });
 });
+
+// An overload a function binds is lifted out of it, its captures kept in the actor's cells: each
+// construction of its value keeps its own of them, as a closure's does, and a call through one
+// reads its construction's.
+describe('an overload kept after its site makes another', () => {
+  const script = `
+    term H(fn: (Integer) -> (Integer))
+    L = () -> *{
+      h *H = H(fn: (x Integer) -> 0)
+      @keep! = (f (Integer) -> (Integer)) -> { h <- H(fn: f) }
+      @later = { return h.fn(1) }
+    }
+    la = L()
+    lb = L()
+    @make! = (n Integer, slot Integer) -> {
+      g = (x Integer) -> x + n
+      g << (t Text) -> n
+      if (slot == 0) { la.keep!(&g) } else { lb.keep!(&g) }
+      return g(0)
+    }
+    @out = (n Integer) -> {
+      g = (x Integer) -> x + n
+      g << (t Text) -> n
+      return &g
+    }
+    @callA = { return la.later() }
+    @callB = { return lb.later() }
+
+    M = () -> *{
+      h *H = H(fn: (x Integer) -> 0)
+      @keep! = (n Integer) -> {
+        g = (x Integer) -> x + n
+        g << (t Text) -> n
+        h <- H(fn: &g)
+      }
+      @later = { return h.fn(1) }
+    }
+    ma = M()
+    mb = M()
+    @classKeep! = { ma.keep!(10); mb.keep!(20) }
+    @classLater = { return ma.later(), mb.later() }
+    ap = (f (Integer) -> (List[Integer]), x Integer) -> f(x)
+    @nest = (n Integer) -> {
+      g = (x Integer) -> List.map([x], (y Integer) -> y + n)
+      g << (t Text) -> [n]
+      return ap(&g, 1), g("a")
+    }
+  `;
+
+  it('kept by one instance and then another, each reading its own', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: { 'make!': [10, 0] }, ty: ['Integer', 'Integer'], fr: 'c' } },
+      { output: { id: '1', re: 10, ty: 'Integer', to: 'c' } },
+      { input: { id: '2', op: { 'make!': [20, 1] }, ty: ['Integer', 'Integer'], fr: 'c' } },
+      { output: { id: '2', re: 20, ty: 'Integer', to: 'c' } },
+      { input: { id: '3', op: 'callA', fr: 'c' } },
+      { output: { id: '3', re: 11, ty: 'Integer', to: 'c' } },
+      { input: { id: '4', op: 'callB', fr: 'c' } },
+      { output: { id: '4', re: 21, ty: 'Integer', to: 'c' } },
+    );
+  });
+
+  it('replied out, each construction at its own address, either clause called back there', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: { out: 1 }, ty: 'Integer', fr: 't' } },
+      { output: { id: '1', re: '#<:out:@0:1>', ty: ['%f', { args: ['Integer'], re: ['Integer'], writes: false }, { args: ['Text'], re: ['Integer'], writes: false }], to: 't' } },
+      { input: { id: '2', op: { out: 2 }, ty: 'Integer', fr: 't' } },
+      { output: { id: '2', re: '#<:out:@0:2>', ty: ['%f', { args: ['Integer'], re: ['Integer'], writes: false }, { args: ['Text'], re: ['Integer'], writes: false }], to: 't' } },
+      { input: { id: '3', op: { g: 10 }, ty: 'Integer', to: ':out:@0:1', fr: 't' } },
+      { output: { id: '3', re: 11, ty: 'Integer', to: 't', fr: ':out:@0:1' } },
+      { input: { id: '4', op: { g: 'a' }, ty: 'Text', to: ':out:@0:2', fr: 't' } },
+      { output: { id: '4', re: 2, ty: 'Integer', to: 't', fr: ':out:@0:2' } },
+    );
+  });
+
+  it("made in a class's function, each instance keeping its own; and read by a lambda in a clause", async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'classKeep!', fr: 'c' } },
+      { output: expect.objectContaining({ id: '1', to: 'c' }) },
+      { input: { id: '2', op: 'classLater', fr: 'c' } },
+      { output: { id: '2', re: [11, 21], ty: ['Integer', 'Integer'], to: 'c' } },
+      { input: { id: '3', op: { nest: 2 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '3', re: [3, 2], ty: [['%t', 'List', 'Integer'], ['%t', 'List', 'Integer']], to: 'c' } },
+    );
+  });
+});

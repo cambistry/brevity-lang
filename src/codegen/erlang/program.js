@@ -5,7 +5,7 @@ import { ownCellNames } from '../own_cells.js';
 import { readsCell } from '../file_news.js';
 import { wireDefault } from '../../type_defaults.js';
 import { isDynamicTy } from '../ty_tags.js';
-import { lambdaValue, lambdaArmRows, lambdaClassKey, ownFnArms } from '../send_scopes.js';
+import { lambdaValue, lambdaArmRows, lambdaClassKey, ownFnArms, constructionRows } from '../send_scopes.js';
 import { inspectableFunctions, fnValueTy, fnAddress, fnKey, enclosingFnNames } from '../fn_signature.js';
 import { isInstance } from '../../type_enc.js';
 import { markSendOperands } from '../send_operands.js';
@@ -53,6 +53,12 @@ import {
   mayHoldBuiltActor,
 } from './statements.js';
 import { replaysOn } from '../ref_captures.js';
+
+// An overload whose value is a construction (\`constructedCells\`), its clauses tried in turn
+// (\`chain\`): the construction a call reached it by, noted as its arm is found (bv_cap_arm_), held
+// while they run (a capture's read takes it, bv_cap_kept_, a lambda's in a clause too), and the one
+// held before put back after.
+const capRun = (chain) => `    Prev_run_ = put(bv_cap_run_, bv_cap_note_()),\n    Ran_ = begin\n${chain}\n    end,\n    put(bv_cap_run_, Prev_run_),\n    Ran_`;
 
 // ── Conditional return chain builder ────────────────────────────────────────
 
@@ -762,7 +768,11 @@ function genDispatch(ctx, publicFns, actor = null) {
         chainExpr = `    case ${fn.fnName}(Message, Payload, _From) of\n        nomatch ->\n    ${chainExpr};\n        Result -> Result\n    end`;
       }
 
-      clauses.push(`handle_op(${erlOp(op)}, Message, Payload, _Id, _From) ->\n${chainExpr}`);
+      // An overload whose value is a construction (\`constructedCells\`): the construction a call reached
+      // it by, noted as its arm is found (bv_cap_arm_), taken once for the clauses tried in turn and
+      // kept only while they run.
+      const constructed = variants.some(h => h.constructedCells);
+      clauses.push(`handle_op(${erlOp(op)}, Message, Payload, _Id, _From) ->\n${constructed ? capRun(chainExpr) : chainExpr}`);
 
       // Add the try functions as separate top-level functions
       for (let i = 0; i < variants.length; i++) {
@@ -1212,7 +1222,7 @@ function genChildHandleOp(ctx, actor, lambdaFrom = ctx.lambdaHandlers.length) {
       typedHelpers.push(`${names[i]}(Message, Payload, _Id, _From) ->\n${genPublicFnInner(ctx, h, { hasOverloads, instance: true })}.`);
     });
     const chain = names.reduceRight((next, fnName) => `    case ${fnName}(Message, Payload, _Id, _From) of\n        nomatch ->\n    ${next};\n        Result -> Result\n    end`, `    {error, ${erlExKey(op)}}`);
-    clauses.push(`${prefix}_handle_op(${erlOp(op)}, Message, Payload, _Id, _From) ->\n${chain}`);
+    clauses.push(`${prefix}_handle_op(${erlOp(op)}, Message, Payload, _Id, _From) ->\n${variants.some(h => h.constructedCells) ? capRun(chain) : chain}`);
   }
   // Add private function dispatch clauses for child actor. An overloaded one tries
   // each clause in turn, as a public one does.
@@ -1230,7 +1240,7 @@ function genChildHandleOp(ctx, actor, lambdaFrom = ctx.lambdaHandlers.length) {
       typedHelpers.push(`${names[i]}(Message, Payload, _Id, _From) ->\n${genPublicFnInner(ctx, h, { hasOverloads: true, instance: true })}.`);
     });
     const chain = names.reduceRight((next, fnName) => `    case ${fnName}(Message, Payload, _Id, _From) of\n        nomatch ->\n    ${next};\n        Result -> Result\n    end`, `    {error, ${erlExKey(op)}}`);
-    clauses.push(`${prefix}_handle_op(${erlOp(op)}, Message, Payload, _Id, _From) ->\n${chain}`);
+    clauses.push(`${prefix}_handle_op(${erlOp(op)}, Message, Payload, _Id, _From) ->\n${variants.some(h => h.constructedCells) ? capRun(chain) : chain}`);
   }
   // A lambda made in this class's functions is called through its dispatch, as its
   // functions are, and runs as the class's actor. (One with overloads of the same
@@ -1238,10 +1248,12 @@ function genChildHandleOp(ctx, actor, lambdaFrom = ctx.lambdaHandlers.length) {
   const lambdaKey = (lh) => lambdaSelector(ctx, lh) || wireLabel(lh.name);
   for (let li = lambdaStart; li < ctx.lambdaHandlers.length; li++) {
     const lh = ctx.lambdaHandlers[li];
+    // One this class has emitted: its body generated again (an inherited one's is in each class
+    // that has it, its own entry each).
     if (lh.fn.emptyOverload || lh.emitted) continue;
     // Overloads share their lambda's name; another class's lambda may share its path.
-    if (ctx.lambdaHandlers.some((o, j) => j !== li && o.name === lh.name)) continue;
-    lh.emitted = true;
+    if (ctx.lambdaHandlers.some((o, j) => j >= lambdaStart && o.fn !== lh.fn && o.name === lh.name)) continue;
+    for (let j = lambdaStart; j < ctx.lambdaHandlers.length; j++) if (ctx.lambdaHandlers[j].fn === lh.fn) ctx.lambdaHandlers[j].emitted = true;
     const inner = genLambdaHandlerInner(ctx, lh.name, lh.varName, lh.fn, lh.captures);
     clauses.push(`${prefix}_handle_op(<<"${lambdaKey(lh)}">>, Message, Payload, _Id, _From) ->\n${inner}`);
   }
@@ -1463,12 +1475,16 @@ function genChildActorCode(ctx, actors) {
     ctx.selfSendPrefix = `child_${name.toLowerCase()}`;
     // A lambda made in the constructor block (a subscription's callback) is the class's too.
     const initLambdaStart = ctx.lambdaHandlers.length;
+    // This class's own handlers start here (erlClassHandler).
+    const savedLambdaFrom = ctx.lambdaFrom;
+    ctx.lambdaFrom = initLambdaStart;
     const initFn = genChildInit(ctx, mergedActor);
     ctx.selfSendPrefix = savedInitSelfSend;
     if (initFn) sections.push(initFn);
 
     // Generate public function dispatch
     sections.push(genChildHandleOp(ctx, mergedActor, initLambdaStart));
+    ctx.lambdaFrom = savedLambdaFrom;
     ctx.scopeAt = savedScopeAt;
     ctx.scopeAtRuntime = savedScopeAtRuntime;
 
@@ -2790,9 +2806,9 @@ bv_unwire_payload(Message, Payload0) ->
   }
   // Each lambda's address (`:g:@0`), under the class whose instance holds it (`box`;
   // the file actor's, `<<>>`), with the arm that answers it.
-  // A site whose closures are each construction their own (src/captures.js perConstruction) answers
-  // only at a construction's own path (bv_cap_site_).
-  const capSites = lambdaArmRows(ctx.program, new Set(ctx.lambdaHandlers.map(lh => lh.fn).filter(f => f?.perConstruction)));
+  // A site that answers only at a construction's own path, as the front end marks it (src/captures.js
+  // \`construction\`).
+  const capSites = constructionRows(ctx.program);
   const capKeys = new Set(capSites.map(([cls, at]) => cls + ' ' + at));
   const armRows = lambdaArmRows(ctx.program).concat(ownFnArms(allActors)).filter(([cls, at]) => !capKeys.has(cls + ' ' + at))
     .map(([cls, at, arm]) => `bv_lambda_arm_(${erlString(cls)}, ${erlString(at)}) -> ${erlString(arm)};`);
@@ -2837,6 +2853,13 @@ bv_cap_new_(Path, Addr, Caps) ->
 bv_cap_(Note, Path, Name, Field) ->
     case Note of
         {Path, Key_} -> case get({bv_caps_, Key_}) of #{Name := V_} -> V_; _ -> get(Field) end;
+        _ -> get(Field)
+    end.
+%% A capture an overload keeps in a cell, as a clause reads it: the construction's a call reached the
+%% overload by (\`Run\`), else the cell, as last made.
+bv_cap_kept_(Run, Name, Field) ->
+    case Run of
+        {_, Key_} -> case get({bv_caps_, Key_}) of #{Name := V_} -> V_; _ -> get(Field) end;
         _ -> get(Field)
     end.
 %% A closure's value of itself, as its arm runs: its construction's address (\`Note\`), when it is

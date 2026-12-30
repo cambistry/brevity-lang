@@ -398,8 +398,17 @@ const ONCE_WRAPPING = new Set();
 function rustAsValue(e, typeEnv, eCtx) {
   if (e.type === 'Function') return rustLambdaWireRef(e, typeEnv);
   const raw = ownedLocal(e.expr || e, genRustExpr(e.expr || e, typeEnv, eCtx));
+  // A capture an overload keeps in a cell is read a Value already (bv_cap_kept).
+  if ((e.expr ?? e).fromConstruction) return raw;
   const t = inferLiteralType(e.expr ?? e) ?? heldTy(e.expr ?? e);
   return toJsonValue(raw, t);
+}
+
+// A construction of an overload whose captures are in \`cells\` (\`constructs\`): its site's next id
+// at \`at\`, the cells' values kept under it (bv_cap_new).
+function rustConstruct(at, cells) {
+  const kept = cells.map(c => `(${JSON.stringify(stateKey(c))}, self.state.get(${JSON.stringify(stateKey(c))}).cloned().unwrap_or(Value::Null))`).join(', ');
+  return `{ let _a = ${rustOwnFn(at)}; self.bv_cap_new(${JSON.stringify(at.slice(2, -1))}, _a, vec![${kept}]) }`;
 }
 
 function genRustExpr(expr, typeEnv, eCtx) {
@@ -617,6 +626,9 @@ function genRustExprBody(expr, typeEnv, eCtx) {
   if (expr.type === 'NullLiteral') return 'Value::Null';
   if ((expr.type === 'Identifier' || expr.type === 'RefRead') && outsideOrBase(expr)) return outerRead(expr);
   if (expr.type === 'Identifier') {
+    // A capture an overload keeps in a cell (\`fromConstruction\`): the construction's own, where a
+    // call reached the overload by one (bv_cap_kept).
+    if (expr.fromConstruction) return `self.bv_cap_kept(&_cap_run, ${JSON.stringify(stateKey(expr.name))}, ${JSON.stringify(stateKey(expr.name))})`;
     // In a class block's function, a cell an extender may redeclare is read there
     // when the call's context says so.
     if (G.ctx.stateVarNames.has(expr.name) && expr.ctxCell && G.ctx.inBlock) return `self.bv_ctx_or(${JSON.stringify(expr.ctxCell)}, self.state.get("${stateKey(expr.name)}").cloned().unwrap_or(Value::Null))`;
@@ -1413,6 +1425,9 @@ ${subRegLines.join('\n')}
   if (expr.type === 'FnRef' && isOutside(expr)) return rustOuterFn(expr);
   // As a value, a function reference is its address (\`#<:~f>\`), as a lambda's is.
   if (expr.type === 'FnRef' && G.ctx.actorFnNames.has(expr.name)) {
+    // A construction (\`constructs\`, an overload's captures in cells): its site's next id, the cells'
+    // values kept under it (bv_cap_new).
+    if (expr.constructs) return rustConstruct(valueAddressOf(expr, fnAddressOf(expr.name)), expr.constructs);
     return rustOwnFn(fnAddressOf(expr.name));
   }
   if (expr.type === 'FnRef') {
@@ -1970,7 +1985,7 @@ ${subRegLines.join('\n')}
   if (expr.type === 'TupleAsValue') return `bv_tuple_value(&(${genRustExpr(expr.expr, typeEnv, eCtx)}).bv_object())`;
   if (expr.type === 'ActorValue') return `bv_actor(${JSON.stringify(expr.declaredAddress)}.to_string())`;
   // One of the actor's own functions as a value (src/validate.js lowerFnRefReplies).
-  if (expr.type === 'FnAddress') { const a = valueAddressOf(expr, expr.address); return a.startsWith('#<:') ? rustOwnFn(a) : `json!(${JSON.stringify(a)})`; }
+  if (expr.type === 'FnAddress') { const a = valueAddressOf(expr, expr.address); return expr.constructs ? rustConstruct(a, expr.constructs) : a.startsWith('#<:') ? rustOwnFn(a) : `json!(${JSON.stringify(a)})`; }
   // A block (src/placed_spreads.js): its statements, then its last line's value, where it stands,
   // as an \`if\`'s braced branch is.
   if (expr.type === 'BlockExpr') {

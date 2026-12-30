@@ -267,7 +267,7 @@ function lowerFnRefReplies(ast) {
     // field holds the address, so a call through it comes back here. Wherever the construction
     // is: a function's body, a cell's or a constant's value.
     const fnAddressNode = (e) => {
-      const n = { type: 'FnAddress', name: e.name, address: fnAddressOf(e.name), typeEnc: fnValueForm(actor.functions, e.name, slotTy), ...(e.loc && { loc: e.loc }) };
+      const n = { type: 'FnAddress', name: e.name, address: fnAddressOf(e.name), typeEnc: fnValueForm(actor.functions, e.name, slotTy), ...(e.constructs && { constructs: e.constructs }), ...(e.loc && { loc: e.loc }) };
       retyped.push(() => { n.typeEnc = fnValueForm(actor.functions, e.name, slotTy); typed(n, n.typeEnc); });
       return n;
     };

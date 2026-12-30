@@ -30,7 +30,7 @@ describe("a function value's address and arm", () => {
 
   it('is its path under the actor whose code holds it', () => {
     const at = (fn, name, actor = null) => printContract(functionIn(tree, fn, actor).body.find(s => s.name === name).value);
-    expect(at('two', 'g')).toEqual(':~two:g captures k Integer, each its own replies 1, slots tagged "Integer", value tagged "Integer"');
+    expect(at('two', 'g')).toEqual(':~two:g captures k Integer, each its own, answered at a construction replies 1, slots tagged "Integer", value tagged "Integer"');
     expect(at('@get', 'f', 'Box')).toEqual(':get:f replies 1, slots tagged "Integer", value tagged "Integer"');
     expect(at('@go', 'inner')).toEqual(':go:inner replies 1, slots tagged ["%t","List",["Integer"]], value tagged ["%t","List",["Integer"]]');
   });
@@ -158,8 +158,8 @@ describe("the nodes a function value's address is on", () => {
 
   it("is a hidden overload's, as a reference and as an address, a hole's, and the function lifted for each", () => {
     expect([...new Set(at)].sort()).toEqual([
-      '&__clauses0 function replies 1, at :pick:@0',
-      '&__clauses1, at :hold:@0',
+      '&__clauses0 function replies 1, made keeping __clauses0_k, at :pick:@0',
+      '&__clauses1, made keeping __clauses1_k, at :hold:@0',
       '@template:@0, at :template:@0',
       '__clauses0, at :pick:@0',
       '__clauses1, at :hold:@0',
@@ -198,5 +198,43 @@ describe("a node's sending scope", () => {
 
   it("is the actor's own, a function's, a lambda's, a bound one's, a local function's and an if block's", () => {
     expect([...new Set(scopes)].sort()).toEqual(['sent from :g', 'sent from :g:@0', 'sent from :g:@1', 'sent from :g:f', 'sent from :g:h', 'sent from the actor']);
+  });
+});
+
+// No two arms share a name: a function reading only its own cell is no closure, so it isn't
+// numbered among the lambdas, and closures and lambdas are counted alike. A lambda in an inherited
+// function has a row in each class it's inherited into.
+describe('each arm its own name', () => {
+  const tree = compileTree(`
+    term Column(slug: Text, name: Text)
+    known = () -> List.map(["ax"]) (spec Text) -> { Column(slug: spec, name: "N") }
+    placed = () -> {
+      seen *List[Text] = []
+      return List.map(known()) (c Column) -> {
+        seen <- List.concat(seen, ["y"])
+        c
+      }
+    }
+    ns List[Text] = List.map(known()) (c Column) -> { c.name }
+    Box = (n Integer) -> *{
+      @who = { return "box" }
+      @inLambda = { f = () -> Box(n + 1); c = f(); return c.who() }
+    }
+    Sub = Box ^ (n Integer) -> *{
+      super(n)
+      @who = { return "sub" }
+    }
+    @ns = () -> ns
+    @go = { s = Sub(1); return s.inLambda() }
+  `);
+
+  it('names each by its path, an inherited one under each class that has it', () => {
+    expect(printContract(tree).split('\n').sort()).toEqual([
+      ':@0 (file) @0 (Column) -> (Text)',
+      ':inLambda:f Box inLambda:f () ~> (Box)',
+      ':inLambda:f Sub inLambda:f () ~> (Box)',
+      ':~known:@0 (file) ~known:@0 (Text) -> (Column)',
+      ':~placed:@0 (file) ~placed:@0 (Column) => (Column)',
+    ]);
   });
 });

@@ -21,6 +21,7 @@ import {
   erlCaptureSource,
   erlLambdaUsesOuterRefs,
   erlTag,
+  erlClassHandler,
 } from './types.js';
 import { bindLocalName } from '../local_names.js';
 import { isLiteralDefault, orderParamsForDefaults } from '../../param_defaults.js';
@@ -605,7 +606,7 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
         } else {
           // A body generated again (each clause of a function, say) names the same arm:
           // the lambda has one address.
-          const existing = ctx.lambdaHandlers.find(h => h.fn === s.value && h.selector);
+          const existing = erlClassHandler(ctx, s.value);
           const lambdaName = existing?.name ?? lambdaIdent(ctx.program, s.value);
           // A lambda bound to a name is a value: its address, answered by its arm, that path.
           const selector = existing?.selector ?? armOf(s.value);

@@ -139,7 +139,7 @@ function genRustPublicFn(...args) {
   return withPrecomputeScope(() => genRustPublicFnCode(...args));
 }
 
-function genRustPublicFnCode({ name, params, body: rawBody, actorDef, emptyOverload, once }, fns, { hasOverloads = false } = {}) {
+function genRustPublicFnCode({ name, params, body: rawBody, actorDef, emptyOverload, once, constructedCells }, fns, { hasOverloads = false } = {}) {
   // Skip actorDef constructor clauses — dispatched via actor construction
   if (actorDef) return null;
   // Skip empty Function() initializers — no dispatch arm
@@ -220,6 +220,9 @@ function genRustPublicFnCode({ name, params, body: rawBody, actorDef, emptyOverl
   // subscribe registration is handled by the generic prologue in handle_op
   // (see genSubscribePrologue). No per-fn registration code here.
 
+  // An overload whose value is a construction (\`constructedCells\`): the construction a call reached
+  // it by, noted as its arm was found (bv_cap_arm), taken as it starts.
+  if (constructedCells) lines.push('                let _cap_run = bv_cap_note();');
   const destructure = genRustDestructure(params, { message: 'message' });
   if (destructure) lines.push(destructure);
 
@@ -998,6 +1001,8 @@ function genRustChildPublicFnCode(fn, eCtx, classTypes = new Map(), isPublic = f
   G.ctx.refNames = refNames;
 
   const lines = [];
+  // An overload whose value is a construction (\`constructedCells\`), as the file's (genRustPublicFnCode).
+  if (fn.constructedCells) lines.push('                let _cap_run = bv_cap_note();');
   const destructure = genRustDestructure(params);
   if (destructure) lines.push(destructure);
   const savedSsaScope = G.ctx.ssaScope;

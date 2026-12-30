@@ -75,6 +75,13 @@ export function ownConstruction(ctx, fn, lambdaName) {
   return ctx.inClass ? `this._own(${made})` : made;
 }
 
+// A construction of an overload whose captures are in \`cells\` (\`constructs\`): its site's path at
+// \`at\` and an id, the cells' values kept under it (#_capNew).
+function jsConstruction(ctx, at, cells) {
+  const made = `this.#_capNew(${JSON.stringify(at.slice(2, -1))}, { ${cells.map(c => `${JSON.stringify(stateKey(c))}: this.#${stateKey(c)}`).join(', ')} })`;
+  return ctx.inClass ? `this._own(${made})` : made;
+}
+
 // \`call\`: the construction, whose calling scope its class's \`(:fr)\` reads.
 export function childBinding(ctx, cls, call = null) {
   const reqFrom = call ? `, reqFrom: ${call.passesRequestFrom ? '_reqFrom' : selfScope(ctx, call)}` : '';
@@ -619,6 +626,12 @@ export function genExpr(ctx, expr) {
   if ((expr.type === 'Identifier' || expr.type === 'RefRead') && isOutside(expr)) return `(await this.#outerRead(${JSON.stringify(wireLabel(expr.name))}, ${expr.to.up}))`;
   // A dependency as a value is its address (src/codegen/dep_address.js), as `Self` is.
   if (expr.type === 'Identifier' && isDependencyValue(ctx, expr)) return JSON.stringify('#<' + ctx.depAddress(expr.name) + '>');
+  // A capture an overload keeps in a cell (\`fromConstruction\`): the construction's own, where a call
+  // reached the overload by one (\`_capSet\`, the dispatch's); else the cell, as last made.
+  if (expr.type === 'Identifier' && expr.fromConstruction) {
+    const key = JSON.stringify(stateKey(expr.name));
+    return `(typeof _capSet !== 'undefined' && _capSet !== undefined && ${key} in _capSet ? _capSet[${key}] : this.#${stateKey(expr.name)})`;
+  }
   if (expr.type === 'Identifier')     return ctx.stateVarNames.has(expr.name) ? `this.#${stateKey(expr.name)}` : ssaResolve(ctx, expr.name);
   if (expr.type === 'RefRead')        return ctx.stateVarNames.has(expr.name) ? `this.#${stateKey(expr.name)}` : `${jsIdent(expr.name)}.value`;
   if (expr.type === 'RefArg')        return expr.name;
@@ -642,8 +655,15 @@ export function genExpr(ctx, expr) {
     // One of the actor's own functions: a call of it a call to us, and the value its address and
     // signature (_bvFn), as it goes out bare (src/validate.js lowerFnRefReplies).
     if (ctx.actorFnNames.has(expr.name)) {
+      const ty = JSON.stringify(fnValueTy(ctx.actorFns, expr.name));
+      // A construction (\`constructs\`, an overload's captures in cells): its site's path and an id,
+      // the cells' values kept under it; a call through it, to it, reads them (#_capNew).
+      if (expr.constructs) {
+        const call = `(async (_s) => BvObject.pack(await this.#selfSend([BvObject.args(_s), _a], undefined, Object.keys(_s.named).length > 0)))`;
+        return `((_a) => _bvFn(${call}, _a, ${ty}))(${jsConstruction(ctx, valueAddressOf(expr, fnAddressOf(expr.name)), expr.constructs)})`;
+      }
       const call = `(async (_s) => BvObject.pack(await this.#selfSend([BvObject.args(_s), "${wireLabel(expr.name)}"], undefined, Object.keys(_s.named).length > 0)))`;
-      return `_bvFn(${call}, ${ownAddress(ctx, valueAddressOf(expr, fnAddressOf(expr.name)))}, ${JSON.stringify(fnValueTy(ctx.actorFns, expr.name))})`;
+      return `_bvFn(${call}, ${ownAddress(ctx, valueAddressOf(expr, fnAddressOf(expr.name)))}, ${ty})`;
     }
     // A local lambda is its address, a value like any other.
     if (ctx.lambdaVarNames.has(expr.name)) return ssaResolve(ctx, expr.name);
@@ -1360,7 +1380,7 @@ export function genExpr(ctx, expr) {
   if (expr.type === 'CellAddress') return JSON.stringify(`#<:${wireLabel(expr.name)}>`);
   if (expr.type === 'ActorValue') return JSON.stringify(expr.declaredAddress);
   // One of the actor's own functions as a value (src/validate.js lowerFnRefReplies).
-  if (expr.type === 'FnAddress') return ownAddress(ctx, valueAddressOf(expr, expr.address));
+  if (expr.type === 'FnAddress') { const a = valueAddressOf(expr, expr.address); return expr.constructs ? jsConstruction(ctx, a, expr.constructs) : ownAddress(ctx, a); }
   if (expr.type === 'DotAccessExpr') {
     // A sub-service (`Svc.s`) is its address (src/wire.js).
     if (expr.wireAddress) return JSON.stringify(expr.wireAddress.wire);
