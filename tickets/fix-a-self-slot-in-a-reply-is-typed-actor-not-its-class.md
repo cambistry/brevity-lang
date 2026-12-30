@@ -1,5 +1,6 @@
 ---
 created: 2026-12-29
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/fix-a-self-slot-in-a-reply-is-typed-actor-not-its-class
 ---
 # Fix: a self slot in a reply is typed Actor, not its class
 
