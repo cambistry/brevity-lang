@@ -41,6 +41,28 @@ pass = (x Anything) -> x
 
 The front end gives the call `to: { kind: 'value' }`; rust takes the singleton's address for another program's.
 
+From `erlang-a-call-on-or-in-an-instance-fails-in-three-places` (2026-12-30, on
+`t/a-held-actor-is-reached-wherever-it-is-held`, and on `main` 45ea535e2): an instance of this program's held as
+`Anything` and coerced goes out on the wire once the file also passes a class through the same function. Alone,
+`toInterface` replies `6`. js and erlang are right.
+
+```brevity
+@Box = (n Integer) -> *{
+  @get = () -> { return n }
+}
+pass = (x Anything) -> x
+@toInterface = {
+  y = pass(@Box(5))
+  x = y as { get () -> (Integer) }
+  return x.get() + 1       \ goes out on the wire, `to: 'box__pub/1'`; expect 6
+}
+@build = {
+  k Actor = pass(@Box)
+  m = (k as @Box)(7)
+  return m.get()           \ 7
+}
+```
+
 ## Expect
 
 1. **A lambda's call on an address of this program's is run here,** as the same call in a handler's body
@@ -50,7 +72,9 @@ The front end gives the call `to: { kind: 'value' }`; rust takes the singleton's
    actor.
 
 3. **A call on this program's singleton, held as `Anything` and coerced, is run here,** by the `to` the front
-   end gives. `__tests__/types/a_send_needs_a_shape.test.js` takes it, every target.
+   end gives. `__tests__/types/a_send_needs_a_shape.test.js` takes it, every target. So is one on this program's instance,
+   beside a class passed through the same function: `a_send_needs_a_shape.test.js`'s first script takes
+   `@build`, which is in a script of its own there until this is fixed.
 
 Tests: a runtime test of each on every target, 1's beside `functions/reply_untyped_names.test.js`'s "a call
 on an actor replied through anything reaches it".
