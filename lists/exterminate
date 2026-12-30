@@ -30,7 +30,6 @@ an-actor-literal-after-an-arrow-in-a-local-function-an-arg-a-return-or-an-if-doe
 rust-cache-expires-by-last-use
 the-board-s-escaped-check-reads-its-configured-remote
 fix-a-station-s-name-changes-with-the-network
-an-instance-made-in-a-class-s-handler-and-replied-out-answers-wrongly
 a-local-ref-cell-holding-a-lambda-written-calls-the-first-lambda
 a-subscription-to-a-local-closure-is-not-replayed-when-a-cell-it-reads-changes
 an-actor-literal-reads-a-body-s-cell-live

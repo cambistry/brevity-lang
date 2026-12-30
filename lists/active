@@ -6,3 +6,4 @@ a-held-actor-is-reached-wherever-it-is-held
 a-held-actor-isn-t-asked-for-the-type-wanted
 erlang-a-call-on-or-in-an-instance-fails-in-three-places
 rust-a-call-on-a-replied-actor-or-a-writer-s-self-fails
+an-instance-made-in-a-class-s-handler-and-replied-out-answers-wrongly
