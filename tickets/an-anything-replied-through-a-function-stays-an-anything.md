@@ -1,5 +1,6 @@
 ---
 created: 2026-12-07
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/an-anything-replied-through-a-function-stays-an-anything
 ---
 # Fix: an `Anything` replied through a function doesn't stay an `Anything`
 
