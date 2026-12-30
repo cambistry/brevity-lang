@@ -1,3 +1,12 @@
+fix-a-line-delimited-list-or-tuple-takes-an-entry-not-alone-on-its-line
+fix-an-overload-s-class-clause-doesn-t-take-an-instance-of-a-subclass
+fix-self-in-an-inherited-function-is-typed-by-the-base-class
+fix-erlang-a-call-on-a-self-carried-out-of-a-lambda-fails
+fix-a-call-on-self-held-by-a-name-or-passed-as-an-arg-in-its-own-class-fails
+fix-rust-a-writer-forwarding-an-instance-s-self-errors
+fix-a-launched-call-on-a-coerced-actor-in-a-lambda-goes-out-on-the-wire
+fix-rust-a-lambda-in-a-class-s-function-given-an-instance-as-anything-doesn-t-build
+fix-a-write-from-outside-an-actor-to-one-of-its-private-cells-compiles-and-is-lost
 fix-the-bv-board-s-sync-tests-of-a-configured-remote-and-of-q-fail-under-the-full-run
 fix-markup-s-interpolation-of-a-call-replying-several-values-or-none-shows-object-object
 fix-a-ref-of-a-class-s-param-holding-a-function-reaches-no-value-or-another-of-its-name
