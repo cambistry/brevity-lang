@@ -18,7 +18,6 @@ fix-js-replies-a-value-catch-s-value-wrapped-in-a-list
 fix-a-pipe-s-condition-clause-beside-a-send-to-an-instance-fails-as-it-runs
 fix-a-read-or-a-silent-call-on-an-actor-compiles-without-a-shape
 fix-a-coercion-s-interface-is-read-by-another-syntax-at-file-and-class-level
-fix-a-self-slot-in-a-reply-is-typed-actor-not-its-class
 fix-a-local-function-s-name-rebound-is-unchecked
 a-file-or-class-name-with-no-star-can-be-written
 an-element-bound-as-element-is-refused
