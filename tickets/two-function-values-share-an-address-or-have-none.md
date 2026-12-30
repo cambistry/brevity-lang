@@ -88,3 +88,47 @@ Tests: a runtime test of each on every target, 4's in
 
 Each holds its own history, probes and send-backs. What is listed above was rechecked on `main`
 (6e6837d42, 2026-12-29), but where it says otherwise.
+
+## Done
+
+On `t/a-function-value-reaches-the-function-it-names`, this child's commit, on `main` 45ea535e2.
+
+1. **An inherited lambda has its row in each class that inherits it** (src/fn_arms.js `nameFnArms`). A
+   copy of a function, a subclass's or a base's view of its parent's, is named for the one written
+   (src/super_calls.js `writtenAs`, a WeakMap, read by src/codegen/send_scopes.js `lambdaIdent`). Erlang
+   writes a lambda's handler once for each class (`emitted`) and looks for a class's own from
+   `ctx.lambdaFrom` (erlang/types.js `erlClassHandler`).
+2. **A function reading only its own cell is no closure** (src/extract_passes.js `readsActorCell`
+   replaces `hasRefRead`). Closures and lambdas at an actor's level have one count (`actorLevel`), and
+   holes stay out of it, since they're numbered at their address. An untyped bind keeps its inferred type
+   (src/type_namespaces.js).
+3. **`@idx` replies `5`**, fixed along with 1 and 2.
+4. **Each value of an overload whose captures are in cells is a construction.** The parser marks the
+   value `constructs` (the cells), the clauses `constructedCells`, and each clause's read of one
+   `fromConstruction` (src/parser.js `liftOverload`, `markConstructed`; all in the contract). Every
+   target makes the value a construction (js `#_capNew`, erlang `bv_cap_new_`, rust `bv_cap_new`) and
+   answers it at its id only. A clause reads the construction a call reached it by: js its dispatch's
+   `_capSet`, erlang `bv_cap_kept_` from the note taken once before the clauses are tried, rust
+   `bv_cap_kept` from `bv_cap_note()`. The value has its id in its address (`#<:out:@0:1>`), so
+   `lambda_value.test.js`'s overload moves to `:overloadCaptures:@0:1`.
+
+Tests:
+- `__tests__/classes/inherited_lambda.test.js`
+- `__tests__/functions/lambda_arms.test.js`
+- the overload describe in `__tests__/functions/closures_per_construction.test.js`
+- front: `each arm its own name` in `addresses/fn_arms.front.test.js`, and
+  `functions/overload_constructions.front.test.js`
+
+Probed, main 45ea535e2 → branch:
+
+| case | js | erlang | rust |
+|---|---|---|---|
+| 1 `@go` | no row (:inLambda:f) → `"box"` | no row → `"box"` | `"box"` → `"box"` |
+| 1, no `super` | `"box"` → `"box"` | hangs → `"box"` | `"box"` → `"box"` |
+| 2 `@ns` | `[{name:'N',slug:'ax'}]` → `"N"` | same → `"N"` | `"N"` → `"N"` |
+| 3 `@idx` | error → `5` | error → `5` | `5` → `5` |
+| 4 `callA` | `21` → `11` | `21` → `11` | `21` → `11` |
+
+A group overload bound to a typed local (`g (Integer) -> (Integer) = (0 -> n, (x Integer) -> x + n)`) and
+given as a value still refuses ("reads 'n' of the function it's in"); that refusal is `asValue`'s for an
+overload whose captures aren't in cells, and this child leaves it.
