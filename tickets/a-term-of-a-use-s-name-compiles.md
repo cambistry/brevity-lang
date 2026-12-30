@@ -1,5 +1,6 @@
 ---
 created: 2026-12-29
+assigned: Chriss-Mac-mini
 ---
 # Fix: a term of a `use`'s name compiles
 
@@ -28,8 +29,7 @@ Tests: a `front` test of each refusal, in `front/classes/header_types.front.test
 Waits on `fix-a-bracket-s-items-mix-commas-and-line-breaks` (the user, 2026-12-29: its own ticket).
 The work is done and committed, `A use's name is bound by nothing else: a term, a class's bind or
 cell` (cc2c99de1), the last commit on `t/the-compiler-refuses-what-doesn-t-fit`, rebased on `main` at
-ebe62101f, in `.worktrees/the-compiler-refuses-what-doesn-t-fit`. Not pushed: origin's branch holds
-children 1–10 as tested on a2e511fa6, and the rebase hasn't passed a full run. What stops it:
+ebe62101f, and pushed there (2026-12-29); that rebase hasn't passed a full run. What stopped it:
 `syntax/mutation` at seed 1 draws a comma deleted before a line break in a term's fields, which
 compiles to the same tree; per notes/commas-or-line-breaks-2026-12-29.md that's a parser bug, not
 an equivalence. Next, once the bug lands: rebase the branch on `main`, then ready it (the two steps
