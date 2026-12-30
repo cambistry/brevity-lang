@@ -79,3 +79,44 @@ Tests: a runtime test of each on every target, 2's in `__tests__/classes/outer_w
 
 Each holds its own history, probes and send-backs. What is listed above was rechecked on `main`
 (6e6837d42, 2026-12-29), but where it says otherwise.
+
+## Done
+
+On `t/a-held-actor-is-reached-wherever-it-is-held`, this child's commit, on `main` 45ea535e2.
+
+1. **The front end writes a set on every held actor** (src/validate.js `lowerPointerWrites`): a name
+   the actor holds (`x = Box(0)`, a plain cell built from a class) and one an enclosing actor holds
+   are known in its functions, as a pointer cell is, the nearest one's name winning and a body's
+   own bind of the name over both. `x <- 7` is the Box's `set` (it was a write of the name `x`
+   itself), and every set on one carries its `className`. Each carries its `receiver`, an
+   `Identifier` of its name that the passes after mark as they mark a call's receiver
+   (src/outer_reads.js: an enclosing actor's `b` is `to static b in (file), 1 up`). js, erlang and
+   rust read the actor from it, as a call's receiver is read, and send to it: js posts by
+   `#childFire` (`$set.`) or waits by `#childSend` (`$set`), which take an object or an address.
+2. **Scope visibility:** every private `*` cell has its `set.<name>` arm, whatever its type
+   (src/parser.js; `PROTECTED_SETTER_TYPES` gone). A class writes its enclosing actor's union,
+   `Anything`, optional and term cells.
+3. **The inlined set** (src/codegen/rust/statements.js `handleTypedBind_FunctionCallExpr`): the
+   ReferenceError is gone on `main` (that call is in `genRustDestructureAssignBody`, which has `sCtx`).
+   The branch is reached by a local writer that sets, called in a typed bind (`bump! = (k Integer) ->
+   { b <- k, label: "x"; return k }`, `r Integer = bump!(3)`); it now takes its caller's `sCtx`.
+
+| `… <- 7`, then read | js | erlang | rust |
+|---|---|---|---|
+| a file's `x = Box(0)`, `x <- 7` | `7` | `7` | `7` |
+| a file's `b = Store(0)`, set in the file | `7` | `7` | `7` |
+| a class's own | `7` | `7` | `7` |
+| a file's, set from a class | `8` | `8` | `8` |
+| a local, `s = Store(0)` | `9` | `9` | `9` |
+| inlined in a typed bind | `3` | `3` | `3` |
+| a class's write to a union, `Anything`, optional, term cell | each written | each | each |
+
+**Not done here: a local typed `Actor`** (`s = Store(0); t Actor = s; t <- 9`). It fails at the
+bind, before the set: `t Actor = s` asks the Store for the type `Actor` (`$as`), and it has none
+(`a-held-actor-isn-t-asked-for-the-type-wanted`, the next child). Also: a call on a name typed
+`Actor` is refused ("'t' is Actor, which gives no ops to send. Coerce it to a shape with 'as'"),
+so whether a set on one is a send or a refusal is that child's to settle with it.
+
+Tests: `__tests__/classes/set_on_a_held_actor.test.js`, every target;
+`__tests__/classes/outer_writes.test.js`, "writes a cell of any type"; `front`:
+`classes/set_on_a_held_actor.front.test.js` (the receiver, contracted as `ActorSetStatement.receiver`).
