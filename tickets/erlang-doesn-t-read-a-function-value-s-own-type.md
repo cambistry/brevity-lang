@@ -88,3 +88,31 @@ On `main` 45ea535e2, as the ticket records them (rechecked on 6e6837d42) → wit
 | `@forwarded` | Text, each slot | `one`'s `%f`, each slot |
 | `@x` | error | `5` |
 | first child's `union`, `args`, `inList` | the declared tag; `inList`'s Text | its own |
+
+## Sent back from review (2026-12-30)
+
+Reviewed at 7431fdc75. Right: inner-actor, instance and nested function values held as Anything
+(wrong or `re: []` on `main`), `as` of a lambda bound first at file level and in a class, a Map
+element. One regression:
+
+```brevity
+@retList = (n Integer) -> [(x Integer) -> x * 2, n]
+```
+
+| erlang | `ty` |
+|---|---|
+| `main` | `['%t','List',[['%f',{args:['Integer'],re:['Integer']}],'Integer']]` |
+| this child and the branch's tip | `['%t','List',[['%or',['%f',…],'Integer'],'Integer']]` |
+
+The element is now `{bv_dyn, …}`, and the list's member reader falls back to the declared element
+type, a bare union. A declared `List[Integer | (Integer) -> (Integer)]` is right. (js has `writes:
+false` in the element's tag; erlang on `main` and rust leave it out.)
+
+Structure: the address-to-row lookup is decided at run time in each target (erlang a regex
+`^~([^:]+):[0-9]+(:.+)$` and a lowercased class; rust `splitn` and `bv_class_key`), and they
+disagree (erlang reads `#<:~A:~h>` and `#<:~Outer:~OB:1:~f>`, rust doesn't); the rows are built in
+a shared codegen module, not the front end.
+
+1. `retList`'s element tag right on erlang, with a runtime test on every target.
+2. Open, the user's: lower the address-to-row lookup into the front end here, or file it. Asked
+   before the work resumes.

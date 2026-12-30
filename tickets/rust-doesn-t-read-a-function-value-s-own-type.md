@@ -81,3 +81,38 @@ to; `front`: `types/wire_type_encoding.front.test.js` (`(Text)` is `Text`),
 | `cell` | `re: [], ty: ['%t', 'List']` | `#<:~g5>`, `%f` |
 | `inClass` | `ty: 'null'` | `%f` |
 | `boxF` (`f = { 8 }`), each target | `re: []` | `re: ['Integer']` |
+
+## Sent back from review (2026-12-30)
+
+Reviewed at 858e78733. Right on every target: `typed`, `cell`, `forwarded`, `inClass` (bound and
+called through), `&eight` returned as the tail and named, an instance's values. Two gaps where
+erlang, the sibling port, is right:
+
+```brevity
+@capList = (n Integer) -> {
+  xs List[Anything] = [(x Integer) -> x * n, n]
+  return xs
+}
+Outer = actor { @give = { return &h }; h = { 5 } }
+idA = (a Anything) -> a
+@inner = { return idA(Outer.give()) }
+```
+
+| Shape | js | erlang | rust branch | rust `main` |
+|---|---|---|---|---|
+| `capList` (file or class) | own `%f` | own `%f` | Text, escaped | Text, escaped |
+| `inner` (an inner actor's function value) | Text | own | Text, escaped | Text |
+
+Rust doesn't read `elementsHeld`; a closure's address carries its construction id
+(`:capList:@0:1`), which no row has. `bv_fn_own_ty` reads only `~Class:N:…` addresses.
+Structure: a row's `writes` comes from a name regex (`/[!.]$/`, slot_tags.js), a second copy of the
+typer's naming rule (`fnType`, src/typing.js); rust's address parser is a second copy of erlang's.
+
+1. Rust holds a List literal's elements by `elementsHeld`, as erlang does, with a test of a
+   capturing lambda in a List of Anything.
+2. Rust reads an inner actor's function addresses, as erlang does.
+3. A test of `...b` of `b *(Integer)`.
+4. Open, the user's: `(T)` is `T` (src/wire_types.js) also compiles forms `main` refuses
+   (`x (Integer) = 4`, `p (Integer)`, `List[(Integer)]`, `(a (Integer | Text))`). It follows
+   notes/wire-one-slot-tuple-2026-12-09.md (`(5)` is `5`), but no ticket asked it of source types.
+   Asked before the work resumes.

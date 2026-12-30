@@ -62,3 +62,20 @@ Tests: `__tests__/functions/else_clause_profile.test.js`, every target; `front`:
 Found: a value-head clause's reply in the tag is a bare union, `re: ['%or', 'Text', 'Integer']`,
 on `main` too: filed `fix-a-value-head-clause-s-reply-in-a-function-tag-is-a-bare-union` in
 Exterminate.
+
+## Sent back from review (2026-12-30)
+
+Reviewed at 823f7bc2a. The tag is right on all three targets (a file function, a lambda overload,
+two-slot clauses plus `else`, an instance's value), and so are calls through the value with 0–3
+args and named args. The service document isn't:
+
+```brevity
+@over = (0 -> "zero", else -> "n")
+```
+
+`extract(src).interface.service.public.over`, branch and `main` alike:
+`[{ args: ['Integer'], re: ['Text'], writes: false }, { args: ['Anything'], re: ['Text'], writes: false }]`.
+The Done section's claim that the document is the same form (`sigTy`) doesn't hold for `extract`'s
+interface.
+
+1. The service document's `else` signature carries `['%many', 'Anything']`, with a `front` test.

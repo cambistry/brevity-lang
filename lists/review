@@ -1,15 +1,3 @@
-in-the-page-a-call-isn-t-its-value
-rust-a-local-function-s-reply-is-lost-or-doesn-t-build
-a-class-can-t-use-the-file-s-function-as-a-value
-two-function-values-share-an-address-or-have-none
-a-function-an-actor-in-the-file-hands-out-can-t-be-called-back
-a-body-s-cell-written-by-a-function-it-passes-fails-in-two-places
-a-call-through-a-function-param-reaches-another-name-than-the-param-s
-a-dynamic-value-is-read-by-its-slot-s-type
-erlang-doesn-t-read-a-function-value-s-own-type
-rust-doesn-t-read-a-function-value-s-own-type
-a-rest-param-s-profile-in-a-function-tag
-an-anything-replied-through-a-function-stays-an-anything
 a-set-on-a-held-actor-or-an-outer-cell-is-lost
 a-held-actor-isn-t-asked-for-the-type-wanted
 erlang-a-call-on-or-in-an-instance-fails-in-three-places

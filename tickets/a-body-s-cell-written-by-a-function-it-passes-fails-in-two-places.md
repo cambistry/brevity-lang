@@ -77,3 +77,30 @@ On the branch before this child (1fb889334) → with it:
 | `inClass!` | no tail → `7` | no tail → `7` | `7` → `7` |
 | `byRef!` | `1` → `1` | `error` → `1` | `1` → `1` |
 | `g.` by reference | no tail → `3` | not reached (`byRef!` failed first) → `3` | `3` → `3` |
+
+## Sent back from review (2026-12-30)
+
+Reviewed at d18fc84d4. Right on all three targets: the lambda in an inner `actor`, a nested `fire!`
+in a class, a positional arg through the param.
+
+```brevity
+K = () -> *{
+  @byRef! = { m *Integer = 0; f! = { m <- 1 }; fire!(&f!); return m }
+}
+kk = K()
+@kByRef! = { return kk.byRef!() }
+fireN! = (f (n: Integer) => ()) -> { f(n: 5) }
+@nm! = { m *Integer = 0; f! = (n: Integer) -> { m <- n }; fireN!(&f!); return m }
+```
+
+| Shape | main js / erlang / rust | branch js / erlang / rust |
+|---|---|---|
+| `kByRef!` (the ticket's shape in a class) | 1 / error / — | 1 / **0** / 1 |
+| `nm!` (a named arg through the param) | 5 / error / — | 5 / error / 5 |
+
+In a class erlang replies 0, silently: the fun is presumably called in the file's process, not the
+instance's. The direct call drops a `NamedArgsBag` (`.filter(a => a.type !== 'NamedArgsBag')`).
+
+1. A class's local writer passed by reference writes the instance's cell on erlang.
+2. The direct call passes named args.
+3. Both in the test, every target.

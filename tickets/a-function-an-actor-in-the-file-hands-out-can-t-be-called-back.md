@@ -102,3 +102,31 @@ Before this child (08223cf3a) → with it, on js, erlang and rust alike:
 | `given`, then `~h` at `:~A:~h` | unhandled | `5` |
 | `passed` | `ex: { passed: 'error' }` (rust panics) | `9` |
 | `~k` at `:~A:~k`, never handed out | unhandled | unhandled |
+
+## Sent back from review (2026-12-30)
+
+Reviewed at 1fb889334. Routing is right everywhere (each instance's capturing lambda, a class
+function's lambda, a private function one instance hands out, an instance held by an instance); two
+replies on the new route are wrong (`main` answered `unhandled` to all).
+
+```brevity
+Box = (n Integer) -> *{ @cap = { return (x Integer) : Integer -> x + n } }
+A = actor {
+  c *Integer = 0
+  inc! = () -> { c <- c + 1 }
+  @give = { return &inc! }
+}
+```
+
+| Request | js | erlang | rust |
+|---|---|---|---|
+| `{ '@0': 5 }` at `:~Box:1:cap:@0` | `re: 6, ty: 'Integer'` | the same | `re: 6`, no `ty` (declared `: Integer` too) |
+| `'~inc!'` at `:~A:~inc!` | `re: '#<:>', ty: '*'` | `re: '#<:~A>', ty: '*'` | `re: 'a_singleton/1'`, no `ty` |
+
+Rust's `bv_rooted_request` takes `wire_tag` / `last_self_ty`, which `send_to_owner` sets for neither.
+Structure (nit): the admission rule (a last token starting `@`, fn-out membership, a hole falling
+through) is string-read in three runtimes.
+
+1. Tag the reply on rust's rooted route.
+2. A handed-out writer's self reply is its actor's address, typed `*`, on every target.
+3. Both in `rooted_requests.test.js`.

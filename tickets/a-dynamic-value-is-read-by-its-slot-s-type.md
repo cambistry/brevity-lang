@@ -201,3 +201,43 @@ On `main` 45ea535e2 → with this child (js, erlang, rust):
 | `a == 2.5`, `a` a Text | js, erlang error; rust `false` | `false`, all three |
 | `unionEq("2")` | not probed before | `false`, all three |
 | `untyped` | `{ r: 'Text' }`, all three | the same |
+
+## Sent back from review (2026-12-30)
+
+Reviewed at 60d704440. The ticket's own shapes are right (`union`, `args`, `door`, the `==` cases,
+`==` in a lambda and a class); its first item misses its own place, and the targets disagree on a
+lambda's tag. Each row is the same on `main`.
+
+```brevity
+idU = (f () -> (Integer | Text)) -> f
+narrow = (f (Integer) -> (Anything)) -> f
+@all = (n Integer) -> {
+  xs List[Anything] = [(x Integer) -> x * n]
+  return xs
+}
+@own = { l = () -> 7; return idU(&l) }
+@nar = { return narrow((x Anything) -> 2) }
+```
+
+| Shape | js | erlang | rust |
+|---|---|---|---|
+| `all`: a List of Anything, every element a function | Text, escaped | Text, escaped | Text, escaped |
+| `own` | the slot's `re: ['%or', …]` | own `['Integer']` | own |
+| `nar` | the slot's `args: ['Integer']` | own `['Anything']` | own |
+
+`elementsHeld` is decided by the literal's own inferred type (`List[fn]`), not the slot it fills,
+so it's null when no element is a plain value. In `own` and `nar` one value's tag is decided twice:
+js by the arg's `heldAs` (the slot's), erlang and rust by the arms row (the lambda's own).
+
+1. A List literal's elements held by the slot it fills (`all`, and a lambda alone in a List of
+   Anything), with a runtime test on every target.
+2. A lambda's tag decided once, in the front end, its own: js agrees with erlang and rust on `own`
+   and `nar`.
+
+Filed from this review (Exterminate): `fix-a-function-value-from-another-actor-or-the-wire-held-as-anything-goes-out-as-text-on-js`,
+`fix-a-function-value-in-a-map-of-anything-goes-out-as-text-on-js`,
+`fix-equal-lists-held-as-anything-compare-unequal-on-js`, `fix-less-than-of-a-union-of-numbers-errors-on-js`.
+
+Open, the user's: a function value given to a `Function` slot (`pass = (f Function) -> f`,
+`pass(&k)`) goes out `ty: 'Function'` on every target, as `tagOf` holds a `Function` slot static.
+Whether it should carry its own type is undecided; not filed.

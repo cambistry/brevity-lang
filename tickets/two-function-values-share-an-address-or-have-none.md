@@ -132,3 +132,47 @@ Probed, main 45ea535e2 → branch:
 A group overload bound to a typed local (`g (Integer) -> (Integer) = (0 -> n, (x Integer) -> x + n)`) and
 given as a value still refuses ("reads 'n' of the function it's in"); that refusal is `asValue`'s for an
 overload whose captures aren't in cells, and this child leaves it.
+
+## Sent back from review (2026-12-30)
+
+Reviewed at 08223cf3a. The ticket's cases pass; a construction's capture read fails outside the file
+actor's straight-line clause.
+
+```brevity
+term H(fn: (Integer) -> (Integer))
+L = () -> *{
+  h *H = H(fn: (x Integer) -> 0)
+  @keep! = (n Integer) -> {
+    g = (x Integer) -> x + n
+    g << (t Text) -> n
+    h <- H(fn: &g)
+  }
+  @later = { return h.fn(1) }
+}
+la = L()
+lb = L()
+@classKeep! = { la.keep!(10); lb.keep!(20) }
+@classLater = { return la.later(), lb.later() }
+@nest = (n Integer) -> {
+  g = (x Integer) -> List.map([x], (y Integer) -> y + n)
+  g << (t Text) -> [n]
+  return ap(&g, 1)
+}
+```
+
+| Shape | main | branch |
+|---|---|---|
+| `classLater`, an overload site in a class's handler | `[11, 21]` js, erlang, rust | js right; erlang: "variable 'CapRun_' is unbound"; rust: "cannot find value `_cap_run`" |
+| `nest(2)`, a lambda in a clause reading the capture | 3 everywhere | js 3; erlang: `CapRun_` unbound (`handle_op(<<"nest:@0:@0">>…)`) |
+| the `[n]` clause, a capture in a typed position | right | rust: `bv_bigint_to_value(&self.bv_cap_kept(…))`, expected `&BigInt`, found `&Value` |
+
+The class's clauses read `CapRun_` / `_cap_run`, but only the file's dispatch binds them
+(`genDispatch`, `genRustPublicFnCode`). Structure: "a site whose overload value is a construction
+answers only at a construction's path" is computed in three codegens (js `classes.js`, erlang and
+rust `program.js` `capSites`: `lambdaArmRows(…, perConstruction ∪ constructedCells)`).
+
+1. Bind the construction's run note in a class's clauses, on erlang and rust.
+2. Reach it in a lambda nested in a clause on erlang, or don't mark reads there (`markConstructed`).
+3. Type rust's `bv_cap_kept` read as its slot is.
+4. Lower the `capSites` set into the front end: one mark, read by each target.
+5. The three shapes in `closures_per_construction.test.js`, every target.

@@ -1,3 +1,10 @@
+two-function-values-share-an-address-or-have-none
+a-function-an-actor-in-the-file-hands-out-can-t-be-called-back
+a-body-s-cell-written-by-a-function-it-passes-fails-in-two-places
+a-dynamic-value-is-read-by-its-slot-s-type
+erlang-doesn-t-read-a-function-value-s-own-type
+rust-doesn-t-read-a-function-value-s-own-type
+a-rest-param-s-profile-in-a-function-tag
 the-test-harness-ends-and-caches-truly
 every-name-and-call-has-its-type-the-rest
 a-value-that-doesn-t-fit-is-refused-as-it-compiles
