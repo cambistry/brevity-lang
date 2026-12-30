@@ -97,3 +97,30 @@ deleted when this ticket lands, not before.
 | Branch | Commit | Holds |
 |---|---|---|
 | `t/rust-a-call-in-a-lambda-on-an-actor-replied-through-anything-goes-out-on-the-wire` | `62e96342244a` | `__tests__/functions/reply_untyped_names.test.js`, `src/codegen/rust/expressions.js` |
+
+## Done
+
+On `t/a-held-actor-is-reached-wherever-it-is-held`, this child's commit.
+
+The calls in item 1 are coerced (`(w as Box).get()`): since notes/a-send-needs-a-shape-2026-12-29.md, a
+call on `w`, typed `Anything`, is refused until it is.
+
+1. **A call on a local holding an address, in an expression** (src/codegen/rust/expressions.js, the form a
+   lambda inlined at its call, a sum, a comparison and an interpolation take): a handle naming one of our
+   classes (`box/1`) is called in process (`child_dispatch`), and an address rooted here (`:~s`, a
+   singleton of ours) is delivered here (`bv_held_send`). Any other goes out. The statement form already
+   did the first. Items 1 and 3 and the combined case (`toInterface` beside `build`) take it.
+2. **A writer forwarding another's self** (src/codegen/rust/types.js `BvObject::pack`): the untagged
+   self-return (`#<:>`) is one value, as erlang's `bv_object_pack` has it. `viaInc!` read it as no values.
+
+| | js | erlang | rust |
+|---|---|---|---|
+| a lambda's call: `+ 1`, `== 3`, `#{…}` with a named arg | `[3, true, "got 6"]` | the same | the same |
+| `viaInc!` | `#<:>`, `*` | the same | the same |
+| a singleton held as `Anything`, coerced | `6` | `6` | `6` |
+| `toInterface` beside `build` | `6`, `7` | the same | the same |
+
+Tests: `__tests__/functions/reply_untyped_names.test.js`, "a call in a lambda on an actor of ours replied
+through anything reaches it…"; `__tests__/functions/bang.test.js`, "another writer's self, forwarded, is
+self"; `__tests__/types/a_send_needs_a_shape.test.js`, the first script takes `@build` and `@singleton`.
+Every target.
