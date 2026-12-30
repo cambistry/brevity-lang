@@ -90,3 +90,34 @@ Tests: a runtime test of each on every target, 1's beside `__tests__/self/class_
 
 Each holds its own history, probes and send-backs. What is listed above was rechecked on `main`
 (6e6837d42, 2026-12-29), but where it says otherwise.
+
+## Done
+
+On `t/a-held-actor-is-reached-wherever-it-is-held`, this child's commit.
+
+1. **A bind of an instance's reply holds the instance** (src/codegen/erlang/statements.js, the bind typed
+   by a class whose instances run as processes): a call's reply, packed, is taken as its one value,
+   the pid, as the other binds of a call take it. One bind fixes items 1 and 2: `c = b.mkBox()` and
+   `i = w.inner()` held `{[Pid], []}`, and the call on them sent to the pair (`badarg`).
+2. **A class block's process has its scope** (src/codegen/erlang/program.js): a block (`membersOf`)
+   takes its scope under its label (`bv_scope_under_`), as a singleton does. Without it, a lambda's
+   address in the block's function (`#<:T:inLambda:f>`) was read as another actor's, sent up to the
+   file, and never answered.
+3. **Item 4 was right** on `main` already: `m = (k as @Box)(7)` replies `7` on every target.
+
+| | js | erlang | rust |
+|---|---|---|---|
+| `replied`, `class(n + 1)`, from a subclass's instance | right | right | right |
+| `nested`, `nestedLam`, `nestedWr` | `12`, `13`, `13` | the same | the same |
+| a lambda in a block's function, base and extending | `3`, `4` | the same | the same |
+| `build` | `7` | `7` | `7` |
+
+**On rust, found:** with `@build` in the same script as `@toInterface` (`a_send_needs_a_shape.test.js`),
+`toInterface`'s call on this program's instance goes out on the wire (`to: 'box__pub/1'`), on `main` too.
+It is child 4's bug (a call on this program's actor held as `Anything`). Its ticket now holds the case, and
+`@build` has a script of its own until then.
+
+Tests: `__tests__/self/class_inherited.test.js`, "an instance a class's function replies";
+`__tests__/classes/nested_instance_replied.test.js`; `__tests__/classes/block_lambda.test.js`;
+`__tests__/types/a_send_needs_a_shape.test.js`, "a construction of a class coerced to it". Every target.
+`decides_nothing_allowlist.json`: `genChildActorCode` reads `membersOf` 3 times, not 4.
