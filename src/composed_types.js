@@ -18,9 +18,17 @@ const present = (t) => members(t).filter(m => m !== null);
 const holds = (t, m) => present(t).some(x => x === 'Anything' || key(x) === key(m));
 const covered = (ts) => ts.some(t => ts.every(u => present(u).every(m => holds(t, m))));
 
+// The value an \`if\`'s branch gives: its last line's.
+const branchValue = (b) => (b?.type === 'IfExpr' ? b : b?.body?.at(-1)?.type === 'ImplicitReturn' ? b.body.at(-1).expr : null);
+
+// Whether a value's type is one the compiler composed: a collection's, or one carried through
+// what gives a value it was given (parens, an \`if\`'s branch, a \`??\`'s side, an element read).
 function composes(e) {
   if (!e || typeof e !== 'object') return false;
   if (e.type === 'ParenExpr') return composes(e.expr);
+  if (e.type === 'IfExpr') return composes(branchValue(e.then)) || composes(branchValue(e.else));
+  if (e.type === 'BinaryExpr' && e.op === '??') return composes(e.left) || composes(e.right);
+  if (e.type === 'ListMethodExpr' && LIST_METHODS.get(e.method)?.returns === 'Element') return composes(e.args?.[0]);
   if (e.type === 'ListLiteral') {
     const items = (e.elements || []).map(x => x?.expr ?? x);
     if (items.some(composes)) return true;
@@ -47,11 +55,12 @@ function composes(e) {
 }
 
 export function refuseComposedAtRest(ast) {
-  eachAtRest(ast, (value, bind, fn) => {
+  eachAtRest(ast, (value, bind, fn, fnName) => {
     if (!composes(value)) return;
-    const t = show(value.ty);
+    // As it's written: a null as \`?\`.
+    const t = show(value.ty, undefined, { nullSuffix: true });
     if (bind) throw new Error(`'${bind.name}' is bound with no written type to a type the compiler composed, ${t}: write it, '${bind.name} ${t} = …'`);
-    const name = fn?.name ? `'${fn.name}'` : 'A function';
+    const name = fnName ? `'${fnName}'` : 'A function';
     throw new Error(`${name} replies a type the compiler composed, ${t}, with no declared reply: declare it, ': ${t}'`);
   });
 }

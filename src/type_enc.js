@@ -250,11 +250,15 @@ export const showReply = (sig, nameOf = showName, opts = {}) => {
   return [...shapes.filter(s => !(s.length === 1 && isSelf(s[0]))).map(s => `(${showEntries(s, nameOf, opts)})`), ...(self ? ['self'] : [])].join(' | ');
 };
 // `nameOf` renders each address; by default, as the type's own name. With
-// `opts.bareList`, a List of anything is `List`, as the source writes it.
+// `opts.bareList`, a List of anything is `List`, as the source writes it; with
+// `opts.nullSuffix`, a union's null is a `?` on its last member, as it's written (`Integer | Text?`).
 export function show(t, nameOf = showName, opts = {}) {
   if (t === undefined) return 'Anything';
   if (t === null) return 'null';
   if (typeof t === 'string') return nameOf(t);
+  if (isUnion(t) && opts.nullSuffix && members(t).includes(null)) {
+    return `${members(t).filter(m => m !== null).map(m => show(m, nameOf, opts)).join(' | ')}?`;
+  }
   if (isUnion(t)) return members(t).map(m => show(m, nameOf, opts)).join(' | ');
   if (isOptional(t)) return show(optionalType(t), nameOf, opts);
   // An overload's: its clauses' profiles, in order.

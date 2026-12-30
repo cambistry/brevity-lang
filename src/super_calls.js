@@ -216,8 +216,15 @@ function missingInterface(actorByName, U, P, builtParents, chain) {
 // What a class's constructor runs, its parents' parts in place: where its `super`
 // calls are, or (no constructor of its own) first.
 export function effectiveInit(actorByName, A, chain) {
-  if (!buildsBase(A)) return [...chain(actorByName, A).inheritedInit, ...(A.initBody || [])];
+  if (!buildsBase(A)) return underOwn(chain(actorByName, A).inheritedInit, A.initBody || []);
   return expandSuperInits(actorByName, A, A.initBody || [], chain);
+}
+
+// A class's initial lines below its own: a cell's lines are the nearest class's that assigns it,
+// all of them, in order (`a = 1`, then `a = a + 1`); an inherited one gives way to the class's.
+export function underOwn(inherited, own) {
+  const assigned = new Set(own.filter(s => s?.type === 'StateAssign').map(s => s.name));
+  return [...inherited.filter(s => s?.type !== 'StateAssign' || !assigned.has(s.name)), ...own];
 }
 
 // `A`'s init with each `SuperInit` replaced by its parent's constructor body. A cell

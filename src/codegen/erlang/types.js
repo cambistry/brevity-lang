@@ -1,4 +1,4 @@
-import { heldTy, nameTy, captureTy, isTupleTy } from '../../shape_holds.js';
+import { heldTy, nameTy, captureTy } from '../../shape_holds.js';
 import { inferLiteralType } from '../literal_type.js';
 import { isOutside } from '../../call_to.js';
 import { armOf, lambdaIdent, lambdaValue } from '../send_scopes.js';
@@ -6,7 +6,7 @@ import { exitsOuterLabel } from '../label_exits.js';
 // ── Type inference, SSA, and lambda closure analysis for Erlang codegen ──────
 
 import { erlString, erlJson, erlVarName } from './preambles.js';
-import { isDynamicTy, tyMembers } from '../ty_tags.js';
+import { tyMembers } from '../ty_tags.js';
 import { typeTag } from '../enc_names.js';
 
 // The Erlang generator reads encoded types (src/type_enc.js): `typeDecls` keys a declared type by its address.
@@ -39,14 +39,6 @@ function erlTag(tag, read) {
   }
 }
 
-// A slot's tag: the declared type's when it is one, else the value's at runtime
-// (`valueExpr`, or no tag when there is nothing safe to read).
-function erlSlotTag(ctx, t, valueExpr) {
-  // A Tuple is tagged with its shape, its entries' tags, never a name (notes/tuple-2026-12-06.md).
-  if (isTupleTy(t) && valueExpr) return `bv_object_ty_(${valueExpr})`;
-  if (!isDynamicTy(t)) { const tag = erlTypeTag(ctx, t); return tag ? erlJson(tag) : 'null'; }
-  return valueExpr ? erlTyOf(ctx, t, valueExpr) : 'null';
-}
 
 
 
@@ -268,5 +260,4 @@ export {
   erlTyOf,
   erlTyOfMembers,
   erlTag,
-  erlSlotTag,
 };

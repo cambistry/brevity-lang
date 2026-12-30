@@ -60,7 +60,7 @@ describe('a bind of an if whose branches call functions of several values', () =
         v = if (n == 0) 0 else other()
         return ...v
       }
-    `)).toThrow("'other()' replies 2 values, and a bind takes one. Take them apart: 'a, b = …'");
+    `)).toThrow("'other()' replies 2 values, and a bind takes one (line 5). Take them apart: 'a, b = …', or hold them: '...v = …'");
   });
 });
 

@@ -801,6 +801,13 @@ describe('HTML element compile — settable-field discipline (`obj.f <- v`)', ()
     `)).not.toThrow();
   });
 
+  it('div.inner_html <- 5 rejected — a settable field takes its type', () => {
+    expect(() => compileWithHTML(`
+      use HTML::div
+      @test. = { d = div(); d.inner_html <- 5 }
+    `)).toThrow("Cannot set 'd.inner_html *Text' to a value that is Integer");
+  });
+
   it('div.id <- "..." rejected — id is a reader, not declared settable', () => {
     expect(() => compileWithHTML(`
       use HTML::div

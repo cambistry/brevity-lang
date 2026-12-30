@@ -21,12 +21,13 @@ import { NODE_KINDS } from './parser_types.js';
 import { classEncIn } from './receiver_classes.js';
 import { docReturnShapes } from './return_shapes.js';
 import { sortsByKey } from './list_methods.js';
-import { typeByRules, joinedType, joinBranchTypes, withoutNull, nullableElement, mapLiteralType, bodyValue, bodyTail, isSilentFn, fallsThroughLoneIf, fallsOutOfIf, endsSilent } from './type_infer.js';
+import { claimedAs, typeByRules, joinedType, joinBranchTypes, withoutNull, nullableElement, mapLiteralType, bodyValue, bodyTail, isSilentFn, fallsThroughLoneIf, fallsOutOfIf, endsSilent } from './type_infer.js';
 import { returnsOnlySelf } from './chains.js';
 import { assignable } from './assignable.js';
 import {
   intern, fnOf, isFn, fnSignature, fnSignatures, isShape, isNamedEntries, ownNames, ownPath, isInstance, isList, listElement,
   genericOf, members, replyUnionOf, isUnion, show, isRun, runType, hasRun, slotAt, slotOf,
+  optionalOf,
 } from './type_enc.js';
 
 
@@ -288,14 +289,16 @@ class Typer {
     this.besideSelf.set(call, besides.some(b => b === undefined) ? undefined : besides.length ? joinReplies(besides) : intern([]));
   }
 
-  // A list of params' entries, each its type.
-  paramsShape(params) {
+  // A list of params' entries, each its type; with \`optional\`, one it can do without (a default)
+  // marked so (\`%opt\`), as a function's type shows it (notes/optional-params-2026-12-04.md).
+  paramsShape(params, { optional = false } = {}) {
     const pos = [];
     const named = {};
     for (const p of params || []) {
       // An else clause's param (src/clause_lists.js) takes whatever comes, and types no slot.
       if (p.rest) continue;
-      const t = this.paramTy(p);
+      const own = this.paramTy(p);
+      const t = optional && own !== undefined && p.defaultValue !== undefined ? optionalOf(own) : own;
       if (p.positional === false) named[p.key || p.name] = t; else pos.push(t);
     }
     return entries(pos, named);
@@ -304,7 +307,7 @@ class Typer {
   // A function's type: its params' types and its reply.
   fnType(fn) {
     const re = this.fnReply(fn);
-    const args = this.paramsShape(fn.params);
+    const args = this.paramsShape(fn.params, { optional: true });
     if (re === undefined || args === undefined) return undefined;
     // A named one says whether it writes, as its wire tag does (src/codegen/fn_signature.js); a
     // local function by its name too, which says it (src/effects.js). An anonymous one's is its
@@ -317,6 +320,9 @@ class Typer {
   }
 
   paramTy(p) {
+    // A head of an overload piped into in place (src/parser.js settleClauseCalls), no type
+    // written: its arg's at the call (below, \`call\`), not the placeholder it's parsed with.
+    if (p.fromSlot) return this.hints.get(p);
     if (p.typeEnc !== undefined) return p.typeEnc;
     // Typed with a constructor profile or an interface, which have no encoding
     // (a-constructor-profile-or-interface-as-a-param-s-type): an actor.
@@ -367,7 +373,8 @@ class Typer {
     // A cell, an actor's declaration of one of its binds (its `stateVarDecls`), or a name
     // declared with its type alone (`n Integer`).
     // One the file binds with no type written (\`p = (1, k: "a")\`) is its value's, as a body's is.
-    else if (d.typeUnknown && d.typeNameEnc === 'Anything' && !d.isRef && this.cellValue(d) !== undefined) ty = this.valueTy(this.cellValue(d));
+    // One whose type the parser guessed from its value (\`ys = [1]\`) is its value's too.
+    else if (((d.typeUnknown && d.typeNameEnc === 'Anything') || d.typeInferred) && !d.isRef && this.cellValue(d) !== undefined && this.valueTy(this.cellValue(d)) !== undefined) ty = this.valueTy(this.cellValue(d));
     else if (d.type === 'RefDecl' || d.type === 'StateVarDecl' || d.type === 'BareTypeDecl' || ((d.isRef !== undefined || b.kind === 'cell') && 'typeNameEnc' in d)) { ty = d.typeNameEnc; declared = true; }
     else if (d.typeEnc !== undefined) { ty = this.paramTy(d); declared = !d.decoded; }
     else ty = this.paramTy(d);
@@ -739,7 +746,7 @@ class Typer {
       // Arithmetic on anything gives anything: a claim of nothing, replied only `as` a type:
       // here, not in typeByRules' binaryResultType, which validateBody's inference shares.
       case 'BinaryExpr': {
-        const [l, r] = [this.expr(e.left, ctx), this.expr(e.right, ctx)];
+        const [l, r] = [this.expr(e.left, ctx), this.expr(e.right, ctx)].map((t, i) => claimedAs(i ? e.right : e.left) ?? t);
         if ((l === 'Anything' || r === 'Anything') && !COMPARISONS.has(e.op)) return 'Anything';
         break;
       }
@@ -1001,6 +1008,12 @@ class Typer {
       this.args(e.args, fn.params || [], ctx);
       // An overloaded function: the clause its args reach (below).
       const clauses = fn.type === 'FunctionDecl' ? this.overloads(fn) : [fn];
+      const given = (Array.isArray(e.args) ? e.args : []).map(a => (a?.type === 'NamedArgsBag' ? undefined : (a?.expr && !a.type ? a.expr : a)?.ty));
+      for (const c of clauses) {
+        (c.params || []).filter(p => p.positional !== false && !p.rest).forEach((p, i) => {
+          if (p.fromSlot && given[i] !== undefined && given[i] !== 'Anything') this.hints.set(p, given[i]);
+        });
+      }
       if (clauses.length > 1) {
         // Picked by their params alone, and only the clauses reached walked for their replies: a
         // clause calling its own overload (`g << (s Text) -> g(Text.size(s))`) reaches another.
@@ -1025,10 +1038,26 @@ class Typer {
       const name = callee?.name ?? 'this value';
       throw new Error(`'${name}' may be null, so a call through it is guarded: 'if (${name}) { … }'`);
     }
-    // A value that isn't a function isn't called: a scalar or a tuple (a List says so where it's
-    // read, src/validate.js). A function, \`Function\`, an actor or \`Anything\` is.
-    if (t !== undefined && (VALUE_TYPES.has(t) || isShape(t))) {
-      throw new Error(`'${callee?.name ?? 'this value'}' is ${shownValue(t)}, which isn't called`);
+    // Only a function is called: one, \`Function\`, \`Anything\`, or a constructor's profile
+    // (\`Actor\`). A List says so where it's read (src/validate.js). A union is shown as written; a
+    // call's reply by its call.
+    // A one-slot tuple is its slot (\`[T]\` is \`T\`).
+    const callable = (m) => (Array.isArray(m) && m.length === 1 ? callable(m[0]) : isFn(m) || m === 'Function' || m === 'Anything' || m === 'Actor');
+    // One claimed a class in place (`(k as @N)(8)`) builds an actor of it (below).
+    const builds = callee?.attestedAsEnc !== undefined && this.classOf(t);
+    if (t !== undefined && t !== null && !builds && !isListTy(t) && !members(t).every(callable)) {
+      const who = callee?.type === 'FunctionCallExpr' && callee.callee?.name ? `${callee.callee.name}()` : callee?.name ?? 'this value';
+      // An actor literal bound to a name (\`S = *{ … }\`) is made once: no constructor
+      // (notes/a-constructor-is-a-function-returning-an-actor-2026-12-19.md).
+      const single = typeof t === 'string' && (this.ast?.actors || []).find(a => a.singletonOf && !a.membersOf && a.name === show(t));
+      if (single && callee?.type === 'Identifier') {
+        const line = callee.loc?.line ?? e.line;
+        throw new Error(`'${callee.name}' is an actor, made where it's bound: it isn't a function, so it isn't called — write '${callee.name} = () -> *{ … }' for a constructor${line ? ` (line ${line})` : ''}`);
+      }
+      const term = this.termOf(t) && t.replace(/^:/, '');
+      const an = (x) => `${/^[AEIOU]/.test(x) ? 'an' : 'a'} ${x}`;
+      const shown = isUnion(t) ? `'${show(t)}'` : term ? an(term) : isInstance(t) ? an(show(t)) : shownValue(t);
+      throw new Error(`'${who}' is ${shown}, which isn't called`);
     }
     const sigs = isFn(t) ? fnSignatures(t) : [];
     if (sigs.length > 1) {

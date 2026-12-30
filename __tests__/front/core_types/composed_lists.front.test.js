@@ -99,6 +99,75 @@ describe('a composed List at rest with no written type — compile errors', () =
   });
 });
 
+describe('a composed type carried to rest — compile errors', () => {
+  it("an if's branch", () => {
+    expect(() => compileTree(String.raw`
+      @go = (c Boolean, ints List[Integer]) -->
+        ys = if (c) List.append(ints, "a") else ints
+        return v: List.size(ys)
+      end @go
+    `)).toThrow("'ys' is bound with no written type to a type the compiler composed, List[Integer | Text] | List[Integer]");
+  });
+
+  it("a ??'s side", () => {
+    expect(() => compileTree(String.raw`
+      @go = (xs List[Integer]?) -->
+        ys = xs ?? [1, "a"]
+        return v: List.size(ys)
+      end @go
+    `)).toThrow("'ys' is bound with no written type to a type the compiler composed, List[Integer] | List[Integer | Text]");
+  });
+
+  it('an element read, its null written ?', () => {
+    expect(() => compileTree(String.raw`
+      @go = () -->
+        x = List.first([1, "a"])
+        return v: x
+      end @go
+    `)).toThrow("'x' is bound with no written type to a type the compiler composed, Integer | Text?: write it, 'x Integer | Text? = …'");
+  });
+
+  it('a parenthesized value', () => {
+    expect(() => compileTree(String.raw`
+      @go = () -->
+        ys = ([1, "a"])
+        return v: List.size(ys)
+      end @go
+    `)).toThrow("'ys' is bound with no written type to a type the compiler composed, List[Integer | Text]");
+  });
+
+  it("an if's branch, replied", () => {
+    expect(() => compileTree(String.raw`
+      @go = (c Boolean) -> if (c) [1, "a"] else [2]
+    `)).toThrow("'@go' replies a type the compiler composed, List[Integer | Text] | List[Integer], with no declared reply");
+  });
+
+  it('a function value names the bind it is', () => {
+    expect(() => compileTree(String.raw`
+      @go = () -->
+        f = () -> [1, "a"]
+        return v: List.size(f())
+      end @go
+    `)).toThrow("'f' replies a type the compiler composed, List[Integer | Text], with no declared reply");
+  });
+});
+
+describe('a composed type carried to rest, its type written', () => {
+  const tree = compileTree(String.raw`
+    @go = (c Boolean) -->
+      ys List[Integer | Text] = if (c) [1, "a"] else [2]
+      x Integer | Text? = List.first([1, "a"])
+      return v: List.size(ys), w: x
+    end @go
+  `);
+
+  it('takes the type written', () => {
+    const body = functionIn(tree, '@go').body;
+    expect(printContract(body.find(st => st.name === 'ys'))).toBe('ys List[Integer | Text] declared');
+    expect(printContract(body.find(st => st.name === 'x'))).toBe('x Integer | Text | null declared');
+  });
+});
+
 describe('a written List type judges what it holds — compile errors', () => {
   it('a literal of mixed elements bound to a List of one', () => {
     expect(() => compileTree(String.raw`

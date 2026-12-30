@@ -119,15 +119,12 @@ export function withInheritedState(actor, { inheritedState, inheritedInit }, act
   const settled = settleBaseCells(declared, [...inheritedInit, ...ownInit]);
   const { stateVarDecls, renames } = settled;
   const stateNames = new Set(stateVarDecls.map(v => v.name));
-  // The nearest class's initial value for a name is its only one.
-  const seen = new Set();
-  // A write in a constructor block isn't an initial value.
-  const initBody = settled.initBody.reverse().filter((s) => {
-    if (s.type !== 'StateAssign' || !stateNames.has(s.name)) return true;
-    if (seen.has(s.name)) return false;
-    seen.add(s.name);
-    return true;
-  }).reverse();
+  // A cell's initial lines are the nearest class's that assigns it, all of them, in order (an
+  // inherited chain comes settled so, src/super_calls.js underOwn). A write in a constructor block
+  // isn't an initial value.
+  const ownLines = new Set(ownInit);
+  const ownAssigned = new Set(ownInit.filter(s => s.type === 'StateAssign').map(s => s.name));
+  const initBody = settled.initBody.filter(s => s.type !== 'StateAssign' || !stateNames.has(s.name) || ownLines.has(s) || !ownAssigned.has(s.name));
   if (!renames.size) return { stateVarDecls, initBody };
   return {
     stateVarDecls,

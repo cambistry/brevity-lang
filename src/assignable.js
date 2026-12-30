@@ -10,7 +10,7 @@
 //   supertypes  a class instance's type to its ancestors' types
 //   remoteName  a type to the name a remote's document gives it, or null
 
-import { isUnion, members, isList, listElement, isInstance, intern, unionOf, isFn, fnSignatures, isNamedEntries, hasRun, isRun, runType, isMap, mapKey, mapValue, genericParams } from './type_enc.js';
+import { isOptional, optionalType, isUnion, members, isList, listElement, isInstance, intern, unionOf, isFn, fnSignatures, isNamedEntries, hasRun, isRun, runType, isMap, mapKey, mapValue, genericParams } from './type_enc.js';
 import { isShapeEnc } from './shape_holds.js';
 
 // What a literal's own type is, and the wider types that take it: an Integer literal a Decimal or
@@ -80,9 +80,10 @@ export function assignable(from, to, opts = {}) {
   if (isFn(from) && (to === 'Function' || isFn(to))) {
     return to === 'Function' || fnSignatures(to).every(want => fnSignatures(from).some(sig => clauseFits(sig, want, opts)));
   }
-  // A List takes a List whose elements fit; a bare `List` (a document's) takes any List.
+  // A List takes a List whose elements fit; a bare `List` (a document's, or one written with no
+  // element) takes any List.
   if (isList(from) && (to === 'List' || isList(to))) {
-    return to === 'List' || assignable(listElement(from), listElement(to), { ...opts, literal: null }) === true;
+    return to === 'List' || !genericParams(to)?.length || assignable(listElement(from), listElement(to), { ...opts, literal: null }) === true;
   }
   // A Map takes a Map whose keys and values fit; an empty one (\`{}\`, before a slot types it) fits
   // any (notes/map-and-collection-literals-2026-12-26.md).
@@ -115,9 +116,19 @@ export function assignable(from, to, opts = {}) {
 function clauseFits(sig, want, opts) {
   const slots = (list) => (list || []).flatMap(e => (isNamedEntries(e) ? Object.entries(e).map(([k, t]) => [k, t]) : [[null, e]]));
   const takes = (g, w) => g === undefined || w === undefined || g === 'Anything' || w === 'Anything' || g === w || assignable(g, w, { ...opts, literal: null }) === true;
+  // A param it can do without (\`%opt\`) need not be given; one a wanted profile may leave out
+  // (\`[Integer]\`) must be one it can do without.
   const has = slots(sig.args);
   const given = slots(want.args);
-  if (has.length !== given.length || !has.every(([k, t], i) => k === given[i][0] && takes(given[i][1], t))) return false;
+  const positional = (list) => list.filter(([k]) => k === null);
+  const [hasPos, givenPos] = [positional(has), positional(given)];
+  if (givenPos.length > hasPos.length || hasPos.slice(givenPos.length).some(([, t]) => !isOptional(t))) return false;
+  const slotTakes = (h, g) => (!isOptional(g) || isOptional(h)) && takes(optionalType(g), optionalType(h));
+  if (!givenPos.every(([, g], i) => slotTakes(hasPos[i][1], g))) return false;
+  const hasNamed = new Map(has.filter(([k]) => k !== null));
+  const givenNamed = new Map(given.filter(([k]) => k !== null));
+  if ([...givenNamed].some(([k, g]) => !hasNamed.has(k) || !slotTakes(hasNamed.get(k), g))) return false;
+  if ([...hasNamed].some(([k, h]) => !givenNamed.has(k) && !isOptional(h))) return false;
   if (!want.re || (Array.isArray(want.re) && !isUnion(want.re) && want.re.length === 0)) return true;
   if (!sig.re) return false;
   if (isUnion(sig.re) || isUnion(want.re)) return JSON.stringify(sig.re) === JSON.stringify(want.re) || isUnion(want.re);

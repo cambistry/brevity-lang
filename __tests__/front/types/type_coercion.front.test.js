@@ -19,7 +19,7 @@ describe('type coercion — runtime', () => {
           x = twoValues()
           return r: x
         }
-      `)).toThrow("'twoValues()' replies 2 values, and a bind takes one. Take them apart: 'a, b = …'");
+      `)).toThrow("'twoValues()' replies 2 values, and a bind takes one (line 4). Take them apart: 'a, b = …', or hold them: '...x = …'");
     });
 
     it('as — values in this file — an untyped bind of three positionals is refused by their count', () => {
@@ -29,7 +29,7 @@ describe('type coercion — runtime', () => {
           x = threeValues()
           return r: x
         }
-      `)).toThrow("'threeValues()' replies 3 values, and a bind takes one. Take them apart: 'a, b, c = …'");
+      `)).toThrow("'threeValues()' replies 3 values, and a bind takes one (line 4). Take them apart: 'a, b, c = …', or hold them: '...x = …'");
     });
 
     it('as — values in this file — an untyped bind of a varying count takes the first, written', () => {
@@ -42,7 +42,7 @@ describe('type coercion — runtime', () => {
           x = vary(n)
           return r: x
         }
-      `)).toThrow("'vary()' replies 1 or 2 values, and a bind takes one. Take the first: 'a, ... = …'");
+      `)).toThrow("'vary()' replies 1 or 2 values, and a bind takes one (line 7). Take the first: 'a, ... = …', or hold them: '...x = …'");
     });
 
     it('as — values in this file — as a shape binds no reply of two positionals', () => {

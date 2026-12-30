@@ -115,16 +115,16 @@ export const REFUSED = [
   { read: /^a call of two values( on an instance)?$/, form: /^named$/, place: /^(braced lambda|lambda)$/, error: "'w()' replies 2 values, and this takes one value" },
   { read: /^a call of two values$/, form: /^named$/, place: /./, error: "'pair()' replies 2 values, and this takes one value" },
   { read: /^a call of two values on an instance$/, form: /^named$/, place: /./, error: "'bx.pair()' replies 2 values, and this takes one value" },
-  { read: /^a call of two values/, form: /^bound$/, place: /./, error: "replies 2 values, and a bind takes one. Take them apart: 'a, b = …'" },
+  { read: /^a call of two values/, form: /^bound$/, place: /./, error: "replies 2 values, and a bind takes one" },
   // A value of a type the compiler composed is held only where a type is written for it: a typed
   // bind, or a param (an instance's function's), outside a lambda, whose reply is its own.
   { read: /^a mixed List held as anything$/, form: /^(?!typed$)/, place: /^(?!instance's function$)/, error: 'a type the compiler composed, List[Integer | Text]' },
   { read: /^a mixed List held as anything$/, form: /^typed$/, place: /^(braced lambda|lambda|capture)$/, error: 'a type the compiler composed, List[Integer | Text]' },
   // A tuple written out is several values: one name or one field takes one
   // (notes/tuples-don-t-nest-2026-12-24.md).
-  { read: /^a recursive local function replying several values$/, form: /./, place: /^capture$/, error: "'held' takes one value, and 2 are written" },
+  { read: /^a recursive local function replying several values$/, form: /./, place: /^capture$/, error: "The tuple written for 'held' is 2 values, and a bind takes one" },
   { read: /^a recursive local function replying several values$/, form: /^bound$/, place: /^(braced lambda|lambda)$/, error: "'v' holds several values, standing alone as the reply" },
-  { read: /^a recursive local function replying several values$/, form: /^bound$/, place: /./, error: "'v' takes one value, and 2 are written" },
+  { read: /^a recursive local function replying several values$/, form: /^bound$/, place: /./, error: "The tuple written for 'v' is 2 values, and a bind takes one" },
   { read: /^a recursive local function replying several values$/, form: /^named$/, place: /./, error: "Slot 'k' holds a tuple, (Integer, Integer)" },
 ];
 // Any other read of several values is refused where one value is asked for: a named field takes

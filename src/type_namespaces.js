@@ -710,12 +710,13 @@ export function lowerTypeNamespaces(program) {
         const enc = encOf(recv);
         if (isList(enc)) {
           if (n.expr === undefined && n.index === null) throw new Error(`'${shownSubscript(n)}': a List's '[]' takes an Integer index`);
-          replace(n, { type: 'ListMethodExpr', method: 'at', args: [recv, key] });
+          // Marked a subscript, so a message shows it as written (src/type_value_reads.js shownExpr).
+          replace(n, { type: 'ListMethodExpr', method: 'at', args: [recv, key], subscript: true });
           return;
         }
         // A Map's value under the key, or null (notes/map-and-collection-literals-2026-12-26.md).
         if (isMap(enc)) {
-          replace(n, { type: 'MapMethodExpr', method: 'get', args: [recv, key] });
+          replace(n, { type: 'MapMethodExpr', method: 'get', args: [recv, key], subscript: true });
           return;
         }
         const t = enc !== undefined ? declared.get(enc) : undefined;

@@ -18,7 +18,7 @@ describe('a tuple held — compile errors', () => {
         s = 1, 2
         return s
       }
-    `)).toThrow("'s' takes one value, and 2 are written (line 3). Take them apart: 'a, b = …', or hold the tuple: '...s = …'");
+    `)).toThrow("The tuple written for 's' is 2 values, and a bind takes one (line 3). Take them apart: 'a, b = …', or hold them: '...s = …'");
   });
 
   it('nor a tuple spread for it', () => {

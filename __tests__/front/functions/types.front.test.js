@@ -5,10 +5,10 @@ describe('Function types — compile errors', () => {
     const source = `
       @test = () -->
         f = (x Text) -> { 100 }
-        f2 () -> (Integer) = f
+        f2 () -> (Integer) = &f
         return f2()
       end @test
     `;
-    expect(() => compileTree(source)).toThrow(/function signature mismatch/i);
+    expect(() => compileTree(source)).toThrow("'f2' is declared () -> (Integer), and this function is (Text) -> (Integer)");
   });
 });

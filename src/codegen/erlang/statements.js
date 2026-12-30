@@ -21,7 +21,6 @@ import {
   erlCaptureSource,
   erlLambdaUsesOuterRefs,
   erlTag,
-  erlSlotTag,
 } from './types.js';
 import { bindLocalName } from '../local_names.js';
 import { isLiteralDefault, orderParamsForDefaults } from '../../param_defaults.js';
@@ -1582,12 +1581,12 @@ function genTyBody(ctx, fields, typeEnv, sCtx, reply = null) {
   const spread = fields.find(f => f.spread);
   // A call's reply forwarded whole: tagged as the call's (src/call_types.js markForwardedReplies).
   if (spread?.forwardFields) return genTyBody(ctx, spread.forwardFields, typeEnv, sCtx);
-  // A spread of a name of a known shape: tagged by that shape. An open one (a rest param's) is
-  // tagged where it's handled, by its values.
+  // A spread of a name holding a tuple, or an open one (a rest param's), is tagged where it's
+  // handled, by its values. Only a tuple spreads (src/as_check.js checkSpreadable).
   if (spread) {
     const t = spread.binding?.ty ?? (spread.value ? heldTy(spread.value) : undefined);
-    // Its tags reduced, as a reply's are: a names-only shape's is its map.
-    return t !== undefined && t !== null && !isTupleTy(t) && !isDynamicTy(t) ? `bv_reduce_ty_(${erlSlotTag(ctx, t, null)})` : null;
+    if (t !== undefined && t !== null && !isTupleTy(t) && !isDynamicTy(t)) throw new Error(`internal: a spread of ${JSON.stringify(t)} reached erlang codegen`);
+    return null;
   }
 
   const pos = fields.filter(f => f.positional);

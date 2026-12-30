@@ -9,8 +9,9 @@ import { oneTy, isDataType } from './type_infer.js';
 import { typed } from './typing.js';
 import { Binding, declare, point, copyBind } from './names.js';
 import { typedReplyShapes, lambdaLocals } from './return_shapes.js';
-import { members, isUnion, isList, listElement, ofAnything, isFn, isInstance, isNamedEntries, ownPath, intern } from './type_enc.js';
+import { members, isUnion, isList, isMap, listElement, ofAnything, isFn, isInstance, isNamedEntries, ownPath, intern } from './type_enc.js';
 import { typeShown } from './type_shown.js';
+import { shownExpr } from './type_value_reads.js';
 import { buildTypeTable } from './codegen/type_table.js';
 import { declaredBind, undeclaredBind } from './ast.js';
 
@@ -561,6 +562,15 @@ export function lowerAs(ast) {
       return;
     }
     if ((s.type === 'Reply' || s.type === 'Return') && s.fields?.length > 1 && s.fields.some(f => f.spread)) s = mergeSpreads(s, env, out);
+    // A lone spread of a List or a Map (\`return ...xs\`, \`...[1, 2]\`, \`...t.xs\`) is refused as one
+    // beside other values is: a List's length is known only as it runs. A call's
+    // (\`return ...mk()\`) forwards its reply.
+    if ((s.type === 'Reply' || s.type === 'Return') && s.fields?.length === 1) {
+      const f = s.fields[0];
+      const isCall = (e) => e?.type === 'FunctionCallExpr' || e?.type === 'DotCallExpr';
+      if (f.spread && typeof f.name === 'string') checkSpreadable(nameRead(f.name, f.binding), env);
+      else if (f.spreadForward && !isCall(f.expr)) checkSpreadable(f.expr, env);
+    }
     // A lone spread of a plain value (\`return ...n\`): the value, a positional one.
     if ((s.type === 'Reply' || s.type === 'Return') && s.fields?.length === 1 && s.fields[0].spread && typeof s.fields[0].name === 'string') {
       const f = s.fields[0];
@@ -642,12 +652,13 @@ export function lowerAs(ast) {
   // A plain value's spread is the value (\`...n\` is \`n\`; notes/several-values-take-the-spread-2026-12-28.md):
   // it's placed as a positional value.
   const plainSpread = (e, env) => { const { ms } = spreadMembers(e, env); return ms.length > 0 && ms.every(m => SCALARS.has(m)); };
-  // A List's spread would be a shape known only as it runs: \`(...xs, z: 3)\` is an error.
+  // A List's or a Map's spread would be a shape known only as it runs: \`(...xs, z: 3)\` is an error.
   const checkSpreadable = (e, env) => {
     const { ms } = spreadMembers(e, env);
     if (!ms.length) return;
-    const shown = e?.type === 'Identifier' || e?.type === 'RefRead' ? e.name : '…';
+    const shown = shownExpr(e);
     if (ms.every(m => isList(m))) throw new Error(`'...${shown}' spreads a List, whose length is known only as it runs: a tuple spreads`);
+    if (ms.every(m => isMap(m))) throw new Error(`'...${shown}' spreads a Map, whose keys are known only as it runs: a tuple spreads`);
   };
 
   // A tuple written with a spread (\`(...a, z: 3)\`), and one merged from its parts.

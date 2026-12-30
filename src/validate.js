@@ -11,11 +11,11 @@ import { readParamsDocument } from './parser_types.js';
 import { fnAddressOf } from './codegen/fn_signature.js';
 import { fnSignatureForm, fnValueForm } from './fn_forms.js';
 import { replyShapes } from './type_enc.js';
-import { isFn, isOverload as overload, fnReply, fnSignature, fnSignatures, optionalType, isNamedEntries, isShape, isList, listElement, listOf, isMap, mapKey, mapValue, ofAnything, show, members as encMembers, isUnion, isInstance, ownPath, ownNames, addressesIn, intern } from './type_enc.js';
+import { isFn, isOverload as overload, fnReply, fnSignature, fnSignatures, optionalType, optionalOf, isOptional, bracketOptional, isNamedEntries, isShape, isList, listElement, listOf, genericParams, isMap, mapKey, mapValue, ofAnything, show, members as encMembers, isUnion, isInstance, ownPath, ownNames, addressesIn, intern } from './type_enc.js';
 import { _addr_split as splitAddress, _addr_quote as quoteToken } from './codegen/wire_tokens.js';
 import { refuseComposedAtRest } from './composed_types.js';
 import { checkMaps } from './map_checks.js';
-import { inferType, markFunctionValues, lowerBodyValues, isSilentFn, PUT_METHODS, typesCompatible as typesCompatibleEnc, binaryResultType as binaryResultTypeEnc, withoutNull, isDataType } from './type_infer.js';
+import { claimedAs, inferType, markFunctionValues, lowerBodyValues, isSilentFn, PUT_METHODS, typesCompatible as typesCompatibleEnc, binaryResultType as binaryResultTypeEnc, withoutNull, isDataType } from './type_infer.js';
 import { lowerAs } from './as_check.js';
 import { lowerTypeValueReads, shownExpr } from './type_value_reads.js';
 import { buildTypeTable } from './codegen/type_table.js';
@@ -454,6 +454,8 @@ function checkConditions(ast) {
     const name = shownExpr(e);
     const line = lineIn(e);
     const at = line ? ` (line ${line})` : '';
+    // A call's several values, or none, is refused as such: a condition is one value.
+    refuseSeveral(e, e.loc ?? (line ? { line } : undefined));
     if (present.length === 1 && present[0] === 'Boolean') {
       throw new Error(op === 'not'
         ? `'${name}' may be null or false: write '${name} != true', '${name} == false' or '${name} == null'${at}`
@@ -782,6 +784,7 @@ function lowerRemotePointerWrites(ast, remotesParsed, factoryDecls) {
 // inside a body (a branch, a lambda) is hoisted within that body, where it runs.
 function hoistArgAs(ast) {
   let seq = 0;
+  const inPlace = new WeakSet();
   const bind = (pre, value, t) => {
     const name = `__asarg${seq++}`;
     pre.push(boundAs({ type: 'Assign', declared: true, name, typeNameEnc: t, value: { ...value, attestedAsEnc: t } }, t));
@@ -795,6 +798,9 @@ function hoistArgAs(ast) {
         if (!n || typeof n !== 'object') return;
         if (Array.isArray(n)) { n.forEach(visit); return; }
         if (ownsBody(n)) { bodies(n); return; }
+        // A cell's write through its dot call (\`xs.append!(v as Text)\`, \`m.put!(k, v as Text)\`)
+        // takes its args in place, a List's as a Map's.
+        if (n.type === 'SetStatement' && BUILT_IN_OF[n.value?.type]) inPlace.add(n.value);
         for (const k in n) if (k !== 'loc' && n[k] && typeof n[k] === 'object') visit(n[k]);
         if (n.type === 'DotCallExpr') {
           for (const a of n.args || []) {
@@ -813,6 +819,14 @@ function hoistArgAs(ast) {
             if (n[k]?.attestedAsEnc === undefined) continue;
             const { attestedAsEnc: t, attestedAs: _, ...value } = n[k];
             n[k] = bind(pre, value, t);
+          }
+        }
+        // A built-in's arg (\`List.at(xs, k as Integer)\`, a subscript \`xs[k as Integer]\` too).
+        if (BUILT_IN_OF[n.type] && !inPlace.has(n)) {
+          for (let j = 0; j < (n.args || []).length; j++) {
+            if (n.args[j]?.attestedAsEnc === undefined) continue;
+            const { attestedAsEnc: t, attestedAs: _, ...value } = n.args[j];
+            n.args[j] = bind(pre, value, t);
           }
         }
         // A subscript's key, and a cell write's value: `xs[k as Integer]`, `c <- v as Text`.
@@ -944,20 +958,35 @@ function decode(p) {
 // bind with its type written is checked against it.
 const FUNCTION_VALUES = new Set(['FnRef', 'Function']);
 const isOverload = (v) => (v.args || []).every(a => a.positional && !a.spread && FUNCTION_VALUES.has(a.expr?.type));
+// A bind given several values, a tuple written for it (\`subject\` "The tuple written for 'x' is") or a
+// call's reply ("'two()' replies"): refused by their count, one message for both. Of a count that
+// varies, the first is taken and the rest discarded (\`a, ... = f(1)\`).
+function severalIntoBind(subject, counts, name, at) {
+  const kinds = [...new Set(counts)];
+  const line = at ? ` (line ${at})` : '';
+  const take = kinds.length > 1 ? "Take the first: 'a, ... = …'"
+    : `Take them apart: '${Array.from({ length: Math.max(kinds[0], 2) }, (_, i) => String.fromCharCode(97 + i)).join(', ')} = …'`;
+  return new Error(`${subject} ${kinds.join(' or ')} values, and a bind takes one${line}. ${take}, or hold them: '...${name} = …'`);
+}
+
+// A tuple written for a bind of one value, \`n\`: refused. A named value is made and abandoned, a
+// spread is a tuple, and several positionals are several values.
+function refuseWrittenTuple(n) {
+  if (n.holdsTuple || typeof n.name !== 'string' || !(n.value?.type === 'ObjectLiteral' || n.value?.type === 'ObjectConstructor') || isOverload(n.value)) return;
+  const args = n.value.args || [];
+  const at = n.value.loc?.line ?? n.loc?.line;
+  const line = at ? ` (line ${at})` : '';
+  const named = args.find(a => !a.positional && !a.spread);
+  if (named) throw new Error(`'${n.name}' takes one value, and the named '${named.key ?? named.name}' written for it is made and abandoned${line}. Hold the tuple: '...${n.name} = …'`);
+  if (args.some(a => a.spread)) throw new Error(`'${n.name}' takes one value, and a tuple is spread for it${line}. Hold the tuple: '...${n.name} = …'`);
+  if (args.length !== 1) throw severalIntoBind(`The tuple written for '${n.name}' is`, [args.length], n.name, at);
+}
+
 function checkWrittenTupleBinds(ast) {
   const walk = (n) => {
     if (!n || typeof n !== 'object') return;
     if (Array.isArray(n)) { n.forEach(walk); return; }
-    if (n.type === 'Assign' && !n.declared && !n.holdsTuple && typeof n.name === 'string' && (n.value?.type === 'ObjectLiteral' || n.value?.type === 'ObjectConstructor') && !isOverload(n.value)) {
-      const args = n.value.args || [];
-      const at = n.value.loc?.line ?? n.loc?.line;
-      const line = at ? ` (line ${at})` : '';
-      const named = args.find(a => !a.positional && !a.spread);
-      if (named) throw new Error(`'${n.name}' takes one value, and the named '${named.key ?? named.name}' written for it is made and abandoned${line}. Hold the tuple: '...${n.name} = …'`);
-      if (args.some(a => a.spread)) throw new Error(`'${n.name}' takes one value, and a tuple is spread for it${line}. Hold the tuple: '...${n.name} = …'`);
-      const count = args.length;
-      if (count !== 1) throw new Error(`'${n.name}' takes one value, and ${count} are written${line}. Take them apart: '${Array.from({ length: Math.max(count, 2) }, (_, i) => String.fromCharCode(97 + i)).join(', ')} = …', or hold the tuple: '...${n.name} = …'`);
-    }
+    if (n.type === 'Assign' && !n.declared) refuseWrittenTuple(n);
     for (const [k, v] of Object.entries(n)) if (k !== 'loc' && v && typeof v === 'object') walk(v);
   };
   for (const actor of ast.actors || []) walk([actor.functions, actor.initBody, actor.constructorBody]);
@@ -1019,6 +1048,9 @@ function refuseTupleSlots(ast) {
     // A value claimed one type in place (\`f() as Text\`) is that one value.
     if (x.spread || x.spreadForward || x.asserted || !several(x.expr)) return;
     if (whole === 'the reply' && oneOrNone(x.expr)) return;
+    // One value or none, where one is wanted (an \`if\`'s branch, a \`??\`'s side included): its
+    // count, as any place of one value says it.
+    for (const leaf of valueLeaves(x.expr)) if (oneOrNone(leaf) && severalValues(leaf)) refuseSeveral(leaf, leaf.loc ?? x.loc ?? x.expr?.loc ?? near);
     const e = x.expr;
     // An overload written in parens is called by no name of the program's (\`__clausesN\`).
     const src = isName(e) ? e.name : isCall(e) ? (isHiddenOverload(e.callee?.name) ? null : `${callLabel(e)}`) : e?.type === 'IfExpr' ? 'if …' : null;
@@ -1847,6 +1879,8 @@ function validateProgram(ast, options = {}) {
   }
 
   const actorByName = new Map(ast.actors.filter(a => a.name).map(a => [a.name, a]));
+  // A function bound to a function's type fits it, before its calls are judged by it.
+  checkFunctionTypeClauses(ast, actorByName);
 
   // ── Manifest-declared classes: synthesise actor-shaped nodes ───────────────
   // `parseInterface` collects `Name ([Sup |] params) -> *{ body }` entries
@@ -2321,19 +2355,26 @@ function validateProgram(ast, options = {}) {
   checkInitOrder(ast);
   // Every bind is typed now that can be: what's left is refused, or kept untyped on purpose.
   checkTypedValues(ast);
-  // The bodies were checked before these types were found: a typed bind of such a name, now.
+  // The bodies were checked before these types were found: a typed bind of such a name, now, and
+  // a method called on one.
   checkLateNameBinds(ast, actorByName);
+  checkLateMethodCalls(ast, actorByName, actorMethodsFlat);
+  // A name bound to a function is never bound again; any other's rebind keeps its type.
+  checkFunctionRebinds(ast);
+  checkRebinds(ast, actorByName);
   retagFunctionReplies(ast);
   // A List's destructure of a call, its items typed: a bind of the call's List first.
   lowerListDestructureCalls(ast);
   registerServiceTypes(ast, remotesParsed);
   checkDeclaredReturns(ast);
   checkParamDefaults(ast);
-  checkFunctionTypeClauses(ast, actorByName);
   // A typed read of a type's value: the value, a presentation, or its first field.
   lowerTypeValueReads(ast, typesByAddress(ast));
   checkUniqueNames(ast);
   checkListElements(ast);
+  checkNestedTypes(ast);
+  checkHeaderTypes(ast);
+  checkUseShadows(ast);
   checkReplyAnnotations(ast);
   checkSingletonCalls(ast);
   checkTextHoles(ast);
@@ -2502,18 +2543,34 @@ const valueLeaves = (v) => (v?.type === 'ParenExpr' ? valueLeaves(v.expr)
       : [v]);
 // A call of several values, refused where one value is taken; the line, where known.
 function refuseSeveral(v, at = v?.loc) {
-  if (!severalValues(v)) return;
+  if (severalValues(v)) refuseReply(v, at);
+}
+// A call refused by its reply's count: none or one, several, or a named one.
+function refuseReply(v, at) {
   const shapes = replySlots(v);
   // Positional values are counted: it's their number, not their types, that one place can't take.
   // A reply with a name in it is shown as it is.
+  const counts = [...new Set(shapes.map(sh => sh.length))];
+  // One value or none: it may reply no value.
+  if (counts.length === 2 && counts.includes(0) && counts.includes(1) && shapes.every(sh => sh.every(sl => sl.name === null))) {
+    throw new Error(`'${callLabel(v)}' may reply no value, and this takes one value${at?.line ? ` (line ${at.line})` : ''}`);
+  }
   const gives = shapes.every(sh => sh.every(sl => sl.name === null))
-    ? `${[...new Set(shapes.map(sh => sh.length))].join(' or ')} values`
+    ? `${counts.join(' or ')} values`
     : shapes.map(sh => (sh.length ? sh.map(sl => (sl.name === null ? shown(sl.typeEnc) : `${sl.name}: ${shown(sl.typeEnc)}`)).join(', ') : 'nothing')).join(' or ');
   throw new Error(`'${callLabel(v)}' replies ${gives}, and this takes one value${at?.line ? ` (line ${at.line})` : ''}`);
 }
 
+// A built-in's call, but a List function's: its every arg one value.
+const BUILT_IN_CALLS = new Set(['TextMethodExpr', 'MapMethodExpr', 'MathMethodExpr', 'BlobMethodExpr', 'GraphemeTextMethodExpr']);
+// A reply declared of one value on every path (\`: Integer\`, \`: Integer | Text\`), none of them no value.
+const declaresOne = (enc) => replyShapes(isUnion(enc) || isShape(enc) ? enc : [enc]).every(sh => !notOne(entrySlots(isShape(sh) ? sh : [sh])));
+
 function checkTypedValues(ast) {
-  const oneValue = (v) => valueLeaves(v).forEach(leaf => refuseSeveral(leaf));
+  // The line of the nearest node the walk has met with one: a value inside a node of no line
+  // (an interpolation's part) is placed by it.
+  let near = null;
+  const oneValue = (v) => valueLeaves(v).forEach(leaf => refuseSeveral(leaf, leaf?.loc ?? near));
   // A value nothing types (notes/untyped-binds-take-their-value-s-type-2026-12-02.md): none found,
   // arithmetic on an `Anything`, a call of a `Function` of no signature, a call whose reply is such
   // a value and declares no type.
@@ -2532,6 +2589,11 @@ function checkTypedValues(ast) {
     try { return givenValues(fn).some(unknowable); } finally { seen.delete(fn); }
   };
   const noType = (v) => !!v && typeof v === 'object' && v.attestedAsEnc === undefined && v.type !== 'AsExpr' && (v.ty === undefined || unknowable(v));
+  // A call claimed one value's type in place (\`f(c) as Integer\`) is still one value or none:
+  // judged by its own reply, whatever the claim.
+  const claimedNone = (v, claimed) => {
+    if (isCall(v) && declaresOne(claimed) && replySlots(v)?.some(sh => sh.length === 0)) refuseReply(v, v.loc ?? near);
+  };
   const field = (f) => {
     if (!f || f.selfReturn || f.wireTag !== undefined || f.typeEnc !== undefined || f.spread) return;
     const v = f.expr ?? f.value;
@@ -2592,6 +2654,8 @@ function checkTypedValues(ast) {
   const walk = (n) => {
     if (!n || typeof n !== 'object') return;
     if (Array.isArray(n)) { n.forEach(walk); return; }
+    const outer = near;
+    if (n.loc?.line) near = n.loc;
     for (const [k, v] of Object.entries(n)) if (k !== 'loc' && v && typeof v === 'object') walk(v);
     // A bind of no type written.
     // Of a bind's values (an \`if\`'s branches each), a call's that isn't one value.
@@ -2601,20 +2665,41 @@ function checkTypedValues(ast) {
       // values are taken apart (notes/a-tuple-shape-types-only-a-function-2026-12-16.md).
       const counts = !noType(n.value) && notOneCall ? replySlots(notOneCall).map(sh => (sh.every(sl => sl.name === null) ? sh.length : null)) : [];
       if (counts.length && counts.every(c => c !== null) && counts.some(c => c > 1)) {
-        // Of a count that varies, the first is taken and the rest discarded (\`a, ... = f(1)\`).
-        const kinds = [...new Set(counts)];
-        const take = kinds.length > 1 ? "Take the first: 'a, ... = …'"
-          : `Take them apart: '${Array.from({ length: kinds[0] }, (_, i) => String.fromCharCode(97 + i)).join(', ')} = …'`;
-        throw new Error(`'${callLabel(notOneCall)}' replies ${kinds.join(' or ')} values, and a bind takes one. ${take}`);
+        throw severalIntoBind(`'${callLabel(notOneCall)}' replies`, counts, n.name, (notOneCall.loc ?? n.loc)?.line);
       }
+      // One value or none: it may reply no value.
+      if (counts.length && counts.every(c => c === 0 || c === 1)) refuseSeveral(notOneCall, notOneCall.loc ?? n.loc);
       throw new Error(`'${n.name}' needs a type: nothing gives its value one. Write it: '${n.name} T = …'`);
     }
-    if (declaredBind(n) && !isShape(typedTy(n)) && typedTy(n) !== 'Anything') oneValue(n.value);
+    // A bind of a type written takes one value too: a tuple written (\`x Anything = (1, 2)\`), and a
+    // call's several. A type no tuple is otherwise says so itself (checkValueFits); a shape takes one.
+    if ((declaredBind(n) || n.type === 'RefDecl') && !n.holdsTuple && !isShape(typedTy(n))) {
+      if (encMembers(typedTy(n)).includes('Anything')) refuseWrittenTuple(n);
+      oneValue(n.value);
+    }
+    // Each other place of one value: a Map's key and value, a cell's write (another actor's
+    // field's too), an interpolation's part, an operand (\`??\`'s included), a built-in's arg.
+    // A List's element is checkListElements', a List function's arg checkListMethodArgs', a
+    // condition (\`and\`'s, \`or\`'s and \`not\`'s operands too) checkConditions'.
+    if (n.type === 'MapLiteral') for (const x of n.entries || []) { oneValue(x.key); oneValue(x.value); }
+    if ((n.type === 'SetStatement' || n.type === 'ActorFieldSet') && !n.updateOp) oneValue(n.value);
+    if (n.type === 'BinaryExpr') { oneValue(n.left); oneValue(n.right); }
+    if (BUILT_IN_CALLS.has(n.type)) (n.args || []).forEach(oneValue);
+    // An \`over\`'s or a \`reduce\`'s List, and a \`reduce\`'s start.
+    if (n.type === 'OverExpr' || n.type === 'ReduceExpr') { oneValue(n.collection); oneValue(n.initial); }
+    // A call claimed one value's type in place (\`f(c) as Integer\`) is still one value or none.
+    if (isCall(n) && n.attestedAsEnc !== undefined) claimedNone(n, n.attestedAsEnc);
+    // A function declaring a reply of one value: each value it gives.
+    if ((n.type === 'FunctionDecl' || n.type === 'Function') && n.declaredReturnEnc !== undefined && declaresOne(n.declaredReturnEnc)) givenValues(n).forEach(oneValue);
+    if (n.type === 'InterpolatedString') for (const part of n.parts || []) if (part?.kind === 'expr') oneValue(part.expr);
     if (n.type === 'DestructureAssign' || n.type === 'ListDestructure') items(n);
     const forwards = (n.type === 'Reply' || n.type === 'Return') && (n.fields || []).length === 1 && n.fields[0]?.positional !== false && isCall(n.fields[0]?.expr);
+    // A reply's value claimed a type in place (\`return f(c) as Integer\`), forwarded or not.
+    if (n.type === 'Reply' || n.type === 'Return') for (const f of n.fields || []) if (f?.asserted && f.typeEnc !== undefined) claimedNone(f.expr ?? f.value, f.typeEnc);
     if ((n.type === 'Reply' || n.type === 'Return') && !forwards) (n.fields || []).forEach(field);
     const each = (n.type === 'OverExpr' && n.mustUse) || n.type === 'ReduceExpr' ? n.fn : null;
     if (each?.type === 'Function') givenValues(each).forEach(oneValue);
+    near = outer;
   };
   for (const actor of ast.actors || []) walk([actor.functions, actor.initBody, actor.constructorBody]);
 }
@@ -2828,7 +2913,7 @@ function typeLambdaParams(ast) {
       if (!n || typeof n !== 'object') return;
       if (Array.isArray(n)) { n.forEach(pipe); return; }
       if (n.type === 'FunctionCallExpr' && n.callee?.type === 'Identifier' && clauses.has(n.callee.name)) {
-        const types = (n.args || []).map(a => (a?.type === 'NamedArgsBag' ? undefined : inferType(a)));
+        const types = (n.args || []).map(a => (a?.type === 'NamedArgsBag' ? undefined : a?.ty ?? inferType(a)));
         for (const c of clauses.get(n.callee.name)) {
           (c.params || []).forEach((q, i) => {
             const t = types[i];
@@ -3219,19 +3304,54 @@ function checkDeclaredReturns(ast) {
       if (tail?.type === 'ExprStatement' && tail.expr?.ty !== undefined) paths.push({ node: { fields: [{ positional: true, expr: tail.expr }], loc: tail.loc } });
       for (const { node } of paths) {
         const fields = node.fields ?? [];
-        // A tuple's elements, each against its slot: an actor is never a scalar.
-        if (fields.length > 1 && Array.isArray(declared) && declared.length === fields.length && fields.every(x => x.positional && x.expr)) {
-          const ts = fields.map(x => x.expr.resultTypeEnc ?? x.expr.ty ?? literalsType(x.expr));
-          if (ts.some((t, i) => t !== undefined && actorAsScalar(t, declared[i]))) refuse(ts, node);
-          continue;
-        }
-        if (fields.length !== 1 || !fields[0].positional) continue;
-        const f = fields[0];
-        const value = f.expr ?? (f.name ? { type: 'Identifier', name: f.name } : null);
         // Its type is its `ty` (src/typing.js); a name replied bare, its binding's; one replied
         // through `as` (`a as T`), T.
-        const t = f.asserted ? f.typeEnc : f.expr ? f.expr.resultTypeEnc ?? f.expr.ty ?? literalsType(f.expr) : f.binding?.ty;
-        if (t !== undefined && (actorAsScalar(t, declared) || (canJudgeEnc(t, actorByName) && canJudgeEnc(declared, actorByName) && assignable(t, declared, { ...inClasses(actorByName), literal: value }) === false))) refuse(t, node);
+        // A named one holds its value as `value`.
+        const typeOf = (f) => {
+          const e = f.expr ?? f.value;
+          return f.asserted ? f.typeEnc : e ? e.resultTypeEnc ?? e.ty ?? literalsType(e) : f.binding?.ty;
+        };
+        const misfits = (t, want, value) => t !== undefined && want !== undefined && (actorAsScalar(t, want)
+          || (canJudgeEnc(t, actorByName) && canJudgeEnc(want, actorByName) && assignable(t, want, { ...inClasses(actorByName), literal: value }) === false));
+        // The shape a path gives, for the refusal: each value's type, a named one's by its key.
+        const givenShape = (fs) => {
+          const named = Object.fromEntries(fs.filter(f => !f.positional).map(f => [f.key ?? f.sigil ?? f.name, typeOf(f) ?? 'Anything']));
+          const positional = fs.filter(f => f.positional).map(f => typeOf(f) ?? 'Anything');
+          return Object.keys(named).length ? [...positional, named] : positional;
+        };
+        // Several values, or a named one, of a declared shape: each against its slot, the type
+        // src/declared_returns.js gave it, as one value is against the whole.
+        if (fields.length > 1 || (fields.length === 1 && !fields[0].positional)) {
+          if (!isShapeEnc(declared) || fields.some(f => f.spread || f.spreadForward)) continue;
+          for (const f of fields) {
+            if (f.asserted) continue;
+            const value = f.expr ?? f.value ?? (f.name ? { type: 'Identifier', name: f.name } : null);
+            const t = typeOf(f);
+            if (misfits(t, f.typeEnc, value)) refuse(givenShape(fields), node);
+            widenLiteral(value, f.typeEnc);
+          }
+          continue;
+        }
+        if (fields.length !== 1) continue;
+        // A spread's value (\`return ...two()\`) gives the whole reply: its type against the shape.
+        if (fields[0].spread || fields[0].spreadForward) {
+          const t = fields[0].localObject ? fields[0].binding?.ty : typeOf(fields[0]);
+          // Shape against shape: the same slots, each value against its own.
+          if (isShapeEnc(t) && isShapeEnc(declared)) {
+            const slots = (x) => (Array.isArray(x) ? x : [x]).flatMap(e => (isNamedEntries(e) ? Object.entries(e) : [[null, e]]));
+            const [given, wanted] = [slots(t), slots(declared)];
+            const positional = (xs) => xs.filter(([k]) => k === null).map(([, v]) => v);
+            const named = (xs) => Object.fromEntries(xs.filter(([k]) => k !== null));
+            const [gp, wp, gn, wn] = [positional(given), positional(wanted), named(given), named(wanted)];
+            const same = gp.length === wp.length && Object.keys(gn).length === Object.keys(wn).length && Object.keys(wn).every(k => k in gn);
+            if (!same || gp.some((g, i) => misfits(g, wp[i], null)) || Object.keys(wn).some(k => misfits(gn[k], wn[k], null))) refuse(t, node);
+          } else if (misfits(t, declared, null)) refuse(t, node);
+          continue;
+        }
+        const f = fields[0];
+        const value = f.expr ?? (f.name ? { type: 'Identifier', name: f.name } : null);
+        const t = typeOf(f);
+        if (misfits(t, declared, value)) refuse(t, node);
         widenLiteral(value, declared);
       }
     };
@@ -3962,21 +4082,25 @@ function checkListMethodArgs(ast) {
   const LIST_ARG_METHODS = new Set(['starts_with', 'ends_with', 'concat']);
   const INT_ARG_METHODS = new Set(['at', 'take', 'from', 'repeat']);
 
+  // An arg's type: the one it claims in place (\`List.at(xs, k as Integer)\`), or its own.
+  const tyOf = (e) => claimedAs(e) ?? e?.ty;
   function checkOne(expr) {
     if (expr.type !== 'ListMethodExpr') return;
+    // Each arg is one value: a call's several, or none, is refused as such before its type is.
+    for (const a of expr.args) if (claimedAs(a) === undefined) refuseSeveral(a);
     const meta = LIST_METHODS.get(expr.method);
     if (!meta) return;
     // A list it makes takes Integers only.
     if (meta.noReceiver) {
       for (const a of expr.args) {
-        const t = a?.ty;
+        const t = tyOf(a);
         const v = isUnion(t) ? withoutNull(t) : t;
         if (v !== undefined && v !== 'Integer' && v !== 'Anything') throw new Error(`List.${expr.method} takes Integers, got ${show(t)}`);
       }
       return;
     }
     // Types here are encoded; a message shows them as Brevity writes them.
-    const recvType = expr.args[0]?.ty;
+    const recvType = tyOf(expr.args[0]);
     const elemType = listElement(recvType);
     const known = (t) => t !== undefined;
     const scalarIs = (t, want) => !known(t) || t === want || t === 'Anything';
@@ -3984,7 +4108,7 @@ function checkListMethodArgs(ast) {
     const anyList = ofAnything;
 
     // An element that may be null is judged where a guard can be seen (checkNullableUses): here, its value.
-    const valueOf = (e) => { const t = e?.ty; return isUnion(t) ? withoutNull(t) : t; };
+    const valueOf = (e) => { const t = tyOf(e); return isUnion(t) ? withoutNull(t) : t; };
     // A put that doesn't fit composes the List's element in transit (src/type_infer.js
     // composedList); one that seeks an element (\`contains\`, \`index_of\`…) must fit.
     if (ELEMENT_ARG_METHODS.has(expr.method) && !PUT_METHODS.has(expr.method)) {
@@ -4002,7 +4126,7 @@ function checkListMethodArgs(ast) {
       // concat is variadic — every arg after the receiver must be a
       // compatible List. starts_with / ends_with take exactly one.
       for (let i = 1; i < expr.args.length; i++) {
-        const argType = expr.args[i]?.ty;
+        const argType = tyOf(expr.args[i]);
         const argElem = listElement(argType);
         if (!isList(argType)) {
           if (known(argType) && argType !== null) throw new Error(`List.${expr.method} on ${show(recvType)}: argument must be a List, got ${show(argType)}`);
@@ -4011,17 +4135,17 @@ function checkListMethodArgs(ast) {
         }
       }
     } else if (INT_ARG_METHODS.has(expr.method)) {
-      const argType = expr.args[1]?.ty;
+      const argType = tyOf(expr.args[1]);
       if (!scalarIs(argType, 'Integer')) {
         throw new Error(`List.${expr.method} requires an Integer index, got ${show(argType)}`);
       }
     } else if (expr.method === 'slice') {
-      const start = expr.args[1]?.ty;
+      const start = tyOf(expr.args[1]);
       if (!scalarIs(start, 'Integer')) {
         throw new Error(`List.slice requires an Integer start, got ${show(start)}`);
       }
       if (expr.args[2]) {
-        const end = expr.args[2]?.ty;
+        const end = tyOf(expr.args[2]);
         if (!scalarIs(end, 'Integer')) {
           throw new Error(`List.slice requires an Integer end, got ${show(end)}`);
         }
@@ -4031,7 +4155,7 @@ function checkListMethodArgs(ast) {
       if (known(recvType) && !anyList(recvType) && recvType !== listOf('Text')) {
         throw new Error(`List.join is only valid on List[Text], got ${show(recvType)}`);
       }
-      const sepType = expr.args[1]?.ty;
+      const sepType = tyOf(expr.args[1]);
       if (!scalarIs(sepType, 'Text')) {
         throw new Error(`List.join separator must be Text, got ${show(sepType)}`);
       }
@@ -4093,8 +4217,17 @@ function checkTextArgsAndOperands(ast) {
   const scalar = (t) => typeof t === 'string' && !t.includes(':') && t !== 'Anything';
   const isLiteral = (e) => ['StringLiteral', 'IntLiteral', 'DecimalLiteral', 'FloatLiteral'].includes(e?.type);
   // Each value's type is its \`ty\` (src/typing.js).
-  const check = (expr, want, what) => {
-    const t = expr?.ty;
+  // A union is judged by its members, each one \`want\` takes (\`also\`: a pattern's Regex); its
+  // null is judged where a guard can be seen (checkNullableUses).
+  const check = (expr, want, what, also = null) => {
+    const t = claimedAs(expr) ?? expr?.ty;
+    if (isUnion(t)) {
+      const ms = encMembers(withoutNull(t));
+      if (ms.every(m => scalar(m) || isList(m) || m === 'Boolean') && ms.some(m => m !== want && m !== also)) {
+        throw new Error(`${what} takes ${a(want)}${also ? ` or ${a(also)}` : ''}, got ${show(withoutNull(t))}`);
+      }
+      return;
+    }
     if (t === undefined || t === null || !(scalar(t) || isList(t) || t === 'Boolean')) return;
     if (t === want) return;
     if (isLiteral(expr) && assignable(t, want, { literal: expr }) === true) { widenLiteral(expr, want); return; }
@@ -4110,7 +4243,7 @@ function checkTextArgsAndOperands(ast) {
       const want = TEXT_ARGS.Integer.has(node.method) ? 'Integer' : TEXT_ARGS.Same.has(node.method) ? kind : null;
       // A pattern of its own kind may be a Regex (`Text.contains(t, /\d+/)`).
       if (want === kind && args[i]?.ty === 'Regex') continue;
-      if (want) check(args[i], want, `'${label}' arg ${i + 1}`);
+      if (want) check(args[i], want, `'${label}' arg ${i + 1}`, want === kind ? 'Regex' : null);
     }
   };
   const checkOperands = (node) => {
@@ -4356,8 +4489,9 @@ function validateOneActor(actor, actorInfo, dependencyNames, remotesParsed, fact
 
   // The file's `use` bindings (a source's name, a destructured member, a value) are
   // names of its scope: the file doesn't bind them again, and nor does anything
-  // inside it. An inner scope's `use` is hidden (`__use_…`) and checked where it is.
-  const useNames = actor.name ? new Set() : new Set([...dependencyNames, ...destructuredMembers.keys()]
+  // inside it, a class's body included. An inner scope's `use` is hidden (`__use_…`) and checked
+  // where it is.
+  const useNames = new Set([...dependencyNames, ...destructuredMembers.keys()]
     .filter(n => typeof n === 'string' && !n.startsWith('__')));
   for (const d of [...(actor.stateVarDecls || []), ...actor.functions]) {
     if (useNames.has(d.name)) throw new Error(`'${d.name}' is bound by 'use' in this file, so it can't be bound or assigned again here`);
@@ -4798,6 +4932,69 @@ function checkSingletonCalls(ast) {
 // A List's element is one value (notes/tuple-is-the-supertype-of-terms-2026-12-19.md): a term
 // stands; values written together, or a function's several, don't. A field written in place
 // counts as a value, since nothing receives it.
+// A header is its body's constructor: its names are the scope outside its body
+// (notes/a-header-s-types-come-from-outside-its-body-2026-12-18.md). A type or a class declared in
+// the body, at any depth, isn't there for the header's params: a file's header takes its types from
+// a \`use\`, a class's from outside the class (the file's, a \`use\`'s).
+function checkHeaderTypes(ast) {
+  const types = ast.types || [];
+  const pathOf = (t) => [...(t.owner || []), t.bareName ?? t.name];
+  const within = (path, outer) => path.length > outer.length && outer.every((n, i) => path[i] === n);
+  const classes = (ast.actors || []).filter(a => a.name && !a.singletonOf);
+  const byName = new Map(classes.map(a => [a.name, a]));
+  // A class's path: the classes it's declared in, down to it (\`['Box', 'Inner']\`).
+  const classPath = (a) => (a ? [...classPath(byName.get('home' in a ? a.home : a.enclosing)), a.name] : []);
+  for (const actor of ast.actors || []) {
+    if (!(actor.initParams || []).length || actor.singletonOf) continue;
+    const outer = actor.name ? classPath(actor) : [];
+    for (const p of actor.initParams) {
+      for (const addr of addressesIn(p.typeEnc)) {
+        const names = ownNames(addr);
+        if (!names) continue;
+        const type = types.find(t => { const at = pathOf(t); return at.length === names.length && at.every((n, i) => n === names[i]); });
+        const cls = !type && classes.find(c => c.name === names.at(-1));
+        const path = type ? [...(type.owner || []), ''] : cls ? classPath(cls) : null;
+        if (!path || !within(path, outer)) continue;
+        throw new Error(`'${p.name}' is typed '${names.join('::')}', which the body its header heads declares: a header's types come from outside the body it heads`);
+      }
+    }
+  }
+}
+
+// A type is never declared again in a scope inside the one that declares it: a class's \`term P\`
+// beside the file's \`term P\` is refused, as a second \`term P\` in the file is.
+function checkNestedTypes(ast) {
+  const types = ast.types || [];
+  for (const t of types) {
+    const owner = t.owner || [];
+    if (!owner.length) continue;
+    const bare = t.bareName ?? t.name;
+    const around = types.find(o => o !== t && (o.bareName ?? o.name) === bare && (o.owner || []).length < owner.length
+      && (o.owner || []).every((n, i) => owner[i] === n));
+    if (!around) continue;
+    const where = (around.owner || []).length ? `'${around.owner.join('::')}'` : 'the file';
+    throw new Error(`Duplicate type declaration: '${bare}' is declared in '${owner.join('::')}' and in ${where} around it: a type isn't declared again inside its scope${t.loc ? ` (line ${t.loc.line})` : ''}`);
+  }
+}
+
+// A file's \`use\` binds a name of its scope: a class or an actor of that name, private or public,
+// binds it again, as any binding does.
+function checkUseShadows(ast) {
+  // A source's name, and each member destructured from it (\`use (:f) = …\`).
+  const uses = new Set((ast.dependencies || []).filter(d => d.type === 'Dependency').flatMap(d => [
+    d.name,
+    ...(Array.isArray(d.destructures) ? d.destructures.filter(e => !e.discard && !e.spread).map(e => e.local) : []),
+  ]).filter(n => typeof n === 'string' && !n.startsWith('__')));
+  if (!uses.size) return;
+  const refuse = (name) => { throw new Error(`'${name}' is bound by 'use' in this file, so it can't be bound or assigned again here`); };
+  for (const a of ast.actors || []) {
+    const name = (a.singletonOf ?? a.name ?? '').replace(/^[@#~]/, '');
+    if (uses.has(name)) refuse(name);
+  }
+  // A type declared, a term included, at the file's level or in a class: by the name it's written.
+  for (const t of ast.types || []) if (uses.has(t.bareName ?? t.name)) refuse(t.bareName ?? t.name);
+}
+
 function checkListElements(ast) {
   const refuse = (what, n) => {
     const of = n === 0 ? 'no value' : n === 1 ? 'a named value' : `${n} values`;
@@ -4857,6 +5054,10 @@ function checkListElements(ast) {
         if (Array.isArray(e?.ty) && !e.ty.length) {
           if (e.type === 'Identifier') refuse(`'${e.name}' holds`, 0);
           if (e.type === 'FunctionCallExpr' || e.type === 'DotCallExpr') refuse(`'${e.type === 'FunctionCallExpr' ? e.callee?.name : `${e.object?.name}.${e.method}`}()' replies`, 0);
+        }
+        // One that may reply nothing (\`{ if (c) { return 5 } }\`): no value, on a path.
+        if (isUnion(e?.ty) && encMembers(e.ty).some(m => Array.isArray(m) && !m.length) && (e.type === 'FunctionCallExpr' || e.type === 'DotCallExpr')) {
+          throw new Error(`'${e.type === 'FunctionCallExpr' ? e.callee?.name : `${e.object?.name}.${e.method}`}()' may reply no value, and a List's element is one value`);
         }
         // Any other element of several values, by the shape the typed tree gives it: a call's.
         if (isTupleShape(e?.ty)) {
@@ -5022,6 +5223,15 @@ function depOfEnc(t, dependencyNames) {
 function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDecls, actorMethods, actorMethodSigs, actorRefRequirements, coercionConstraints, actorMethodsFlat = new Map(), actorConstructorSigs = new Map(), actorByName = new Map(), actorMethodSigsFlat = new Map(), localFunctionSigs = new Map(), actorNameSet = new Set(), actorSettersFlat = new Map()) {
   checkTypeConsistency(body);
   const slotLambdas = typeSlotLambdas(body, actorByName);
+  // A body's own functions are called as the file's are, checked against their params: a local
+  // of a name hides the file's function of it, as a param does, and as a value bound to it does.
+  localFunctionSigs = new Map(localFunctionSigs);
+  for (const p of BODY_PARAMS.get(body) || []) if (p?.name) localFunctionSigs.delete(p.name);
+  for (const st of Array.isArray(body) ? body : []) {
+    if (st?.type !== 'Assign' || typeof st.name !== 'string') continue;
+    if (st.value?.type === 'Function' && !st.value.overloadMode && !st.value.emptyOverload) localFunctionSigs.set(st.name, [{ params: st.value.params || [], fn: st.value }]);
+    else localFunctionSigs.delete(st.name);
+  }
 
   // Method-existence check: every `obj.method()` must name a method defined on
   // obj's declared actor class (own or inherited). Skips when the type is a
@@ -5057,6 +5267,9 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
     }
     const objName = obj.name;
     if (dependencyNames?.has(objName)) return;
+    // A clause's body copied under a condition clause before it (src/clause_lists.js), its head
+    // named for the group: checked where it's written.
+    if (objName.startsWith('__clause')) return;
     // A built-in value is no actor (isBuiltInValue): a call left on one names a method it
     // hasn't, and would be sent to it.
     const held = nameTyOf(obj);
@@ -5184,8 +5397,11 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
   // Types here are encoded. `class` in a param's type is the class it's declared
   // in, as the parser encoded it. A class of another file constructed through its
   // service (`Svc.Counter(…)`) fits a param typed with its name there (`Counter`).
-  // A tuple written out is of its shape, where its entries' types are known (literalShape).
-  const argTypeOf = (expr) => literalShape(expr)
+  // A tuple written out is of its shape, where its entries' types are known (literalShape). A part
+  // of a spread (\`add(...tx())\`, its parts read from \`__spreadN\`, src/placed_spreads.js) is of the
+  // type the typer gave that part.
+  const spreadPart = (expr) => (expr?.type === 'IndexExpr' || expr?.type === 'MemberExpr') && (expr.object?.spreadArg || expr.object?.piped);
+  const argTypeOf = (expr) => (spreadPart(expr) ? expr.ty : undefined) ?? literalShape(expr)
     ?? inferExpressionTypeEnc(expr, actorNameSet) ?? literalsType(expr);
   // A lambda written as the arg of a \`->\` slot: its type, as the typer gave it (its params the
   // slot's, where it leaves them untyped), so its reply is judged against the slot's. A writer's
@@ -5263,17 +5479,21 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
   const declaredTypes = new Map((run.ast?.types || []).map(t => [`:${t.name}`, t]));
   const isPlain = (m) => m === 'Anything' || comparable(m) || (isUnion(m) && encMembers(m).every(isPlain)) || (isList(m) && isPlain(listElement(m)))
     || (isMap(m) && (!m[2]?.length || (isPlain(mapKey(m)) && isPlain(mapValue(m)))));
-  // `literal`: the value's node, when it's a literal (src/assignable.js).
-  const fits = (m, d, literal) => {
-    if (d === undefined || d === 'Anything' || m === 'Anything' || m === d) return true;
-    // A union (a List's element): each of its members. A null is judged where a guard can be
-    // seen (checkNullableUses).
-    if (isUnion(m)) return encMembers(m).every(x => x === null || fits(x, d, literal));
-    if (isUnion(d)) return encMembers(d).some(x => fits(m, x, literal));
+  // `literal`: the value's node, when it's a literal (src/assignable.js). `inner`: `m` is held in
+  // a List or a Map, where its null is its own and judged here, as an arg's is.
+  const fits = (m, d, literal, inner = false) => {
+    if (m === null && inner) return d !== undefined && encMembers(d).includes(null);
+    if (d === undefined || m === 'Anything' || m === d) return true;
+    // A union: each of its members. A value's own null is judged where a guard can be seen
+    // (checkNullableUses).
+    if (isUnion(m)) return encMembers(m).every(x => (x === null && !inner) || fits(x, d, literal, inner));
+    if (d === 'Anything') return true;
+    if (isUnion(d)) return encMembers(d).some(x => fits(m, x, literal, inner));
     if (comparable(d)) return assignable(m, d, { literal }) === true;
-    if (isList(d)) return isList(m) && fits(listElement(m), listElement(d), null);
+    // A bare \`List\` (no element written) takes any List.
+    if (isList(d)) return isList(m) && (!genericParams(d)?.length || fits(listElement(m), listElement(d), null, true));
     // A Map: its keys and its values each; an empty one (\`{}\`) any Map.
-    if (isMap(d)) return isMap(m) && (!m[2]?.length || (fits(mapKey(m), mapKey(d), null) && fits(mapValue(m), mapValue(d), null)));
+    if (isMap(d)) return isMap(m) && (!m[2]?.length || (fits(mapKey(m), mapKey(d), null, true) && fits(mapValue(m), mapValue(d), null, true)));
     const decl = declaredTypes.get(d);
     if (!decl) return true;
     const fields = decl.fields || [];
@@ -5284,8 +5504,9 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
     const held = argTypeOf(value) ?? inferType(value);
     if (held === null && declared === 'Anything') throw new Error(`Cannot ${verb} '${name} ${sigil}Anything' to a value that is null: 'Anything' holds no null, 'Anything?' does`);
     if (held === undefined || held === null && !comparable(declared)) return;
-    // A value that may be null is judged where a guard can be seen (checkNullableUses): here, its value.
-    const t = isUnion(held) ? withoutNull(held) : held;
+    // A value that may be null is judged where a guard can be seen (checkNullableUses): here, its
+    // value; so is a List written out's null item, where it stands.
+    const t = isUnion(held) ? withoutNull(held) : value.type === 'ListLiteral' && isList(held) ? listOf(withoutNull(listElement(held))) : held;
     // A tuple's shape, written out or bound (`o = (1, 2)`), against a shape declared.
     if (isShapeEnc(declared) && isShapeEnc(t)) {
       if (acceptsArg(t, declared)) return;
@@ -5300,6 +5521,17 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
     if (encMembers(t).every(m => fits(m, declared, value))) { widenLiteral(value, declared); return; }
     throw new Error(`Cannot ${verb} '${name} ${sigil}${shown(declared)}' to a value that is ${shown(t)}`);
   };
+  const fieldSetType = (node) => {
+    const typeName = resolveObjType({ type: 'Identifier', name: node.objectName, binding: node.binding });
+    if (!typeName) return undefined;
+    const setter = actorSettersFlat.get(typeName)?.get(node.fieldName);
+    if (setter !== undefined) return setter;
+    const cls = actorByName.get(typeName);
+    if (!cls) return undefined;
+    const cells = [...(cls.stateVarDecls || []), ...(resolveSuperclassChain(actorByName, cls).inheritedState || [])];
+    const cell = cells.find(d => d.name === node.fieldName && d.isRef);
+    return cell?.typeNameEnc ?? cell?.declares?.ty ?? cell?.ty;
+  };
   const walkForInstanceFits = (node) => {
     if (!node || typeof node !== 'object') return;
     if (node.type === 'Function') return; // function literal: validated by recursive validateBody
@@ -5313,6 +5545,14 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
       cellTypes.set(node.name, node.typeNameEnc);
       checkInstanceFits(node.name, node.typeNameEnc, node.value, 'bind', '*');
       checkValueFits(node.name, node.typeNameEnc, node.value, 'bind', '*');
+    }
+    // A field set (\`b.n <- v\`) is a write to the cell it names: a class's own or inherited, or a
+    // document's settable field.
+    if (node.type === 'ActorFieldSet' && !node.updateOp) {
+      const declared = fieldSetType(node);
+      const name = `${node.objectName}.${node.fieldName}`;
+      checkInstanceFits(name, declared, node.value, 'set', '*');
+      checkValueFits(name, declared, node.value, 'set', '*');
     }
     if (node.type === 'SetStatement' || (node.type === 'StateAssign' && node.isRef)) {
       checkInstanceFits(node.name, cellType(node), node.value, node.type === 'SetStatement' ? 'set' : 'bind', '*');
@@ -5970,11 +6210,18 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
     }
 
     // ── Remote call validation ──────────────────────────────────────
-    // Check DotCallExpr on declared dependencies or actor-reference variables
-    const dotCall = s.type === 'ExprStatement' ? s.expr
-      : s.type === 'DestructureAssign' ? s.source
-      : s.value;
-    if (dotCall?.type === 'DotCallExpr') {
+    // Each DotCallExpr on a declared dependency or an actor-reference variable, wherever it stands
+    // in the statement (a function's own body is validated with its scope).
+    const dotCalls = [];
+    const findDotCalls = (n) => {
+      if (!n || typeof n !== 'object') return;
+      if (Array.isArray(n)) { n.forEach(findDotCalls); return; }
+      if (n.type === 'Function') return;
+      if (n.type === 'DotCallExpr') dotCalls.push(n);
+      for (const [k, v] of Object.entries(n)) if (k !== 'loc' && v && typeof v === 'object') findDotCalls(v);
+    };
+    findDotCalls(s);
+    for (const dotCall of dotCalls) {
       const objName = (dotCall.object?.type === 'Identifier' || dotCall.object?.type === 'RefRead') ? dotCall.object.name : null;
       // Direct dependency call: Remote.call()
       if (isRemoteSend(dotCall)) {
@@ -6019,11 +6266,13 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
       if (dep) checkRemoteSendAssignable(dep, remotesParsed);
     }
 
-    // Function literal validation
-    if (s.type === 'Assign' && s.value?.type === 'Function' && s.value.body) {
+    // Function literal validation: one written as an expression (\`() -> one("x")\`) is checked as a
+    // body of that one value.
+    if (s.type === 'Assign' && s.value?.type === 'Function' && (s.value.body || s.value.expr)) {
       checkWhileReturnType(s.value);
-      if (Array.isArray(s.value.body)) BODY_PARAMS.set(s.value.body, s.value.params || []);
-      validateBody(s.value.body, actorInfo, dependencyNames, remotesParsed, factoryDecls, actorMethods, actorMethodSigs, actorRefRequirements, coercionConstraints, actorMethodsFlat, actorConstructorSigs, actorByName, actorMethodSigsFlat, localFunctionSigs, actorNameSet, actorSettersFlat);
+      const fnBody = bodyOfLambda(s.value);
+      BODY_PARAMS.set(fnBody, s.value.params || []);
+      validateBody(fnBody, actorInfo, dependencyNames, remotesParsed, factoryDecls, actorMethods, actorMethodSigs, actorRefRequirements, coercionConstraints, actorMethodsFlat, actorConstructorSigs, actorByName, actorMethodSigsFlat, localFunctionSigs, actorNameSet, actorSettersFlat);
     }
   }
 
@@ -6048,6 +6297,9 @@ const UNUSED_TAILS = new WeakSet();
 
 // A function's body, to its params: a param's type is its name's, which a rebind keeps.
 const BODY_PARAMS = new WeakMap();
+
+// A function's body: its lines, or the one value it's written as (\`(n) -> n + 1\`).
+const bodyOfLambda = (fn) => fn.body ?? (fn.expr ? [{ type: 'ImplicitReturn', expr: fn.expr }] : []);
 
 // The statement lists nested in a body, outermost first: an `if`'s branch bodies
 // and a loop's body, not those inside a function (it's validated with its own scope).
@@ -6107,7 +6359,7 @@ function typeSlotLambdas(body, actorByName) {
       }
     });
   };
-  const lambdaBody = (fn) => fn.body ?? (fn.expr ? [{ type: 'ImplicitReturn', expr: fn.expr }] : []);
+  const lambdaBody = bodyOfLambda;
   // An overload piped into is lifted to a function of its actor, `__clausesN`
   // (src/parser.js settleClauseCalls); its own params come first.
   const clauseFns = new Map();
@@ -6420,8 +6672,8 @@ function shown(t) {
 
 const comparable = (m) => m === null || (typeof m === 'string' && COMPARABLE_SCALARS.has(m));
 
-// Whether validation can judge an encoded type: built-in scalars and classes of
-// this file whose actors have no `as` clauses.
+// Whether validation can judge an encoded type: built-in scalars, classes of this file whose
+// actors have no `as` clauses, and a List or a Map of them.
 // An actor (a writer's self, an address) is never a scalar: a type of scalars alone judges it,
 // as one that names a class or an interface can't; a union holding one, as it may be one.
 const actorAsScalar = (t, declared) => declared !== undefined && encMembers(t).includes('Actor')
@@ -6431,6 +6683,8 @@ function canJudgeEnc(t, actorByName) {
   // Every value is typed (notes/every-name-is-typed-2026-12-08.md).
   if (t === undefined) throw new Error('internal: a type to judge reached the checks unknown');
   return encMembers(t).every(m => m === 'Anything' || comparable(m)
+    || (isList(m) && canJudgeEnc(listElement(m), actorByName))
+    || (isMap(m) && genericParams(m)?.length > 0 && canJudgeEnc(mapKey(m), actorByName) && canJudgeEnc(mapValue(m), actorByName))
     || (classOfEnc(m, actorByName) && !actorByName.get(classOfEnc(m, actorByName)).asClauses?.length));
 }
 
@@ -6612,7 +6866,21 @@ function checkFunctionTypeClauses(ast, actorByName) {
     || assignable(a, b, inClasses(actorByName)) !== false || assignable(b, a, inClasses(actorByName)) !== false;
   const sameSlots = (got, want, fits) => got.length === want.length
     && got.every((g, i) => (g.name ?? null) === (want[i].name ?? null) && fits(g.typeEnc, want[i].typeEnc));
-  const paramsOf = (fn) => (fn.params || []).filter(p => !p.rest).map(p => ({ name: p.positional === false ? (p.key ?? p.name) : null, typeEnc: p.typeEnc }));
+  // A param with a default is one it can do without (\`%opt\`), as its function's type shows it.
+  const paramsOf = (fn) => (fn.params || []).filter(p => !p.rest).map(p => ({ name: p.positional === false ? (p.key ?? p.name) : null, typeEnc: p.typeEnc !== undefined && p.defaultValue !== undefined ? optionalOf(p.typeEnc) : p.typeEnc }));
+  // A function's params in place of a profile's args, as a function-typed param's arg is judged
+  // (src/assignable.js clauseFits): the profile's positional args are its first, and each named
+  // one is its own; a param it can do without need not be given, and one the profile may leave
+  // out (\`[Integer]\`) must be one it can do without.
+  const takesArgs = (params, args) => {
+    const fits = (p, a) => p !== undefined && (!isOptional(a.typeEnc) || isOptional(p.typeEnc)) && overlaps(optionalType(a.typeEnc), optionalType(p.typeEnc));
+    const pos = params.filter(p => p.name === null), argPos = args.filter(a => a.name === null);
+    if (argPos.length > pos.length || pos.slice(argPos.length).some(p => !isOptional(p.typeEnc))) return false;
+    if (!argPos.every((a, i) => fits(pos[i], a))) return false;
+    const named = params.filter(p => p.name !== null), argNamed = args.filter(a => a.name !== null);
+    return argNamed.every(a => fits(named.find(p => p.name === a.name), a))
+      && named.every(p => isOptional(p.typeEnc) || argNamed.some(a => a.name === p.name));
+  };
   // A lambda's `-> expr` is its one reply.
   const repliesOf = (fn) => returnShapes(Array.isArray(fn.body) ? fn : { ...fn, body: [{ type: 'Reply', fields: [{ expr: fn.expr, positional: true, type: null }], tailValue: true }] });
   const into = (g, w) => g === undefined || w === undefined || mentionsAnythingEnc(g) || mentionsAnythingEnc(w) || assignable(g, w, inClasses(actorByName)) !== false;
@@ -6621,13 +6889,14 @@ function checkFunctionTypeClauses(ast, actorByName) {
     const params = paramsOf(fn), args = slotsOf(sig.args);
     const rest = (fn.params || []).some(p => p.rest);
     if (!(rest ? params.length <= args.length && sameSlots(params, args.slice(0, params.length), overlaps)
-      : sameSlots(params, args, overlaps))) return false;
+      : takesArgs(params, args))) return false;
     const { alternatives, orSelf, opaque } = repliesOf(fn);
     if (opaque || orSelf) return true;
     const want = slotsOf(sig.re);
     return alternatives.every(alt => sameSlots(alt, want, into));
   };
-  const showSlots = (slots) => `(${slots.map(x => (x.name ? `${x.name}: ` : '') + (x.typeEnc === undefined ? 'Anything' : shown(x.typeEnc))).join(', ')})`;
+  // As a function's type is written: those it can do without bracketed (\`([Integer]) -> …\`).
+  const showSlots = (slots) => `(${bracketOptional(slots.map(x => ({ named: x.name !== null, optional: isOptional(x.typeEnc), text: (x.name ? `${x.name}: ` : '') + (x.typeEnc === undefined ? 'Anything' : shown(optionalType(x.typeEnc))) })))})`;
   const check = (name, typeEnc, fn) => {
     const sigs = fnSignatures(typeEnc);
     if (!Array.isArray(sigs) || !fn) return;
@@ -6641,7 +6910,8 @@ function checkFunctionTypeClauses(ast, actorByName) {
     }
     if (!sigs.some(sig => fitsSig(fn, sig))) {
       const { alternatives } = repliesOf(fn);
-      const gives = alternatives.length ? alternatives.map(showSlots).join(' | ') : '()';
+      // A body's last value (\`{ 100 }\`) is no reply \`returnShapes\` finds: the typer's.
+      const gives = alternatives.length ? alternatives.map(showSlots).join(' | ') : fnSignature(fn.ty)?.re ? replyShapes(fnSignature(fn.ty).re).map(sh => showSlots(slotsOf(sh))).join(' | ') : '()';
       throw new Error(`'${name}' is declared ${shown(typeEnc)}, and this function is ${showSlots(paramsOf(fn))} -> ${gives}`);
     }
   };
@@ -6664,6 +6934,20 @@ function checkFunctionTypeClauses(ast, actorByName) {
     if (value?.type === 'Function') check(name, typeEnc, value);
     else if (value?.type === 'FnRef' && /^__clauses\d+!?$/.test(value.name)) {
       check(name, typeEnc, { clauseList: true, clauses: (actorOf.functions || []).filter(f => f.name === value.name) });
+    } else if (isFn(typeEnc) && value && value.type !== 'FnRef' && value.ty !== undefined && !isFn(value.ty) && !overload(value.ty) && !encMembers(value.ty).some(m => m === 'Function' || m === 'Anything')) {
+      // A value no function: a call's reply (a bare name of a function that needs no args is its
+      // call, \`g\`), a name of one.
+      throw new Error(`'${name}' is declared ${shown(typeEnc)}, and ${shownExpr(value) === '…' ? 'this value' : `'${shownExpr(value)}'`} is ${shown(value.ty)}, which isn't a function`);
+    } else if (isFn(typeEnc) && value?.type !== 'FnRef' && isFn(value?.ty)) {
+      // A name holding a function (a param of a function type, a typed name): its type, as a
+      // function-typed param's arg's is judged.
+      if (assignable(value.ty, typeEnc, inClasses(actorByName)) === false) throw new Error(`'${name}' is declared ${shown(typeEnc)}, and '${shownExpr(value)}' is ${shown(value.ty)}`);
+    } else if (value?.type === 'FnRef') {
+      // A reference to a function of the file's, or to a lambda bound here (\`&g\`): that function.
+      const clauses = (actorOf.functions || []).filter(f => f.name === value.name);
+      const fn = calleeFn(value);
+      if (clauses.length > 1) check(name, typeEnc, { clauseList: true, clauses });
+      else if (fn) check(name, typeEnc, fn);
     }
   };
   const walk = (node) => {
@@ -6773,7 +7057,8 @@ function retagFunctionReplies(ast) {
 
 // A file is an actor scope: a name bound again at file level is a rebind, as in a body (the user,
 // 2026-12-18). What's made between one bind and the next (a function, the next bind's value) reads
-// the name as bound there; the last bind is the name every later reader sees. Each bind but the last
+// the name as bound there; the last bind is the name every later reader sees, and every handler,
+// wherever it's written, reads once the actor is made. Each bind but the last
 // is a cell of its own (`__rb1_g`), its readers in its stretch of the file reading that cell. A
 // bind's or a function's line orders them (a function's, its last), and an actor's declared in the
 // file, a class's or a singleton's, is its last too: its functions read the bind in force there,
@@ -6806,7 +7091,8 @@ function lowerFileRebinds(ast) {
       const to = list[i + 1].loc.line;
       list[i].name = hidden;
       decls[i].name = hidden;
-      for (const fn of file.functions || []) if (fn.loc?.line > from && fn.loc.line < to) renameReads(fn, name, hidden);
+      // A handler (`@f`) reads the name once the actor is made, wherever it's written: the last bind.
+      for (const fn of file.functions || []) if (fn.loc?.line > from && fn.loc.line < to && !/^[@#]/.test(fn.name ?? '')) renameReads(fn, name, hidden);
       for (const { a, line } of inner) {
         if (line <= from || line >= to || ownsName(a, name)) continue;
         renameReads([a.functions, a.initBody, a.constructorBody], name, hidden);
@@ -6838,6 +7124,83 @@ function renameReads(node, name, to) {
 // item's, a lambda's param's: a `sub` handler's, an `over`'s), marked `lateCheck` where the
 // body's check met it: checked against the name's type now (src/typing.js), as one known then is
 // (checkAnnotationValue).
+// A rebind keeps its name's type (notes/every-name-is-typed-2026-12-08.md): a value of another type
+// needs a new name. Judged on the typed tree, every kind alike: a term, a List by its element, an
+// actor by its class, a tuple by its shape; a member of the name's type where it's a union. A bind
+// of a name bound before carries that binding (\`binding\`), a first one its own (\`declares\`).
+function checkRebinds(ast, actorByName) {
+  const check = (name, binding, value) => {
+    const kept = binding?.ty;
+    const t = value?.ty;
+    if (kept === undefined || kept === null || t === undefined || t === null || mentionsAnythingEnc(kept) || mentionsAnythingEnc(t)) return;
+    if (assignable(t, kept, { ...inClasses(actorByName), literal: value }) === true) return;
+    throw new Error(`Cannot bind '${name}' to a value that is ${shown(t)}: a rebind keeps the name's type, ${shown(kept)}. Bind a new name`);
+  };
+  const walk = (n) => {
+    if (!n || typeof n !== 'object') return;
+    // A file's or a class's body binds a name again as a cell of its own (each but the last named
+    // \`__rbN_x\`, lowerFileRebinds): judged by the first.
+    if (Array.isArray(n)) {
+      const first = new Map();
+      for (const st of n) {
+        if (st?.type !== 'StateAssign' || typeof st.name !== 'string' || st.isRef) continue;
+        const name = st.name.replace(/^__rb\d+_/, '');
+        if (first.has(name)) check(name, { ty: first.get(name) }, st.value);
+        else first.set(name, st.value?.ty);
+      }
+      n.forEach(walk);
+      return;
+    }
+    // A clause added to an overload (\`f << …\`) extends it: not a bind of it again.
+    if ((n.type === 'Assign' || n.type === 'StateAssign') && typeof n.name === 'string' && n.binding && !n.declares && !n.value?.overloadMode) check(n.name, n.binding, n.value);
+    for (const [k, v] of Object.entries(n)) if (k !== 'loc' && v && typeof v === 'object') walk(v);
+  };
+  walk(ast.actors);
+}
+
+// A name bound to a function (a lambda, \`&f\`, a group of clauses, a function-typed param) or to a
+// constructor (a class's or a term's name) is never bound again, whatever the new value, by a bind or
+// a destructure: in a body as at file level. Adding a clause to an overload (\`f << …\`) isn't
+// binding it (the user, 2026-12-18 and 19).
+function checkFunctionRebinds(ast) {
+  const typeNames = new Set([...(ast.types || []).map(t => t.name), ...(ast.actors || []).map(a => a.name).filter(Boolean)]);
+  const isBind = (st) => (st?.type === 'Assign' || st?.type === 'StateAssign') && typeof st.name === 'string';
+  const kindOf = (v, ty) => {
+    if (v?.type === 'Function' || v?.type === 'FnRef' || v?.type === 'FnAddress' || isFn(ty)) return 'a function';
+    if (v?.type === 'ActorValue' || (v?.type === 'Identifier' && typeNames.has(v.name))) return 'a constructor';
+    return null;
+  };
+  const refuse = (name, kind, at) => {
+    const line = at?.loc?.line ?? at?.value?.loc?.line ?? at?.source?.loc?.line ?? at?.source?.callee?.loc?.line;
+    throw new Error(`'${name}' is bound to ${kind}, which is never bound again${line ? ` (line ${line})` : ''}: bind a new name`);
+  };
+  const scan = (stmts, params = []) => {
+    const held = new Map(params.filter(p => p?.name && isFn(p.typeEnc)).map(p => [p.name, 'a function']));
+    for (const st of stmts) {
+      if (st?.type === 'DestructureAssign') {
+        for (const item of st.pattern || []) if (typeof item?.name === 'string' && held.has(item.name)) refuse(item.name, held.get(item.name), st);
+        continue;
+      }
+      if (!isBind(st) || st.value?.overloadMode || st.value?.emptyOverload) continue;
+      if (held.has(st.name)) refuse(st.name, held.get(st.name), st);
+      const kind = kindOf(st.value, st.declares?.ty);
+      if (kind) held.set(st.name, kind);
+    }
+  };
+  const walk = (n, params) => {
+    if (!n || typeof n !== 'object') return;
+    if (Array.isArray(n)) { if (n.some(x => isBind(x) || x?.type === 'DestructureAssign')) scan(n, params); n.forEach(x => walk(x)); return; }
+    const own = n.type === 'Function' || n.type === 'FunctionDecl' ? n.params || [] : undefined;
+    for (const [k, v] of Object.entries(n)) if (k !== 'loc' && v && typeof v === 'object') walk(v, k === 'body' ? own : undefined);
+  };
+  // A file's or a class's own function, bound again in its body.
+  for (const actor of ast.actors || []) {
+    const fns = new Set((actor.functions || []).filter(f => f.name && !f.name.startsWith('@') && !isInParens(f.name)).map(f => f.name));
+    for (const st of actor.initBody || []) if (isBind(st) && fns.has(st.name)) refuse(st.name, 'a function', st);
+  }
+  walk(ast.actors);
+}
+
 function checkLateNameBinds(ast, actorByName) {
   const walk = (n) => {
     if (!n || typeof n !== 'object') return;
@@ -6851,14 +7214,45 @@ function checkLateNameBinds(ast, actorByName) {
   walk(ast.actors);
 }
 
+// A method called on a param typed once calls are (typeLambdaParams: a pipe's clause's head, a
+// lambda's param a slot types): a built-in value has none, as a name typed where it's written
+// (validateBody checkMethodCall).
+function checkLateMethodCalls(ast, actorByName, actorMethodsFlat) {
+  const walk = (n) => {
+    if (!n || typeof n !== 'object') return;
+    if (Array.isArray(n)) { n.forEach(walk); return; }
+    // A guard's clause holds the clauses after it under its unnamed head (\`__clauseN_i\`): each is
+    // judged where it stands, by the name written.
+    if (n.type === 'DotCallExpr' && n.object?.type === 'Identifier' && n.object.binding?.decl?.decoded && !n.object.name.startsWith('__clause')) {
+      const held = n.object.binding.ty;
+      if (isBuiltInValue(held)) {
+        const shownHeld = show(held);
+        throw new Error(`'${n.object.name}.${n.method}(…)': ${/^[AEIOU]/.test(shownHeld) ? 'an' : 'a'} ${shownHeld} has no method '${n.method}'`);
+      }
+      // A class's: one it declares or inherits.
+      const classes = receiverClasses(held, actorByName);
+      const methods = classes.length === 1 ? actorMethodsFlat.get(classes[0]) : undefined;
+      const method = n.method.startsWith('@') ? n.method : '@' + n.method;
+      if (methods && !methods.has(method)) {
+        const available = [...methods].map(m => m.replace(/^@/, '')).filter(m => !/^(set_)?at__!?$/.test(m)).sort();
+        throw new Error(`'${classes[0]}' has no method '${n.method}' (available: ${available.length ? available.join(', ') : '(none)'})`);
+      }
+    }
+    for (const [k, v] of Object.entries(n)) if (k !== 'loc' && v && typeof v === 'object') walk(v);
+  };
+  walk(ast.actors);
+}
+
 function checkAnnotationValue(s, value, actorByName) {
   const declaredEnc = s.typeNameEnc;
   if (!value || declaredEnc === undefined) return;
   // \`Anything\` takes any value but one that may be null.
   if (declaredEnc === 'Anything' && !encMembers(value.type).includes(null)) return;
   const declared = shown(declaredEnc);
-  const { type, narrowable, literal } = value;
-  if (type === undefined) throw new Error(`internal: the value bound to '${s.name}' has no type`);
+  const { narrowable, literal } = value;
+  if (value.type === undefined) throw new Error(`internal: the value bound to '${s.name}' has no type`);
+  // A List written out: its null items are judged where they stand (checkNullableUses).
+  const type = s.value?.type === 'ListLiteral' && isList(value.type) ? listOf(withoutNull(listElement(value.type))) : value.type;
   if (!canJudgeEnc(declaredEnc, actorByName) || !canJudgeEnc(type, actorByName)) return;
   const members = encMembers(type);
   // A name holding an actor is asked for `as` at run time, and may hold a
@@ -7173,6 +7567,10 @@ function matchRemoteSigs(expr, sigs, label, dep, actorByName) {
   const argType = (a) => {
     if (a.typeNameEnc !== undefined) return a.typeNameEnc;
     if (a.expr?.type === 'Identifier') return nameTyOf(a.expr);
+    // A value's type, as the typer gave it: not a lambda's (judged by its slot, as an own call's
+    // is) nor an address's (\`*c[k]\`, granted as its cell).
+    const t = a.expr?.ty;
+    if (t !== undefined && t !== null && !isFn(t) && t !== 'Actor') return t;
     if (a.expr) return inferLiteralTypeEnc(a.expr);
     return undefined;
   };

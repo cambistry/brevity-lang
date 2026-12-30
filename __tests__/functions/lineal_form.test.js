@@ -257,9 +257,7 @@ describe('lineal function — compile errors', () => {
     `)).not.toThrow();
   });
 
-  it('single = with typed param is valid (whitespace type syntax)', () => {
-    // With whitespace type syntax, `n Integer` is a valid single-param declaration
-    // so a single = delimiter suffices when the param has a type
+  it('a typed name in the body is no param: read unassigned, it\'s refused', () => {
     expect(() => compileSource(`
       @go = () -->
         result: x Integer = double(5)
@@ -270,7 +268,7 @@ describe('lineal function — compile errors', () => {
         n Integer
         return result: (n * 2)
       end double
-    `)).not.toThrow();
+    `)).toThrow("'n' is read before it's assigned");
   });
 });
 

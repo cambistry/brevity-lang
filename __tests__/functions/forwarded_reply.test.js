@@ -698,3 +698,37 @@ describe('a reply that forwards one call', () => {
   });
 });
 
+describe('a declared reply that forwards one call', () => {
+  const script = `
+    pair = () -> { return 1, 2 }
+    named = () -> { return a: 1, b: 2 }
+    dpair = () : (Integer, Integer) -> { return ...pair() }
+    dnamed = () : (a: Integer, b: Integer) -> ...named()
+    @declared = { return ...dpair() }
+    @declaredNamed = { return ...dnamed() }
+    @declaredGuard = (n Integer) : (Integer, Integer) -> {
+      if n == 0 { return ...pair() }
+      return 0, 0
+    }
+    Dk = () -> *{
+      @fwd = () : (Integer, Integer) -> { return ...pair() }
+    }
+    dk = Dk()
+    @declaredInClass = { return ...dk.fwd() }
+  `;
+
+  it("a declared reply forwarding a call's: by return, as the value, named, from a guard, a class's function", async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'declared', fr: 'c' } },
+      { output: { id: '1', re: [1, 2], ty: ['Integer', 'Integer'], to: 'c' } },
+      { input: { id: '2', op: 'declaredNamed', fr: 'c' } },
+      { output: { id: '2', re: { a: 1, b: 2 }, ty: { a: 'Integer', b: 'Integer' }, to: 'c' } },
+      { input: { id: '3', op: { declaredGuard: 0 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '3', re: [1, 2], ty: ['Integer', 'Integer'], to: 'c' } },
+      { input: { id: '4', op: { declaredGuard: 1 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '4', re: [0, 0], ty: ['Integer', 'Integer'], to: 'c' } },
+      { input: { id: '5', op: 'declaredInClass', fr: 'c' } },
+      { output: { id: '5', re: [1, 2], ty: ['Integer', 'Integer'], to: 'c' } },
+    );
+  });
+});

@@ -8,7 +8,7 @@ import { expectBehavior, expectActorBehavior, createActor } from '../helpers.js'
 
 // One script for the two in-file describes.
 const inFile = String.raw`
-    term X(Integer)
+    term Z(Integer)
     W = () -> *{
       term X(Integer)
       @make = () -> X(1)
@@ -39,11 +39,15 @@ const inFile = String.raw`
       return result: n
     }
 
-    \ Types of one name in different actors.
+    \ Types of one name in different actors; a type isn't declared again inside its scope, so the
+    \ file's is another name.
     V = () -> *{
       term X(Integer, Integer)
     }
-    @file = () -> result: X(1)
+    U = () -> *{
+      term X(Integer)
+    }
+    @file = () -> result: Z(1)
     @w = () -> result: W::X(2)
     @v = () -> result: V::X(3, 4)
     @same = {
@@ -52,7 +56,7 @@ const inFile = String.raw`
       b W::X = W::X(1)
       return result: a == b
     }
-    @differ = () -> result: X(1) == W::X(1)
+    @differ = () -> result: U::X(1) == W::X(1)
     @readW = (p: W::X) -> {
       (n) = ...p
       return result: n
@@ -117,7 +121,7 @@ describe('types of one name in different actors', () => {
   it('each is tagged with its own address', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'file', fr: 'c' } },
-      { output: { id: '1', ty: { result: ':X' }, re: { result: 1 }, to: 'c' } },
+      { output: { id: '1', ty: { result: ':Z' }, re: { result: 1 }, to: 'c' } },
       { input: { id: '2', op: 'w', fr: 'c' } },
       { output: { id: '2', ty: { result: ':~W:X' }, re: { result: 2 }, to: 'c' } },
       { input: { id: '3', op: 'v', fr: 'c' } },

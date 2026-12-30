@@ -311,10 +311,15 @@ export function markFunctionValues(ast) {
 export const isFunctionValue = (e) => e?.functionValue === 'tail' || e?.functionValue === 'one';
 export const isOneValue = (e) => e?.functionValue === 'one';
 
-// A read of a list's element may find none: `T?` for a `List[T]`, and for a `List[T?]`.
+// The type a value claims in place (\`v as T\` where no bind takes it, src/as_check.js), through
+// its parens; undefined when it claims none.
+export const claimedAs = (e) => e?.attestedAsEnc ?? (e?.type === 'ParenExpr' ? claimedAs(e.expr) : undefined);
+
+// A read of a list's element may find none: `T?` for a `List[T]` (`Anything?` for a
+// `List[Anything]`), and for a `List[T?]`.
 export const nullableElement = (list) => {
   const e = listElement(list);
-  if (e === 'Anything' || members(e).includes(null)) return e;
+  if (members(e).includes(null)) return e;
   return intern(unionOf([...members(e), null]));
 };
 
@@ -579,8 +584,9 @@ export function typeByRules(expr, how) {
   }
 
   if (expr.type === 'BinaryExpr') {
-    const lt = typeOf(expr.left);
-    const rt = typeOf(expr.right);
+    // An operand's \`v as T\` gives a T, as a branch's does.
+    const lt = claimedAs(expr.left) ?? typeOf(expr.left);
+    const rt = claimedAs(expr.right) ?? typeOf(expr.right);
     // `??` falls back from left to right: the other side when one is `null`, and the left
     // without its null when the right gives the same.
     if (expr.op === '??') {

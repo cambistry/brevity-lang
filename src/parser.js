@@ -26,6 +26,7 @@ import { hoistTypeNamespaces } from './type_namespaces.js';
 import { settleInitExits } from './init_exits.js';
 import { lowerClauseList, asNamedBody } from './clause_lists.js';
 import { settleValueClauses } from './value_clauses.js';
+import { settleSplitDecls } from './split_decls.js';
 import { settleDeclines } from './declines.js';
 import { resolveSuperclassChain } from './subclass.js';
 
@@ -356,6 +357,13 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     return node;
   };
   const AST = { ...ASTNodes };
+  // A type declaration's line, for the errors about it; not enumerable, so no doc or contract holds it.
+  AST.typeDecl = (...args) => {
+    const node = ASTNodes.typeDecl(...args);
+    const line = tokens === fileTokens ? tokens[pos - 1]?.line : undefined;
+    if (line !== undefined) Object.defineProperty(node, 'loc', { value: { line }, configurable: true, enumerable: false, writable: true });
+    return node;
+  };
   for (const k of ['identifier', 'refRead', 'fnRef', 'refArg', 'assign', 'functionDecl', 'setStatement', 'actorSetStatement', 'actorFieldSet', 'reply', 'returnNode', 'functionCallExpr', 'implicitReturn', 'exprStatement']) {
     AST[k] = located(ASTNodes[k]);
   }
@@ -376,7 +384,6 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   const localScopes = [new Set()];
   const refVarScopes = [new Map()];
   const readonlyParamScopes = [new Set()];
-  const fnSignatures = new Map();
   const functionParamSlots = new Map();
   const refParamSlots = new Map();
   const labelStack = [];
@@ -1506,51 +1513,14 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     return at < 0 ? null : typeName.slice(at).trim();
   }
 
-  // A signature with its own arrow (not a param's) written `->`.
-  function readingArrow(sig) {
-    let depth = 0;
-    for (let i = 0; i < sig.length; i++) {
-      if (sig[i] === '(') depth++;
-      else if (sig[i] === ')') depth--;
-      else if (depth === 0 && sig.startsWith(' => ', i)) return sig.slice(0, i) + ' -> ' + sig.slice(i + 4);
-    }
-    return sig;
-  }
-
   function checkFunctionSignature(fnSig, rhsExpr) {
-    // An overload in parens: each clause has its own profile, so the typer checks it as a
-    // function-typed param's arg is checked (src/assignable.js).
-    if (rhsExpr.clauseList) return;
-    if (rhsExpr.type === 'Function') {
-      // A lambda's writes claim is its body's (src/typing.js lambdaClaim), whatever its arrow, and
-      // effects holds it to the slot's arrow (src/effects.js checkSlot). Here its profile alone is
-      // matched: the slot's own arrow read as the literal's.
-      const rhsSig = getFunctionLiteralSignature(rhsExpr, fnSig);
-      if (rhsSig !== readingArrow(fnSig)) {
-        throw new Error(`function signature mismatch: expected ${fnSig}, got ${rhsSig}`);
-      }
-      return;
-    }
-    if (rhsExpr.type === 'Identifier') {
-      const rhsSig = fnSignatures.get(rhsExpr.name) ?? null;
-      if (rhsSig === null) {
-        throw new Error(`function signature mismatch: '${rhsExpr.name}' is not a typed function`);
-      }
-      if (rhsSig !== fnSig) {
-        throw new Error(`function signature mismatch: expected ${fnSig}, got ${rhsSig}`);
-      }
-      return;
-    }
-    if (rhsExpr.type === 'FnRef') {
-      const rhsSig = fnSignatures.get(rhsExpr.name) ?? null;
-      if (rhsSig === null) return; // unknown — trust it
-      if (rhsSig !== fnSig) {
-        throw new Error(`function signature mismatch: expected ${fnSig}, got ${rhsSig}`);
-      }
-      return;
-    }
-    const list = rhsExpr.type === 'ListLiteral';
-    throw new Error(`function signature mismatch: expected ${fnSig}, got ${list ? 'a List' : 'a value'}, which isn't a function${list && !rhsExpr.elements?.length ? ": the empty overload is '()'" : ''}`);
+    // A value is judged against the type by its own (src/validate.js checkFunctionTypeClauses), as
+    // a function-typed param's arg is (src/assignable.js clauseFits): a param it can do without
+    // need not be given. Here a lambda's params and reply are asked for their types, and a List
+    // written is refused, the empty overload being written '()'.
+    if (rhsExpr.type === 'Function') { getFunctionLiteralSignature(rhsExpr, fnSig); return; }
+    if (rhsExpr.type !== 'ListLiteral') return;
+    throw new Error(`function signature mismatch: expected ${fnSig}, got a List, which isn't a function${!rhsExpr.elements?.length ? ": the empty overload is '()'" : ''}`);
   }
 
   function peekPastNewlines(from) {
@@ -2802,14 +2772,15 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     throw new Error(`Expected '->' or '-->' after the params, got ${shownBody(peek())}`);
   }
 
-  // Empty braces opening here, taken whole as an empty block: their line, or undefined.
+  // Empty braces opening here, taken whole as an empty block: where they open (a \`loc\`, as every
+  // line is held, so it's no part of the program's shape), or undefined.
   function takeEmptyBlock() {
     if (!peek().emptyBraces) return undefined;
     const open = take();
     open.emptyBlock = true;
     while (BLANK_TOKENS.has(peek().type)) take();
     expect('RBRACE');
-    return open.line;
+    return { loc: { line: open.line } };
   }
 
   function parseIfBranch() {
@@ -5149,10 +5120,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       }
       checkFunctionSignature(typeName, value);
     }
-    if (value.type === 'Function' && typeName !== 'Function') {
-      const sig = getFunctionLiteralSignature(value, typeof typeName === 'string' && topLevelArrow(typeName) ? typeName : null);
-      fnSignatures.set(name, sig);
-    }
+    if (value.type === 'Function' && typeName !== 'Function') getFunctionLiteralSignature(value, typeof typeName === 'string' && topLevelArrow(typeName) ? typeName : null);
     if (isRefDecl) {
       body.push(AST.refDecl(name, typeName, value));
     } else {
@@ -7228,6 +7196,8 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
           name: stmt.name,
           typeName: typeName || 'Anything',
           ...(fromCallee && { typeFromCallee: true }),
+          // Not written: the typer types it by its value (src/typing.js), as a body's bind is.
+          ...(!stmt.typeName && !stmt.rhsType && !fromCallee && typeName && { typeInferred: true }),
           // Neither written nor inferred here: unless a later pass infers one, its type isn't known.
           ...(!typeName && !fromCallee && { typeUnknown: true }),
           isRef,
@@ -8284,6 +8254,8 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   }
   lowerTypePatterns(actors, types);
   const result = AST.program(actors, dependencies, types);
+  // A name declared without a value is the one-line typed bind at its assignment.
+  settleSplitDecls(result);
   result.fileKind = fileKind;
   resolveLoneNames(result);
   lowerBodyDestructures();
@@ -8316,6 +8288,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     }
   }
   // An overload in parens is a named overload before its clauses' declines are settled.
+  checkOverloadsExtendedFirst(result);
   settleClauseCalls(result);
   settleDeclines(result);
   settleSilentDecls(result);
@@ -8678,6 +8651,46 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   // arguments before its own, a rest param last among them. It's named with `!` when it
   // writes, so the function calling it writes too: an anonymous function's writes are its
   // definer's. A function alone called where it's written is lifted so too.
+  // The first reference to the name \`g\` in a node (a call of it, \`&g\`, a read): not in a function
+  // that binds \`g\` itself.
+  function referenceTo(node, g) {
+    if (!node || typeof node !== 'object') return null;
+    if (Array.isArray(node)) { for (const x of node) { const r = referenceTo(x, g); if (r) return r; } return null; }
+    if ((node.type === 'Function' || node.type === 'FunctionDecl') && (node.params || []).some(p => p?.name === g)) return null;
+    if (['Identifier', 'RefRead', 'FnRef'].includes(node.type) && node.name === g) return node;
+    if (node.sigil === g) return node;
+    for (const [k, v] of Object.entries(node)) if (k !== 'loc' && v && typeof v === 'object') { const r = referenceTo(v, g); if (r) return r; }
+    return null;
+  }
+  function overloadExtendedError(g, ref) { return `A clause is added to '${g}' after it's referenced${ref.loc?.line ? ` (line ${ref.loc.line})` : ''}: add an overload's clauses before any reference to it`; }
+  // An actor's own overload \`g\` (\`g = …\`, \`g << …\` among its functions) is added to only before any
+  // reference to it in the actor, its own clauses aside: by line, a clause's its last.
+  function checkOverloadsExtendedFirst(program) {
+    for (const actor of program.actors || []) {
+      const fns = actor.functions || [];
+      for (const ext of fns.filter(fn => fn.type === 'FunctionDecl' && fn.overloadMode === 'append' && fn.loc?.line && !/^__clauses/.test(fn.name))) {
+        const own = new Set(fns.filter(fn => fn.name === ext.name));
+        const refs = [];
+        const seen = new Set();
+        // A reference with no line of its own (one inside an interpolation) is at its statement's.
+        const collect = (node, near = undefined) => {
+          if (!node || typeof node !== 'object' || own.has(node) || seen.has(node)) return;
+          seen.add(node);
+          if (Array.isArray(node)) { node.forEach(x => collect(x, near)); return; }
+          if ((node.type === 'Function' || node.type === 'FunctionDecl') && (node.params || []).some(p => p?.name === ext.name)) return;
+          const line = node.loc?.line ?? near;
+          if ((['Identifier', 'RefRead', 'FnRef'].includes(node.type) && node.name === ext.name || node.sigil === ext.name) && line < ext.loc.line) refs.push({ loc: { line } });
+          for (const [k, v] of Object.entries(node)) if (k !== 'loc' && v && typeof v === 'object') collect(v, line);
+        };
+        // A class in the file reads the file's function, where it has none of that name.
+        const ownsName = (a) => [...(a.functions || []), ...(a.stateVarDecls || [])].some(d => d?.name === ext.name);
+        const inner = actor.name ? [] : (program.actors || []).filter(a => a !== actor && a.name && !ownsName(a)).map(a => [a.functions, a.initBody]);
+        collect([fns, actor.initBody, inner]);
+        if (refs.length) throw new Error(overloadExtendedError(ext.name, refs.sort((x, y) => x.loc.line - y.loc.line)[0]));
+      }
+    }
+  }
+
   function settleClauseCalls(program) {
     let n = 0;
     const WRITE_NODES = new Set(['SetStatement', 'SetExpr', 'SetChain', 'StateAssign']);
@@ -8835,6 +8848,11 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
             : node.type === 'Function' && (node.params || []).some(p => p.name === g) ? false
             : node.type === 'FunctionCallExpr' && node.callee?.type === 'Identifier' && node.callee.name === g ? valueRead(node.args)
             : ((node.type === 'Identifier' || node.type === 'FnRef') && node.name === g) || Object.entries(node).some(([k, v]) => k !== 'loc' && v && typeof v === 'object' && valueRead(v)));
+          // A clause is added only before any reference to it (notes/overload-extended-before-reference-2026-12-18.md).
+          for (const k of at.slice(1)) {
+            const ref = out.slice(first + 1, k).filter((x, i) => !at.includes(first + 1 + i)).map(x => referenceTo(x, g)).find(Boolean);
+            if (ref) throw new Error(overloadExtendedError(g, ref));
+          }
           const lifted = liftOverload(fns, scope, false, out.some((s, i) => i > first && !at.includes(i) && valueRead(s)));
           // Captured where it's bound: each name it reads, in its cell (not a write of the function's).
           const stores = [...(lifted.cells || [])].map(([x, cell]) => ({ ...AST.setStatement(cell, AST.identifier(x)), capture: true }));

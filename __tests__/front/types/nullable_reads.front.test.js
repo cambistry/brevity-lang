@@ -1,4 +1,4 @@
-import { compileTree } from '../helpers.js';
+import { compileTree, functionIn, printContract } from '../helpers.js';
 
 describe('a nullable read — used as a value', () => {
   it('bound to a type without null', () => {
@@ -71,6 +71,17 @@ describe('a nullable read — used as a value', () => {
     `)).toThrow("A List[Integer] holds no null, and this value may be null (Integer | null): assert it with 'as Integer', or give a default with '??'");
   });
 
+  it('a read of a List[Anything] may miss: Anything?', () => {
+    for (const read of ['List.first(xs)', 'List.last(xs)', 'List.at(xs, 0)', 'xs[0]']) {
+      expect(() => compileTree(`
+        @f = (xs List[Anything]) -> {
+          x Anything = ${read}
+          return x
+        }
+      `)).toThrow("Cannot bind 'x Anything' to a value that may be null (Anything | null): assert it with 'as Anything', or give a default with '??'");
+    }
+  });
+
   it('a null in a List[T]', () => {
     expect(() => compileTree(`
       @f = () -> {
@@ -78,5 +89,23 @@ describe('a nullable read — used as a value', () => {
         return xs
       }
     `)).toThrow('A List[Integer] holds no null: give a value, or make it a List[Integer?]');
+  });
+});
+
+describe('a read of a List[Anything], taken where its null fits', () => {
+  const tree = compileTree(`
+    @f = (xs List[Anything]) -> {
+      a Anything? = List.first(xs)
+      b Anything = List.last(xs) as Anything
+      c Anything = xs[0] ?? 0
+      return List.size([a, b, c])
+    }
+  `);
+
+  it('as Anything?, by as, or by ??', () => {
+    const body = functionIn(tree, '@f').body;
+    expect(['a', 'b', 'c'].map(n => printContract(body.find(st => st.name === n)))).toEqual([
+      'a Anything | null declared', 'b Anything declared', 'c Anything declared',
+    ]);
   });
 });

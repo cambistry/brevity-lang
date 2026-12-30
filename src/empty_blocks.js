@@ -2,7 +2,7 @@
 // block): it does nothing, and compiles with a warning, a placeholder to fill in
 // (notes/map-and-collection-literals-2026-12-26.md, "Braces"). Braces are statements, never a
 // value: an `if` whose value is used (`x = if (c) {}`) can't take an empty branch. The parser
-// marks each one it takes (`emptyBlock`, its line).
+// marks each one it takes (`emptyBlock`, where it opens).
 
 import { warn } from './warnings.js';
 import { loneIf } from './type_infer.js';
@@ -31,14 +31,14 @@ export function checkEmptyBlocks(ast) {
       for (const b of branchesOf(n)) {
         if (b?.emptyBlock === undefined) continue;
         // A branch something was settled into (a writer's self-return) has statements.
-        if (!statement && !b.body?.length) throw new Error(`An empty block '{}' gives no value, and this 'if' is used as one (line ${b.emptyBlock})`);
-        warn(NOTHING, b.emptyBlock);
+        if (!statement && !b.body?.length) throw new Error(`An empty block '{}' gives no value, and this 'if' is used as one (line ${b.emptyBlock.loc.line})`);
+        warn(NOTHING, b.emptyBlock.loc.line);
       }
       walk(n.cond, false);
       for (const b of branchesOf(n)) walk(b, false);
       return;
     }
-    if ((n.type === 'WhileStatement' || n.type === 'CatchExpr') && n.emptyBlock !== undefined) warn(NOTHING, n.emptyBlock);
+    if ((n.type === 'WhileStatement' || n.type === 'CatchExpr') && n.emptyBlock !== undefined) warn(NOTHING, n.emptyBlock.loc.line);
     for (const [k, v] of Object.entries(n)) if (k !== 'loc' && v && typeof v === 'object') walk(v, false);
   };
   walk(ast.actors, false);

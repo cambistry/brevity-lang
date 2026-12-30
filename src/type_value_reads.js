@@ -138,7 +138,11 @@ export const shownExpr = (e) => e?.type === 'Identifier' || e?.type === 'RefRead
   : e?.type === 'StringLiteral' ? JSON.stringify(e.value)
   : ['IntLiteral', 'DecimalLiteral', 'BoolLiteral'].includes(e?.type) ? String(e.value)
   : e?.type === 'TypeConstruction' ? `${typeShown(e.typeNameEnc)}(…)`
+  // A subscript (\`xs[0]\`, \`m[k]\`), which src/type_namespaces.js makes a \`List.at\` or a \`Map.get\`.
+  : e?.subscript && e.args?.length === 2 && shownExpr(e.args[0]) !== '…' && shownExpr(e.args[1]) !== '…' ? `${shownExpr(e.args[0])}[${shownExpr(e.args[1])}]`
   : BUILT_IN_NAMESPACE[e?.type] ? `${BUILT_IN_NAMESPACE[e.type]}.${e.method}(…)`
   : e?.type === 'DotAccessExpr' && e.object?.type === 'Identifier' ? `${e.object.name}.${e.property}`
+  : e?.type === 'ListLiteral' ? '[…]'
+  : e?.type === 'IndexExpr' && e.index !== null && typeof e.index !== 'object' && shownExpr(e.object) !== '…' ? `${shownExpr(e.object)}[${e.index}]`
   : e?.type === 'DotCallExpr' && e.object?.type === 'Identifier' ? `${e.object.name}.${e.method}()`
   : e?.type === 'FunctionCallExpr' && e.callee?.type === 'Identifier' ? `${e.callee.name}()` : '…';

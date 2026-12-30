@@ -116,6 +116,8 @@ export function checkEffects(ast, remotesParsed = {}) {
   // fresh actor, or a constructor's call to its own function, is exempt only when
   // they don't. Computed for every function in the file to a fixed point first.
   const reach = new Map();
+  // A lambda's first write to a cell of the body it's written in, by the lambda.
+  const bodyWrites = new WeakMap();
 
   const contexts = ast.actors.map((actor) => {
     const untrackedNames = new Set(
@@ -218,9 +220,10 @@ export function checkEffects(ast, remotesParsed = {}) {
           // whether it writes (decided 2026-12-19: by its body, whatever its arrow).
           // A write to a cell of the body it's written in is no write of the body's, the cell being
           // its own; the lambda's tag says it writes (`fire!(() -> { m <- 2 })`).
+          // Its first write to such a cell is kept (\`bodyWrites\`), for a read-only slot to name it.
           let writes = false;
           const bodyCells = new Set(scope.locals);
-          const inner = { ...scope, locals: new Set(scope.locals), write: (w) => { writes = true; scope.write(w); }, writesCell: (n) => { if (bodyCells.has(n)) writes = true; else scope.writesCell?.(n); } };
+          const inner = { ...scope, locals: new Set(scope.locals), write: (w) => { writes = true; scope.write(w); }, writesCell: (n) => { if (bodyCells.has(n)) { writes = true; if (!bodyWrites.has(node)) bodyWrites.set(node, `${n} <- …`); } else scope.writesCell?.(n); } };
           for (const p of node.params || []) { inner.locals.add(p.name); bodyCells.delete(p.name); }
           walk(node.body ?? node.expr, inner);
           lambdaClaim(node, writes);
@@ -386,6 +389,9 @@ export function checkEffects(ast, remotesParsed = {}) {
       let why = null;
       const inner = { ...scope, locals: new Set(scope.locals), write: (w) => { why ??= w; }, discard: () => {} };
       walk(value, inner);
+      // A write to a cell of the body it's written in writes too: the cell isn't the lambda's own
+      // (notes/a-lambda-writing-its-body-s-cell-writes-2026-12-29.md).
+      why ??= bodyWrites.get(value);
       if (why) throw new Error(`'${label}' takes a read-only function here, but this one writes (${why}). Its ${slot} would need '=>'`);
     };
     const checkCell = (name, value, scope) => {
@@ -636,9 +642,12 @@ export function checkEffects(ast, remotesParsed = {}) {
       }
     }
 
+    };
     // A constructor that writes to something else takes `!`. Its own setup doesn't
     // count: initializing its cells, calling its own functions that write only it,
-    // constructing children.
+    // constructing children. Checked for every class before any function is, so a class is
+    // named for its own writes where a function constructing it would be named for none.
+    const constructorChecks = () => {
     if (actor.name) {
       let why = null;
       let might = false;
@@ -685,10 +694,11 @@ export function checkEffects(ast, remotesParsed = {}) {
     }
     };
 
-    return { reachPass, checks };
+    return { reachPass, constructorChecks, checks };
   });
 
   while (contexts.some(c => c.reachPass()));
+  for (const c of contexts) c.constructorChecks();
   for (const c of contexts) c.checks();
 }
 
