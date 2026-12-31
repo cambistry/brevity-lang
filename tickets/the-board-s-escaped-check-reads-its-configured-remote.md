@@ -25,3 +25,25 @@ Expect:
   remote.
 - Test (`kanban/bv/__tests__/sync.test.js`): with `remote: hub`, a rename refused for a ticket
   with a `t/<slug>` branch on `hub` only, and for one in `hub`'s `main:kanban/landed`.
+
+## Done
+
+On `t/the-board-reads-and-shows-what-is-there`, commit 14a1eedac.
+
+- `@escaped!` (`kanban/bv/model/sync.bv`) reads `refs/remotes/#{remote}/t/<slug>` and
+  `refs/remotes/#{remote}/main:kanban/landed`; the stash status reads "#{remote}'s kept, …". Its
+  comment says "its remote".
+- Test (`kanban/bv/__tests__/sync.test.js`): with `remote: hub`, `eta`'s branch and `theta`'s
+  landing set under `hub` alone, after the poll's own fetch of `hub`, read as "a branch" and
+  "landed"; its cleanup in a `finally`, so a failure doesn't take the tests after it down too.
+- `kanban/board.mjs` (the fallback) keeps "origin's kept": no new behaviour there.
+
+### Probed
+
+| What | Result |
+|---|---|
+| bv sync tests without the `sync.bv` change | the new test fails (`theta` reads ""), the rest pass |
+| with it, three runs | 16 passed each |
+
+Not tested: the stash status with `remote: hub` (with `origin` it reads as before, and its test
+holds).
