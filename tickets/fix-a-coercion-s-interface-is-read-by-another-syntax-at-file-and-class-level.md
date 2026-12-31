@@ -1,6 +1,5 @@
 ---
 created: 2026-12-29
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/fix-a-coercion-s-interface-is-read-by-another-syntax-at-file-and-class-level
 ---
 # Fix: a coercion's interface is read by another syntax at file and class level
 
