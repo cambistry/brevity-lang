@@ -971,10 +971,19 @@ function severalIntoBind(subject, counts, name, at) {
 
 // A tuple written for a bind of one value, \`n\`: refused. A named value is made and abandoned, a
 // spread is a tuple, and several positionals are several values.
+// A value given where one is: itself, or each branch's of an \`if\` of a value.
+function valuesGiven(v) {
+  if (v?.type !== 'IfExpr') return [v];
+  return [v.then, v.else].flatMap(br => (br?.type === 'IfExpr' ? valuesGiven(br)
+    : br?.expr ? valuesGiven(br.expr) : Array.isArray(br?.body) && br.body.length === 1 && br.body[0]?.expr ? valuesGiven(br.body[0].expr) : []));
+}
+
 function refuseWrittenTuple(n) {
-  if (n.holdsTuple || typeof n.name !== 'string' || !(n.value?.type === 'ObjectLiteral' || n.value?.type === 'ObjectConstructor') || isOverload(n.value)) return;
-  const args = n.value.args || [];
-  const at = n.value.loc?.line ?? n.loc?.line;
+  if (n.holdsTuple || typeof n.name !== 'string') return;
+  const value = n.value;
+  if (!(value?.type === 'ObjectLiteral' || value?.type === 'ObjectConstructor') || isOverload(value)) return;
+  const args = value.args || [];
+  const at = value.loc?.line ?? n.loc?.line;
   const line = at ? ` (line ${at})` : '';
   const named = args.find(a => !a.positional && !a.spread);
   if (named) throw new Error(`'${n.name}' takes one value, and the named '${named.key ?? named.name}' written for it is made and abandoned${line}. Hold the tuple: '...${n.name} = …'`);
@@ -5499,7 +5508,18 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
     const fields = decl.fields || [];
     return fields.length === 1 && !fields[0].named && fields[0].paramTypeEnc !== undefined && fits(m, fields[0].paramTypeEnc, literal);
   };
+  // A tuple is of no type but a shape, so an \`if\` one of whose branches gives one is refused
+  // there (\`x Integer | Text = if (c) (2, k: "c") else "s"\`); Anything takes it.
+  const refuseTupleBranches = (name, declared, value, verb, sigil) => {
+    if (value?.type !== 'IfExpr' || declared === undefined || declared === 'Anything' || isShapeEnc(declared)) return;
+    for (const v of valuesGiven(value)) {
+      const t = argTypeOf(v) ?? inferType(v);
+      if (t !== undefined && t !== null && isShapeEnc(t)) throw new Error(`Cannot ${verb} '${name} ${sigil}${shown(declared)}' to a value that is ${shown(t)}`);
+    }
+  };
   const checkValueFits = (name, declared, value, verb, sigil) => {
+    // An \`if\` of a value a branch: each branch's value is checked as the bind's.
+    refuseTupleBranches(name, declared, value, verb, sigil);
     if (declared === undefined || !value || value.type === 'FunctionCallExpr' || value.type === 'DotCallExpr' || value.attestedAsEnc !== undefined) return;
     const held = argTypeOf(value) ?? inferType(value);
     if (held === null && declared === 'Anything') throw new Error(`Cannot ${verb} '${name} ${sigil}Anything' to a value that is null: 'Anything' holds no null, 'Anything?' does`);
@@ -5537,6 +5557,7 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
     if (node.type === 'Function') return; // function literal: validated by recursive validateBody
     if (declaredBind(node)) {
       checkInstanceFits(node.name, node.typeNameEnc, node.value, 'bind', '');
+      refuseTupleBranches(node.name, node.typeNameEnc, node.value, 'bind', '');
       // Scalars are judged where a bind is (checkAnnotationValue); a declared type or a List
       // here, and a List or a tuple bound where a scalar is declared.
       if (!comparable(node.typeNameEnc) || isList(argTypeOf(node.value)) || isShapeEnc(argTypeOf(node.value))) checkValueFits(node.name, node.typeNameEnc, node.value, 'bind', '');

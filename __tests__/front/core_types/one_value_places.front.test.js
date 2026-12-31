@@ -98,6 +98,33 @@ describe('several values bound to a bind of one — compile errors', () => {
       }
     `)).toThrow("'x' takes one value, and the named 'a' written for it is made and abandoned (line 3). Hold the tuple: '...x = …'");
   });
+
+  // An `if`'s branch gives a typed bind its value, and a tuple is of no type but a shape. Anything
+  // takes one, by its shape (core_types/tuple_in_anything).
+  it("a tuple an if's branch gives a typed bind", () => {
+    expect(() => compileTree(`
+      @tuple = (c Boolean) -> {
+        x Integer | Text = if (c) (2, k: "c") else "s"
+        return x
+      }
+    `)).toThrow("Cannot bind 'x Integer | Text' to a value that is (Integer, k: Text)");
+  });
+
+  it("a tuple a later branch gives a typed bind", () => {
+    expect(() => compileTree(`
+      @tuple = (c Boolean) -> {
+        x Integer = if (c) 3 else if (!c) 4 else (2, 4)
+        return x
+      }
+    `)).toThrow("Cannot bind 'x Integer' to a value that is (Integer, Integer)");
+  });
+
+  it("a tuple an if's branch gives a cell's write", () => {
+    expect(() => compileTree(`
+      x *Integer = 0
+      @set! = (c Boolean) -> { x <- if (c) 1 else (2, 3) }
+    `)).toThrow("Cannot set 'x *Integer' to a value that is (Integer, Integer)");
+  });
 });
 
 describe('a call that may reply none, where one value is wanted — compile errors', () => {
