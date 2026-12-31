@@ -1,5 +1,6 @@
 ---
 created: 2026-12-02
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/the-bv-board-s-print-ends-1-when-it-can-t-read
 ---
 # Fix: the bv board's `--print` never ends on a failed read, and crashes on an empty `.kanban`
 
