@@ -69,6 +69,10 @@ writes, so `f(&n)` to a `*Integer` param and `f(&a)` to a `Box` one are compile 
 to a plain `Integer` param: an address where a value is asked for, never read quietly. `&double`, a
 function passed, is the same mark in the same sense: the thing itself, not what it gives.
 
+**A `+` to a param that only reads is a compile error:** `f(+n)` to `&Integer`, `f(+a)` to `&Box`, as a
+cell's grant to a `&` param is today. It grants what the function says it won't use, so it is a mistake
+about the function, or left over from when it wrote.
+
 **Why not `*`:** it means a cell in a type, and makes one in an expression (`f(*Box(0, 0))`), so
 `f(*a)` of an actor said "cell" where there is none. `*` means only a cell. That `+` looks out of
 place in an arg is wanted: a grant should be seen.
