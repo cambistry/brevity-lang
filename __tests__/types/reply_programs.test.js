@@ -76,6 +76,11 @@ describe('a reply after a guard or a write', () => {
       r Integer = f(n)
       return r
     }
+    @xs = (n Integer) -> {
+      f = (k Integer) : Text -> if (k <= 0) "" else "x" + f(k - 1)
+      r Text = f(n)
+      return r
+    }
   `;
 
   it('a call on a nullable actor after a guard, given an instance and given null: ty Text, from the literal and who()', async () => {
@@ -107,6 +112,13 @@ describe('a reply after a guard or a write', () => {
       { output: { id: '1', re: 48, ty: 'Integer', to: 'c' } },
       { input: { id: '2', op: { captures: 4 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '2', re: 72, ty: 'Integer', to: 'c' } },
+    );
+  });
+
+  it("a recursive local function's Text if of a literal beside its call's concat", async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: { xs: 3 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '1', re: 'xxx', ty: 'Text', to: 'c' } },
     );
   });
 
