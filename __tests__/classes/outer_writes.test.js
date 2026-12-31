@@ -4,13 +4,18 @@ import { expectBehavior } from '../helpers.js';
 // enclosing scope. A read of an enclosing actor's cell is a message to that actor;
 // so is a write (`total <- total + 1`, a `$set`) and a call to one of its functions.
 // Only a `*` cell can be set. See notes/class-singleton-forms-2026-11-13.md.
-// `@either!` writes a union cell, its value tagged as it is: built on every target. What it writes
-// is a step once a union cell has a setter (a-write-to-a-cell-with-no-setter-is-dropped-silently).
+// Any of its cells, whatever the type: `@either!` writes a union's, an Anything's, an optional's
+// and a term's.
 
 const script = `
   total *Integer = 0
   @tally *Integer = 0
   either *Integer | Text = 1
+  term P(Integer)
+  any *Anything = 0
+  maybe *Integer? = 0
+  pt *P = P(0)
+  @cells = { return either, any, maybe, pt }
 
   helper = (x Integer) -> total + x
   @twice = (x Integer) -> x * 2
@@ -32,7 +37,7 @@ const script = `
       return x
     }
     @viaInc! = { inc!() }
-    @either! = { either <- "a" }
+    @either! = { either <- "a"; any <- "b"; maybe <- 5; pt <- P(6) }
   }
 
   @Made! = () -> *{
@@ -76,6 +81,17 @@ describe('a class writes its enclosing actor\'s cells', () => {
       { output: { id: '2', re: '#<:W:1>', ty: ':W', to: 'c', fr: ':W:1' } },
       { input: { id: '3', test: { get: '~total' }, fr: 't' } },
       { output: { id: '3', re: 1, ty: 'Integer', to: 't' } },
+    );
+  });
+
+  it('writes a cell of any type', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: '$new', to: ':W', fr: 'c' } },
+      { output: { id: '1', re: '#<:W:1>', ty: ':W', to: 'c', fr: ':W' } },
+      { input: { id: '2', op: 'either!', to: ':W:1', fr: 'c' } },
+      { output: { id: '2', re: '#<:W:1>', ty: ':W', to: 'c', fr: ':W:1' } },
+      { input: { id: '3', op: 'cells', fr: 'c' } },
+      { output: { id: '3', re: ['a', 'b', 5, 6], ty: ['Text', 'Text', 'Integer', ':P'], to: 'c' } },
     );
   });
 

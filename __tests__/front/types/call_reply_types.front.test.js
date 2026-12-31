@@ -101,3 +101,29 @@ describe('a silent function firing itself', () => {
     ]);
   });
 });
+
+// \`self\` in a class's function is an instance of the class, as a reply of it whole is: a slot of a
+// reply holding it is the class, so a call on the name it's bound to has its ops.
+describe("a self slot in a class's reply", () => {
+  const tree = compileTree(`
+    Box = () -> *{
+      @pair = { return (self, 5) }
+      @get = { return 7 }
+    }
+    @localPair = {
+      b = Box()
+      (a, k) = b.pair()
+      v Integer = a.get()
+      return (v, k)
+    }
+    @own = { return (self, 5) }
+  `);
+
+  it("is the class, its tag an actor's; the file actor's is an actor", () => {
+    expect([printContract(functionIn(tree, '@pair', 'Box')), printContract(functionIn(tree, '@own'))]).toEqual([
+      '@pair replies ["Actor","Integer"], () -> (Box, Integer), as a value () -> (Box, Integer)',
+      '@own replies ["Actor","Integer"], () -> (Actor, Integer), as a value () -> (Actor, Integer)',
+    ]);
+  });
+});
+

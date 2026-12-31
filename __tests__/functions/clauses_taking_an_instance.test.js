@@ -1,0 +1,40 @@
+import { expectBehavior } from '../helpers.js';
+
+// An overload chosen by its args' types, given an instance of one of the file's classes: the instance
+// is tagged by its maker's address (`:~D`), as a param of the class expects it, so the clause of its
+// class takes it. In a pipe beside a condition clause, and in a named overload.
+describe('clauses taking an instance', () => {
+  const script = `
+    D = (n Integer) -> *{ @a = { return n } }
+    @piped = (k Integer) -> {
+      d D = D(k)
+      r Integer = d |> ((k > 5) -> 0
+        (y D) -> y.a())
+      return r
+    }
+    @typed = (k Integer) -> {
+      d D = D(k)
+      r Integer = d |> ((y D) -> y.a()
+        (t Text) -> 0)
+      return r
+    }
+    g = (y D) -> y.a()
+    g << (n Integer) -> n
+    @named = (k Integer) -> {
+      d D = D(k)
+      return g(d) + g(1)
+    }
+  `;
+
+  it('takes it by its class', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: { piped: 3 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '1', re: 3, ty: 'Integer', to: 'c' } },
+      { input: { id: '2', op: { piped: 9 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '2', re: 0, ty: 'Integer', to: 'c' } },
+      { input: { id: '3', op: { typed: 4 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '3', re: 4, ty: 'Integer', to: 'c' } },
+      { input: { id: '4', op: { named: 4 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '4', re: 5, ty: 'Integer', to: 'c' } });
+  });
+});

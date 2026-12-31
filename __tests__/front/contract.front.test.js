@@ -120,6 +120,7 @@ describe("the tree's contract", () => {
     'FunctionDecl.valueTy': [functionIn(tree, '@go'), set('valueTy', 'Text')],
     'AsExpr.desc': [asked, (n) => { n.desc = null; }],
     'AsExpr.ask': [asked, (n) => { n.ask = 'either'; }],
+    'RefDecl.holdsInstance': [{ type: 'RefDecl', name: 'a' }, (n) => { n.holdsInstance = true; }],
     'SetStatement.soleValue': [cellSet, (n) => { n.soleValue = true; }],
     'IfExpr.tuple': [ifValue, set('tuple', true)],
     'OverExpr.unused': [{ type: 'OverExpr' }, set('unused', true)],
@@ -132,9 +133,11 @@ describe("the tree's contract", () => {
     'Address.late': [{ type: 'Identifier', name: 'total', to: { kind: 'self', name: 'total' } }, (n) => { n.to = { ...n.to, late: true }; }],
     'Actor.forwards': [tree.actors[0], (n) => { n.forwards = [{ op: '~h', name: 'h', owner: 'T', ty: ['Integer'] }]; }],
     'Address.held': [{ type: 'DotCallExpr', method: 'm', to: { kind: 'value', name: 'p', path: [] } }, (n) => { n.to = { ...n.to, held: true }; }],
+    'Address.reply': [{ type: 'DotCallExpr', method: 'm', to: { kind: 'value', path: [] } }, (n) => { n.to = { ...n.to, reply: true }; }],
     'Identifier.to': [{ type: 'Identifier', name: 'k' }, set('to', { kind: 'static', name: 'k', owner: 'Other' })],
     'RefRead.to': [{ type: 'RefRead', name: 'k' }, set('to', { kind: 'static', name: 'k', owner: 'Other' })],
     'OuterSet.to': [{ type: 'OuterSet', name: 'k' }, set('to', { kind: 'static', name: 'k', owner: 'Other' })],
+    'ActorSetStatement.receiver': [{ type: 'ActorSetStatement', name: 'b', receiver: { type: 'Identifier', name: 'b' } }, (n) => { n.receiver = { type: 'Identifier', name: 'b', to: { kind: 'static', name: 'b', owner: null, up: 1 } }; }],
     'OuterSet.slotTag': [{ type: 'OuterSet', name: 'k', slotTag: { kind: 'static', tag: 'Integer' } }, (n) => { n.slotTag = other; }],
   };
 

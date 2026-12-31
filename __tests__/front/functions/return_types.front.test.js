@@ -54,7 +54,7 @@ describe('a return type in the header — compile errors', () => {
         @k! = () : Text -> { return w!() }
       }
       @h = { return 1 }
-    `)).toThrow("'@k!' declares 'Text', and a path returns Actor");
+    `)).toThrow("'@k!' declares 'Text', and a path returns K");
   });
 
   it("a writer's self, a braced body's tail", () => {

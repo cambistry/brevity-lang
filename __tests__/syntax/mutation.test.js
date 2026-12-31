@@ -221,6 +221,7 @@ function accepted(m, outcome, src) {
     if (m.kind === 'delete' && m.type === 'IDENT' && m.text === 'Function' && n === 'LPAREN') return 'the empty overload is `()` or `Function()` (notes/overloads-are-tuples-2026-12-15.md)';
     if (m.type === 'STAR' || m.stray === '*') return 'a header param\'s `*` grants writes; nothing here writes it';
     if (m.kind === 'swap' && m.type === 'LPAREN' && m.next === 'KEYWORD:not') return '`(not x)` and `not(x)` negate the same operand';
+    if (m.kind === 'swap' && m.type === 'LPAREN' && ty(m.next) === 'BANG') return '`(!x)` and `!(x)` negate the same operand';
     return null;
   }
   // A different program that compiles.

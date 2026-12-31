@@ -129,6 +129,9 @@ class Typer {
       for (const k of [a.name, `~${a.name}`, a.isPublic ? a.selector : null, bare, written, written && `~${written}`]) if (k && !this.classes.has(k)) this.classes.set(k, a);
     }
     this.types = new Map((ast.types || []).map(t => [t.name, t]));
+    // Each class's functions, by the class: \`self\` in one is an instance of it.
+    this.owners = new Map();
+    for (const a of (ast.actors || []).filter(x => x.name && !x.singletonOf && !x.membersOf)) for (const fn of a.functions || []) this.owners.set(fn, a);
     // Each coerced class (`C = Raw as (…) -> *{ … }`), by its name.
     this.coercions = new Map();
     for (const a of ast.actors || []) for (const st of [...(a.constructorBody || []), ...(a.initBody || [])]) if (st?.type === 'ServiceCoercion' && st.constructorParams) this.coercions.set(st.name, st);
@@ -159,7 +162,7 @@ class Typer {
   // ── Actors and functions ───────────────────────────────────────────────────
 
   actor(actor) {
-    const ctx = { narrow: new Map(), fn: null, round: ++this.round };
+    const ctx = { narrow: new Map(), fn: null, round: ++this.round, owner: actor.name && !actor.singletonOf && !actor.membersOf ? actor : null };
     this.block(actor.constructorBody || [], ctx);
     this.block(actor.initBody || [], ctx);
     for (const p of actor.initParams || []) if (p.defaultValue) this.expr(p.defaultValue, ctx);
@@ -235,7 +238,7 @@ class Typer {
   }
 
   walkFunction(fn, outer) {
-    const ctx = { narrow: new Map(), fn: { shapes: [], values: [], recursed: false, self: false }, parent: outer, round: ++this.round };
+    const ctx = { narrow: new Map(), fn: { shapes: [], values: [], recursed: false, self: false }, parent: outer, round: ++this.round, owner: this.owners.get(fn) ?? outer?.owner ?? null };
     for (const p of fn.params || []) if (p?.defaultValue) this.expr(p.defaultValue, ctx);
     if (fn.expr) {
       try { this.gives(ctx, this.valueShape(fn.expr, ctx), fn.expr); } catch (e) { if (!(e instanceof Recursion)) throw e; ctx.fn.recursed = true; }
@@ -693,6 +696,10 @@ class Typer {
       }
       case 'Identifier': case 'RefRead': case 'RefArg':
         return this.nameTy(e, ctx);
+      // \`self\` in a class's function: an instance of the class, as a reply of it whole is typed.
+      case 'SelfValue':
+        if (ctx?.owner) return this.classAddress(ctx.owner);
+        break;
       // A hole's reference: its function's (a live one's or a grant's, by the rules below).
       case 'closure_ref':
         if (!e.live && !e.grantOf) return this.nameTy(e, ctx);

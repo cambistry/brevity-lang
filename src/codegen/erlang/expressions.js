@@ -281,7 +281,10 @@ function erlActorSet(ctx, s, sCtx, typeEnv, val) {
   }
   const child = sCtx?.childActorRefs?.get(s.name);
   if (child) return `bv_run_arg_(fun(M_, P_) -> child_${child.toLowerCase()}_handle_op(<<"${wireOp}">>, M_, P_, _Id, _From) end, ${payload})`;
-  const pid = genExpr(ctx, { type: sCtx?.refVars?.has(s.name) || ctx.refNames?.has(s.name) ? 'RefRead' : 'Identifier', name: s.name }, typeEnv, sCtx);
+  // The actor the name holds, read as a call's receiver is (\`receiver\`, src/validate.js): a ref's
+  // read, a cell's, an enclosing actor's name.
+  if (!s.receiver) throw new Error('internal: a set reached erlang codegen with no receiver');
+  const pid = genExpr(ctx, sCtx?.refVars?.has(s.name) || ctx.refNames?.has(s.name) ? { ...s.receiver, type: 'RefRead' } : s.receiver, typeEnv, sCtx);
   // An instance we hold: launched, or called and waited on.
   if (!s.waits) return `bv_launch_(${pid}, <<"${wireOp}">>, ${payload})`;
   return `bv_inst_call_(${pid}, <<"${wireOp}">>, ${payload})`;
@@ -1131,7 +1134,7 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
     const byAddress = holdsAddress(ctx, expr.object) && !heldAnything(expr.object);
     const to = byAddress
       ? `bv_to_addr_(${erlVarName(resolveSSAName(dotObjName, sCtx?.stmtIdx ?? 0, sCtx?.ssaEnv))})`
-      : expr.object.type === 'DotCallExpr' ? `bv_object_one(${genExpr(ctx, expr.object, typeEnv, sCtx)})` : genExpr(ctx, expr.object, typeEnv, sCtx);
+      : expr.to?.reply ? `bv_object_one(${genExpr(ctx, expr.object, typeEnv, sCtx)})` : genExpr(ctx, expr.object, typeEnv, sCtx);
     const method = erlString(memberOp(expr.method));
     const v2 = erlSendVars(ctx);
     // A value may hold an actor under us (`#<:x>`).
@@ -1560,14 +1563,18 @@ function erlAskAs(ctx, expr, typeEnv, sCtx, code = undefined) {
     const n = ctx.ephCounter++;
     return `begin {ok, Eph_as_re_${n}_, _} = child_${child.toLowerCase()}_handle_op(<<"$as">>, #{<<"ty">> => <<"Type">>}, [${t}], <<"0">>, <<"__parent">>), hd(Eph_as_re_${n}_) end`;
   }
-  const held = code ?? genExpr(ctx, h, typeEnv, sCtx);
+  // A call's reply held whole (\`{[Pid], []}\`) is its one value.
+  const held = `bv_object_one(${code ?? genExpr(ctx, h, typeEnv, sCtx)})`;
   if (expr.ask === 'actor' && heldHere(ctx, h)) return `bv_object_one(bv_object_pack(bv_inst_call_(${held}, <<"$as">>, {bv_arg, [${t}], <<"Type">>})))`;
   const v = erlSendVars(ctx);
   const send = (to) => `begin ${v.seq} = bv_next_seq_(), ${v.id} = integer_to_binary(${v.seq}), `
     + `bv_put_request_(#{<<"id">> => ${v.id}, <<"op">> => [[${t}], <<"$as">>], <<"ty">> => <<"Type">>, <<"to">> => bv_to_addr_(${to})${erlFrom(ctx)}}), `
     + `bv_object_one(bv_object_reply_(await_response_(${v.id}))) end`;
-  if (expr.ask === 'actor') return send(held);
-  return `begin ${v.addr} = ${held}, case bv_holds_actor_(${v.addr}) of true -> ${send(v.addr)}; false -> ${v.addr} end end`;
+  // An instance of the file's, held where its type may be another's (Anything, Actor, a union): its
+  // process, asked in the file; any other actor by its address, on the wire.
+  const here = (a) => `bv_object_one(bv_object_pack(bv_inst_call_(${a}, <<"$as">>, {bv_arg, [${t}], <<"Type">>})))`;
+  const otherwise = expr.ask === 'actor' ? send(v.addr) : `case bv_holds_actor_(${v.addr}) of true -> ${send(v.addr)}; false -> ${v.addr} end`;
+  return `begin ${v.addr} = ${held}, case is_pid(${v.addr}) of true -> ${here(v.addr)}; false -> ${otherwise} end end`;
 }
 
 // A receiver holding an instance this body made or was given (heldInstance), called as one: a

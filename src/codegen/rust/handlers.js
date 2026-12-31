@@ -968,10 +968,11 @@ function valueFit(params, subject) {
   const named = params.filter(p => !p.positional).map(p => [p.key || p.name, typeOf(p)]);
   if (![...pos, ...named.map(n => n[1])].some(t => t !== 'Anything')) return null;
   // A param of one of the file's classes takes an actor of that class: an in-process
-  // actor is a "<class>/<id>" ref. Anything else, an address included, isn't judged here.
+  // actor is a "<class>/<id>" ref; an address isn't judged here. A value that is neither (an
+  // Integer) is no actor.
   const ofClass = (p, at) => {
     const cls = isInstance(p.ty) ? classNameOf(p.ty) : undefined;
-    return cls ? [`${at}.and_then(|v| v.as_str()).and_then(|r| r.split_once('/')).map_or(true, |(c, i)| i.parse::<u32>().is_err() || c == ${JSON.stringify(cls.toLowerCase())})`] : [];
+    return cls ? [`${at}.map_or(true, |v| v.as_str().is_some_and(|r| r.split_once('/').map_or(true, |(c, i)| i.parse::<u32>().is_err() || c == ${JSON.stringify(cls.toLowerCase())})))`] : [];
   };
   const classChecks = [
     ...params.filter(p => p.positional).flatMap((p, i) => ofClass(p, `(${subject}).positional.get(${i})`)),

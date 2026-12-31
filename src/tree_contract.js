@@ -67,10 +67,11 @@ export const CONTRACT = {
   // An address (a call's `to`, src/call_to.js and src/wire.js; a sub-service's value, `wireAddress`):
   // another program's, written out whole (`wire`), and whether it is a granted address a param
   // holds (`held`), as sent; an enclosing actor's, how many actors up the creation chain (`up`);
-  // a cell's to self that an extender may redeclare (`late`). A base layer's (`base`, its `owner`)
+  // a cell's to self that an extender may redeclare (`late`); a call's on what a call on an actor
+  // replies, that reply waited for, its one value (`reply`). A base layer's (`base`, its `owner`)
   // is read through src/call_to.js's `isBaseCall` and `layerOf`.
   Address: { wire: 'functions/call_to.front.test.js', held: 'functions/call_to.front.test.js', up: 'functions/call_to.front.test.js',
-    late: 'functions/call_to.front.test.js' },
+    late: 'functions/call_to.front.test.js', reply: 'functions/call_to.front.test.js' },
   // A read or write of an enclosing actor's cell: its address (src/call_to.js).
   Identifier: { to: 'functions/call_to.front.test.js' },
   RefRead: { to: 'functions/call_to.front.test.js' },
@@ -104,6 +105,9 @@ export const CONTRACT = {
   // as, given to a param of Anything or a union (`heldAs`).
   Arg: { slotTag: 'values/slot_tags.front.test.js', heldAs: 'values/slot_tags.front.test.js' },
   ActorFieldSet: { slotTag: 'values/slot_tags.front.test.js' },
+  // A set on a held actor (\`b <- v\`, src/validate.js lowerPointerWrites): the actor it goes to,
+  // read as a call's receiver is (\`receiver\`, an Identifier the passes after mark as any read).
+  ActorSetStatement: { receiver: 'classes/set_on_a_held_actor.front.test.js' },
   // A List function's call of its function on its values: each arg's tag, in the call's order (an
   // accumulator's, an element's, an index's).
   ReduceExpr: { eachTags: 'values/slot_tags.front.test.js' },
@@ -122,6 +126,7 @@ export const CONTRACT = {
   // An `as` (src/as_check.js): the check's descriptor (null: none), and `ask`, an actor asked for
   // the type first: 'actor' where the value is one, 'either' where it may be, asked only if it is.
   AsExpr: { desc: 'types/held_actor_as.front.test.js', ask: 'types/held_actor_as.front.test.js' },
+  RefDecl: { holdsInstance: 'types/held_actor_as.front.test.js' },
   // A cell set from an own call: `soleValue`, the reply's one value is what the cell holds.
   SetStatement: { soleValue: 'types/held_actor_as.front.test.js' },
 };

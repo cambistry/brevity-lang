@@ -57,6 +57,7 @@ describe('a bind of a param of anything', () => {
     Box = () -> *{
       @get = { return 2 }
       @add = (k Integer) -> { return k + 2 }
+      @scaled = (k Integer, by: m Integer) -> { return k * m }
     }
     @untyped = (an Anything) -> {
       v = an
@@ -101,6 +102,14 @@ describe('a bind of a param of anything', () => {
       w = @untyped(b)
       return (w as Box).add(5)
     }
+    @inLambda = {
+      b = Box()
+      f = () -> {
+        w = @untyped(b)
+        return (w as Box).get() + 1, (w as Box).add(1) == 3, "got #{(w as Box).scaled(2, by: 3)}"
+      }
+      return ...f()
+    }
     @calledRemote = (a Anything) -> {
       w = @untyped(a)
       x = w as { get () -> (Integer) }
@@ -140,6 +149,14 @@ describe('a bind of a param of anything', () => {
       { output: { id: '2', re: 7, ty: 'Integer', to: 'c' } },
       { input: { id: '3', op: { calledRemote: '#<ext>' }, ty: '*', fr: 'c' } },
       { output: expect.objectContaining({ op: 'get', to: 'ext' }) },
+    );
+  });
+
+  // Called in a lambda, as in a handler's body: run here, its reply its value.
+  it('a call in a lambda on an actor of ours replied through anything reaches it, in a sum, a comparison and an interpolation', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'inLambda', fr: 'c' } },
+      { output: { id: '1', re: [3, true, 'got 6'], ty: ['Integer', 'Boolean', 'Text'], to: 'c' } },
     );
   });
 });

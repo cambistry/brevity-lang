@@ -78,13 +78,13 @@ describe("a call of this program's own", () => {
 
   it('is to self: an own function, by its wire label; `class` is self\'s class, sent `$new`', () => {
     expect(callsIn(functionIn(tree, '@twice', 'Box').body)).toEqual(['@get() to self op get replies 1']);
-    expect(callsIn(functionIn(tree, '@copy', 'Box').body)).toEqual(['Box() to self class op $new, args tagged "Integer", replies tagged "Box"']);
+    expect(callsIn(functionIn(tree, '@copy', 'Box').body)).toEqual(['Box() to self class op $new, args tagged "Integer", replies tagged ":~Box"']);
   });
 
   it('is static to an actor of this program, by its declaration: a class constructed (one with constructor clauses too), a singleton called on; a value held, a function reference too', () => {
     expect(callsIn(functionIn(tree, '@go').body)).toEqual([
-      'Box() to static Box op $new, args tagged "Integer", replies tagged "Box"',
-      'Pair() to static Pair op $new, args tagged "Text", replies tagged "Pair"',
+      'Box() to static Box op $new, args tagged "Integer", replies tagged ":~Box"',
+      'Pair() to static Pair op $new, args tagged "Text", replies tagged ":~Pair"',
       'Shape() to static Shape op $new, args tagged "Integer", replies tagged "Shape"',
       '.get() to value b op get, read as "Integer"',
       '.inc() to static Counter_singleton op inc, read as "Integer"',
@@ -137,6 +137,31 @@ describe("a call of another program's", () => {
       'Coerced() to static ./raw op $new, args tagged { a: "Integer" }, replies tagged "Coerced"',
       '.get() to static ./svc op get, read as "Integer"',
       '.get() to value c op get, read as "Integer"',
+    ]);
+  });
+});
+
+// A call on what a call on an actor replies: its receiver is that reply, waited for, its one value
+// (`to.reply`), on every target alike.
+describe("a call on an actor's reply", () => {
+  const tree = compileTree(`
+    Box = (n Integer) -> *{
+      @get = { return n }
+    }
+    Maker = () -> *{
+      @make = (n Integer) -> Box(n)
+    }
+    @go = {
+      m = Maker()
+      return m.make(1).get()
+    }
+  `);
+
+  it('is to the reply of the call it is made on; the call on the held actor is to its value', () => {
+    expect(callsIn(functionIn(tree, '@go').body)).toEqual([
+      'Maker() to static Maker op $new, replies tagged ":~Maker"',
+      '.get() to value (expression) reply op get, read as "Integer"',
+      '.make() to value m op make, read as ":~Box"',
     ]);
   });
 });

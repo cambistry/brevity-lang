@@ -1092,8 +1092,10 @@ function genActorSet(ctx, s) {
     if (!a.slotTag) throw new Error('internal: an arg reached js codegen with no tag');
     return `\n        ${s.waits ? 'await this.#send' : 'this.#fire'}([[${v}], "${wireOp}"], ${addr}${sendTail(s, `[[${jsTag(a.slotTag, v) ?? 'null'}]]`)});`;
   }
-  const target = ctx.stateVarNames?.has(s.name) && !ctx.childActorVars.has(s.name) ? `this.#${stateKey(s.name)}`
-    : ctx.childActorVars.get(s.name) ? `${resolved}.value` : resolved;
+  // The actor the name holds, read as a call's receiver is (its \`to\`, src/call_to.js): a cell,
+  // a local, an enclosing actor's name, an object or an address.
+  if (!s.receiver) throw new Error('internal: a set reached js codegen with no receiver');
+  const target = ctx.childActorVars.get(s.name) ? `${resolved}.value` : genExpr(ctx, s.receiver);
   const pos = s.args.filter(a => a.positional).map(a => genExpr(ctx, a.expr));
   const named = s.args.filter(a => !a.positional);
   let payload;
@@ -1107,8 +1109,9 @@ function genActorSet(ctx, s) {
   } else {
     payload = `[${pos.join(', ')}]`;
   }
-  if (!s.waits) return `\n        ${target}._receive({ ..._bv_call_msg([${payload}, "${wireOp}"]), fr: '__parent', _route: () => {} });`;
-  return `\n        await new Promise((_ok, _no) => ${target}._receive({ id: _bvLocalId(), ..._bv_call_msg([${payload}, "${wireOp}"]), fr: '__parent', _route: (m) => ('ex' in m ? _no(m.ex) : _ok(m.re)) }));`;
+  // Posted (\`$set.\`), or waited on (\`$set\`), as any send to it is.
+  if (!s.waits) return `\n        this.#childFire(${target}, [${payload}, "${wireOp}"], undefined, ${named.length > 0});`;
+  return `\n        await this.#childSend(${target}, [${payload}, "${wireOp}"], undefined, ${named.length > 0});`;
 }
 
 // A write to a cell or a local ref. A cell holding an actor stores the new one; its

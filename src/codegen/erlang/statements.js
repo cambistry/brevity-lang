@@ -406,8 +406,9 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
           classNeedsSpawnedInstances(ctx.actorInfo.get(classNameOf(bindTy(s)))?.actor) &&
           s.value && s.value.type !== 'FunctionCallExpr' &&
           s.value.type !== 'Identifier' && !(s.value.type === 'DotCallExpr' && s.value.method?.endsWith('!'))) {
+        // A call's reply, packed (an instance's, another actor's): its one value, the pid.
         const raw = genExpr(ctx, s.value, typeEnv, stmtCtx);
-        lines.push(`${I}${varName} = ${raw},`);
+        lines.push(`${I}${varName} = ${packedReplies.has(s.value) ? `bv_object_one(${raw}, ${erlString(s.name)})` : raw},`);
         continue;
       }
 

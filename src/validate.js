@@ -26,7 +26,7 @@ import { lowerParamScope } from './param_scope.js';
 import { lowerPublicClassCalls, addConstructHandlers } from './public_classes.js';
 import { resolveTypePaths, checkTypeClassConflicts } from './type_paths.js';
 import { lowerOwnCellWrites } from './published_cells.js';
-import { markOuterReads } from './outer_reads.js';
+import { markOuterReads, enclosingChain } from './outer_reads.js';
 import { resolveNames, point, boundAs } from './names.js';
 import { isHiddenOverload } from './fn_arms.js';
 import { typeProgram, typed } from './typing.js';
@@ -589,6 +589,9 @@ function checkNullableUses(ast) {
 //   when the class (or an ancestor) has no `set` (`update` for `<|`).
 // - `sub *p, fn` subscribes to the cell; `sub p, …` is an error.
 // A cell's own setter (`set@p`, `set.p`) stores. On a value cell, `*n <- v` is an error.
+// The actor a set goes to, read as a call's receiver is (src/outer_reads.js, src/call_to.js).
+const receiverOf = (s) => ({ type: 'Identifier', name: s.name, ...(s.loc && { loc: s.loc }) });
+
 function lowerPointerWrites(ast) {
   const byName = new Map((ast.actors || []).filter(a => a.name).map(a => [a.name, a]));
   const classOf = (t) => {
@@ -612,24 +615,27 @@ function lowerPointerWrites(ast) {
     }
     return false;
   };
-  // A name bound to an actor (\`b = Box(0)\`, \`b Box = …\`): \`b <- v\` is its \`set\` too.
-  const actorOf = (n) => {
-    const built = n.value?.type === 'FunctionCallExpr' && !n.value.callee?.cellType ? byName.get(n.value.callee?.name) : null;
-    return classOf(n.typeNameEnc) ?? (n.typeNameEnc === undefined ? built : null);
-  };
-  const visit = (body, outer, outerTypes, outerActors = new Map()) => {
+  let held = new Map();
+  const visit = (body, outer, outerTypes) => {
     if (!Array.isArray(body)) return;
     const pointers = new Map(outer);
     const nullableTypes = new Map(outerTypes);
-    const actors = new Map(outerActors);
+    // A name bound to an actor (`b = Box(0)`, `b Box = …`): `b <- v` is its `set` too. One the
+    // actor or an enclosing one holds (\`held\`) too, unless the body binds the name to another.
+    const actors = new Map(held);
     const collect = (n) => {
       if (!n || typeof n !== 'object') return;
       if (Array.isArray(n)) { n.forEach(collect); return; }
       if (n.type === 'Assign') {
-        const cls = actorOf(n);
-        if (cls) actors.set(n.name, cls);
+        const built = n.value?.type === 'FunctionCallExpr' && !n.value.callee?.cellType ? byName.get(n.value.callee?.name) : null;
+        const cls = classOf(n.typeNameEnc) ?? (n.typeNameEnc === undefined ? built : null);
+        if (cls) actors.set(n.name, cls); else actors.delete(n.name);
       }
       if (n.type === 'RefDecl' && classOf(n.typeNameEnc)) { pointers.set(n.name, classOf(n.typeNameEnc)); nullableTypes.set(n.name, n.typeNameEnc); n.pointer = classOf(n.typeNameEnc).name; }
+      // `a *Actor = Box(0)`: a cell typed wider than its class holds the new Box as an instance,
+      // which another actor may take the place of.
+      if (n.type === 'RefDecl' && n.typeNameEnc !== undefined && !isInstance(n.typeNameEnc) && n.value?.type === 'FunctionCallExpr'
+        && byName.has(n.value.callee?.name)) n.holdsInstance = true;
       // `b = *Box(0)`: a pointer to a new Box.
       if (n.type === 'RefDecl' && n.typeNameEnc === undefined && n.value?.type === 'FunctionCallExpr'
         && n.value.callee?.cellType && byName.has(n.value.callee.name)) { pointers.set(n.name, byName.get(n.value.callee.name)); n.pointer = n.value.callee.name; }
@@ -650,7 +656,7 @@ function lowerPointerWrites(ast) {
           if (!pointers.has(s.name)) throw new Error(`'${s.name}' names a ${cls.name}, which has no '${op}', so '${s.name} ${s.updateOp || '<-'} …' has nothing to send to`);
           throw new Error(`'${s.name}' points to a ${cls.name}, which has no '${op}': repoint it with '*${s.name} ${s.updateOp || '<-'} …'`);
         }
-        return { type: 'ActorSetStatement', name: s.name, args: [{ expr: s.value, positional: true }], className: cls.name, ...(s.updateOp && { updateOp: s.updateOp }), ...(s.waits && { waits: true }), ...(s.loc && { loc: s.loc }) };
+        return { type: 'ActorSetStatement', name: s.name, receiver: receiverOf(s), args: [{ expr: s.value, positional: true }], className: cls.name, ...(s.updateOp && { updateOp: s.updateOp }), ...(s.waits && { waits: true }), ...(s.loc && { loc: s.loc }) };
       }
       if (s?.type === 'ActorSetStatement' && s.cell) {
         throw new Error(`'*${s.name} <- …' repoints a cell, so it takes one value`);
@@ -663,6 +669,7 @@ function lowerPointerWrites(ast) {
           if (!answers(cls, op)) throw new Error(`'${s.name}' names a ${cls.name}, which has no '${op}', so '${s.name} ${s.updateOp || '<-'} …' has nothing to send to`);
           s.className = cls.name;
         }
+        s.receiver ??= receiverOf(s);
       }
       if (s?.type === 'SubscribeCall') {
         const t = s.target;
@@ -686,22 +693,39 @@ function lowerPointerWrites(ast) {
     };
     walk(body, new Set());
   };
+  // The actors an actor holds by a name of its own (\`x = Box(0)\`, \`x Box = …\`): a cell that
+  // isn't a pointer, bound once.
+  const heldBy = (actor) => {
+    const out = new Map();
+    for (const v of actor?.stateVarDecls || []) {
+      if (v.isRef) continue;
+      const init = (actor.initBody || []).find(st => st.type === 'StateAssign' && st.name === v.name)?.value;
+      const built = init?.type === 'FunctionCallExpr' && !init.callee?.cellType ? byName.get(init.callee?.name) : null;
+      const cls = classOf(v.typeNameEnc) ?? (v.typeNameEnc === undefined ? built : null);
+      if (cls) out.set(v.name, cls);
+    }
+    return out;
+  };
+  const fileActor = (ast.actors || []).find(a => !a.name);
   for (const actor of ast.actors || []) {
     const state = new Map();
     const stateTypes = new Map();
-    // A file's or a class's name holding an actor, with no \`*\`: its \`set\` in every body.
-    const held = new Map();
+    // Its enclosing actors' first, outermost first, so the nearest one's name wins; then its own.
+    held = new Map();
+    for (const at of enclosingChain(ast, actor).reverse()) for (const [k, v] of heldBy(at === null ? fileActor : byName.get(at))) held.set(k, v);
+    if (actor !== fileActor) for (const [k, v] of heldBy(actor)) held.set(k, v);
     for (const v of actor.stateVarDecls || []) {
       if (v.isRef && classOf(v.typeNameEnc)) { state.set(v.name, classOf(v.typeNameEnc)); stateTypes.set(v.name, v.typeNameEnc); }
-      else if (!v.isRef && actorOf(v)) held.set(v.name, actorOf(v));
+      else held.delete(v.name);
     }
-    visit(actor.constructorBody, state, stateTypes, held);
-    visit(actor.initBody, state, stateTypes, held);
+    for (const [k, v] of heldBy(actor)) held.set(k, v);
+    visit(actor.constructorBody, state, stateTypes);
+    visit(actor.initBody, state, stateTypes);
     for (const fn of actor.functions || []) {
       const scope = new Map(state);
       const types = new Map(stateTypes);
       for (const p of fn.params || []) if (p.ref && classOf(p.typeEnc)) { scope.set(p.name, classOf(p.typeEnc)); types.set(p.name, p.typeEnc); }
-      visit(fn.body, scope, types, held);
+      visit(fn.body, scope, types);
     }
   }
 }
@@ -4589,7 +4613,9 @@ function checkAsClauses(actor) {
 function checkAsClauseMatch(targetType, actorName, actorInfo) {
   const info = actorInfo.get(actorName);
   if (!info) return; // no as clauses — normal actor construction
-  if (targetType === classEnc(actorName)) return; // identity — no cast needed
+  // The actor as it is: its own class, one among a union's members (\`One | null\`), or \`Actor\`.
+  if (targetType === classEnc(actorName)) return;
+  if (encMembers(targetType).some(m => m === classEnc(actorName) || m === 'Actor')) return;
   for (const clause of info.asClauses) {
     if (!clause.negated && clause.targetTypeEnc === targetType) return; // positive match
     if (clause.negated && clause.targetTypeEnc !== targetType) return; // negated catch-all

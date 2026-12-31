@@ -1227,6 +1227,8 @@ bv_object_pack({bv_varg, P_, T_}) -> bv_arg_vals_(P_, T_);
 %% Untagged by design: nothing (null, a void reply, no args), and a self-return.
 bv_object_pack(null) -> {[], []};
 bv_object_pack(<<"#<:>">> = V) -> {[V], []};
+%% An instance replying itself (an \`as\` of its own class): its process, as a self-return is.
+bv_object_pack(P_) when is_pid(P_) -> {[P_], []};
 bv_object_pack(V) when V =:= []; V =:= #{} -> {[], []};
 bv_object_pack(V) -> erlang:error({bv_untyped_pack, V}).
 %% A reply read where its type is known: as it came when it carries its tags (a pair, bv_re_),

@@ -1234,7 +1234,11 @@ ${subRegLines.join('\n')}
     if (receiverClass) {
       const spawnClass = receiverClass;
       // An own call gives its reply's one value: the instance ref.
-      const idVar = dotObjName ? rustSsaResolve(dotObjName) : `(${genRustExpr(expr.object, typeEnv, eCtx)})`;
+      // The reply of a call on an instance (\`o.make().get()\`, src/call_to.js \`to.reply\`): its one
+      // value, taken from the reply as packed where its code gives it packed.
+      const objCode = dotObjName ? null : genRustExpr(expr.object, typeEnv, eCtx);
+      const idVar = dotObjName ? rustSsaResolve(dotObjName)
+        : expr.to?.reply && instancePackedReplies.has(expr.object) && !isFieldRead(objCode) && !RUST_ONE_END.test(objCode) ? `BvObject::pack(&(${objCode})).one()` : `(${objCode})`;
       const method = JSON.stringify(wireOpOf(expr));
       const payload = instancePayload(expr.args, typeEnv, eCtx);
       if (spawnClass === '__self__') {
@@ -1262,17 +1266,28 @@ ${subRegLines.join('\n')}
         ? `bv_addr_to(bv_addr_str(&${rustSsaResolve(dotObjName)}))`
         : `bv_addr_to(self.state.get("${stateKey(dotObjName)}").and_then(|v| v.as_str()).unwrap_or(""))`;
       const method = JSON.stringify(wireOpOf(expr));
-      const { opExpr, tyInsert } = rustCallOp(rustArgSlots(positional, named, typeEnv, eCtx), `json!(${method})`);
-      return `{
+      const slots = rustArgSlots(positional, named, typeEnv, eCtx);
+      const { opExpr, tyInsert } = rustCallOp(slots, `json!(${method})`);
+      const send = `{
         let seq = self.send_seq.get();
         self.send_seq.set(seq + 1);
         let mut send_msg = Map::new();
         send_msg.insert("id".to_string(), json!(seq.to_string()));
         send_msg.insert("op".to_string(), ${opExpr});${rustFrom('send_msg')}
-        send_msg.insert("to".to_string(), json!(${to}));${tyInsert}
+        send_msg.insert("to".to_string(), json!(_to));${tyInsert}
         self.bv_send(Value::Object(send_msg));
         ${awaitUnlessSilent('seq.to_string()')}
     }`;
+      // A local holding one of our own instances (\`box/1\`, a handle naming one of our classes) is
+      // called in process, as the statement form calls it; any other address goes out.
+      // A call waited on (one that isn't silent or launched, as awaitUnlessSilent says).
+      const waits = awaitUnlessSilent('seq.to_string()') !== 'Value::Null';
+      const classes = isLocalInst && waits ? [...(G.ctx.actorInfo?.keys() ?? [])].map(n => n.toLowerCase()) : [];
+      const payload = slots.payload === null ? 'bv_call_in(json!([]))' : `bv_call_tagged(${slots.payload}, ${slots.ty})`;
+      // One rooted here (\`:~s\`, a singleton of ours) is delivered here (bv_held_send).
+      const rooted = isLocalInst && waits ? `if _to.starts_with(':') { self.bv_held_send(_to.clone(), ${opExpr}, ${slots.ty ? `Some(${slots.ty})` : 'None'}) } else ` : '';
+      const here = (classes.length ? `if _to.split_once('/').is_some_and(|(c, _)| ${JSON.stringify(classes)}.contains(&c)) { self.child_dispatch(&_to, ${method}, &${payload}, "", "__parent") } else ` : '') + rooted;
+      return `{ let _to: String = ${to}; ${here}${send} }`;
     }
     // Wrapped child param: dispatch through child_dispatch
     const isWrappedChild = dotObjName && G.ctx.stateVarNames.has(dotObjName) && (G.ctx.stateVarDecls?.find(d => d.name === dotObjName)?.ty === 'Anything' || (expr.object.type === 'Identifier' && !G.ctx.actorInfo.has(dotObjName) && !G.ctx.remoteInstanceVars.has(dotObjName)));
@@ -2808,8 +2823,16 @@ export function rustAskAs(a, sCtx) {
   if (spawned && spawned !== '__self__') return `bv_as_reply(${first(`self.${instDispatchAt(spawned.toLowerCase(), src)}"$as", ${arg}, "", "__parent")`)})`;
   if (G.ctx.serviceNames.has(h.name)) return rustAsSendValue(t, `self.state.get("${stateKey(h.name)}").and_then(|v| v.as_str()).unwrap_or(${JSON.stringify(G.ctx.depAddress(h.name))})`);
   if (G.ctx.remoteInstanceVars?.has(h.name)) return rustAsSendValue(t, `self.state.get("${stateKey(h.name)}").and_then(|v| v.as_str()).unwrap_or("")`);
-  const send = rustAsSendValue(t, `${src}.as_str().unwrap_or("")`);
-  return a.ask === 'either' ? `if matches!(${src}, Value::Actor(..)) { ${send} } else { ${src}.clone() }` : send;
+  // The value held: a cell's (a RefRead) by its state, any other by its local. An instance of the file's (a
+  // handle, \`one/1\`) is asked in the file; any other actor by its address, on the wire.
+  const held = h.type === 'RefRead' ? genRustExpr(h, {}) : `${src}.clone()`;
+  // A handle names its class, lowercased, before its \`/\` (child_dispatch).
+  const classes = [...(G.ctx.actorInfo?.keys() ?? [])].map(n => JSON.stringify(n.toLowerCase()));
+  const hereOf = (at) => (classes.length ? `matches!(${at}.split_once('/').map(|(c, _)| c), Some(${classes.join(' | ')}))` : 'false');
+  const ask = `{ let _at = _held.as_str().unwrap_or("").to_string(); if ${hereOf('_at')} { bv_as_reply(${first(`self.child_dispatch(&_at, "$as", ${arg}, "", "__parent")`)}) } else { ${rustAsSendValue(t, '_at')} } }`;
+  // 'either': an actor, by its address or as a handle of the file's, is asked; any other value is as it is.
+  const isActor = `(matches!(_held, Value::Actor(..)) || ${hereOf('_held.as_str().unwrap_or("")')})`;
+  return `{ let _held: Value = ${held}; ${a.ask === 'either' ? `if ${isActor} ${ask} else { _held }` : ask} }`;
 }
 
 export function spawnedClassOf(node) {

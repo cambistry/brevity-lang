@@ -416,7 +416,8 @@ function paramArg(arg, argExpr, paramType) {
 }
 
 // Branch 12: FunctionCallExpr (tracked fn inlining)
-export function handleTypedBind_FunctionCallExpr(s, typeEnv, fnDefs, I, lines) {
+// `sCtx`: the body's context, where the caller has one (a set on a flat child reads it).
+export function handleTypedBind_FunctionCallExpr(s, typeEnv, fnDefs, I, lines, sCtx) {
   const calleeName = s.value.callee?.name;
   // One that calls itself is a handler (genRustLiftedLambda), called through its value; one with
   // a rest param takes the args whole, called through its value too, never inlined by position
@@ -755,7 +756,7 @@ export function handleTypedBind_FunctionCallExpr(s, typeEnv, fnDefs, I, lines) {
           const bk = G.ctx.stateVarNames.has(bs.name) ? stateKey(bs.name) : bs.name;
           blockLines.push(`${I}    ${storeInsert(rsStore(bs.name), bk, forceJsonWrap(toJsonValue(bsVal, t)))}`);
         } else if (bs.type === 'ActorSetStatement') {
-          blockLines.push(`${I}    ${genRustActorSet(bs, typeEnv)}`);
+          blockLines.push(`${I}    ${genRustActorSet(bs, typeEnv, sCtx)}`);
         } else if (bs.type === 'ExprStatement') {
           if (bs.expr.type === 'IfExpr') {
             blockLines.push(genRustIfStatement(bs.expr, typeEnv, `${I}    `));
@@ -1172,7 +1173,7 @@ function genRustTypedBindBody(s, typeEnv, fnDefs, sCtx, I, lines, i, body, mutab
       } else if (s.value.type === 'ObjectConstructor') {
         handleTypedBind_ObjectConstructor(s, typeEnv, I, lines);
       } else if (s.value.type === 'FunctionCallExpr') {
-        handleTypedBind_FunctionCallExpr(s, typeEnv, fnDefs, I, lines);
+        handleTypedBind_FunctionCallExpr(s, typeEnv, fnDefs, I, lines, sCtx);
       } else if (s.value?.type === 'DotCallExpr' && refFieldInvocationRust(s.value.object, s.value.method)?.discipline === 'callback') {
         handleTypedBind_RefFieldCall(s, typeEnv, I, lines);
       } else if (s.value?.type === 'DotCallExpr' && (s.value.object.type === 'Identifier' || s.value.object.type === 'RefRead')
@@ -1184,8 +1185,8 @@ function genRustTypedBindBody(s, typeEnv, fnDefs, sCtx, I, lines, i, body, mutab
       } else if (s.value.type === 'DotAccessExpr' && s.value.object?.type === 'Identifier' && !!spawnedClassOf(s.value.object)) {
         // A member read on an instance is a call: bind the sole positional.
         lines.push(`${I}let ${mintRustSsa(s.name)}: ${rustType(bindTy(s))} = ${convertFromValue(`{ let _r = ${genRustExpr(s.value, typeEnv, sCtx)}; BvObject::pack(&_r)${rustOne()} }`, bindTy(s))};`);
-      } else if (s.value?.type === 'DotCallExpr' && s.value.object?.type === 'DotCallExpr') {
-        // A call on what a call replies (\`d.c.n()\`): its reply's one value.
+      } else if (s.value?.type === 'DotCallExpr' && s.value.to?.reply) {
+        // A call on what a call on an actor replies (\`d.c().n()\`, src/call_to.js \`to.reply\`): its reply's one value.
         lines.push(`${I}let ${mintRustSsa(s.name)}: ${rustType(bindTy(s))} = ${convertFromValue(`{ let _r = ${genRustExpr(s.value, typeEnv, sCtx)}; BvObject::pack(&_r)${rustOne()} }`, bindTy(s))};`);
       } else if (isStateChildCall(s.value)) {
         // Constructor-block child: dispatch through the cell's instance ref
@@ -1767,7 +1768,7 @@ function genRustAssignFnCall(s, typeEnv, sCtx, I, lines, fnDefs, body, mutableVa
         } else if (tracked) {
           // A local function's call: its body inlined, as a typed bind's is.
           const t = knownTy(rustNameTy(s));
-          handleTypedBind_FunctionCallExpr(boundAs({ ...s, typeNameEnc: t }, t), typeEnv, fnDefs, I, lines);
+          handleTypedBind_FunctionCallExpr(boundAs({ ...s, typeNameEnc: t }, t), typeEnv, fnDefs, I, lines, sCtx);
         } else {
           // Normal function call in Assign
           const knownType = rustNameTy(s);
@@ -1927,7 +1928,9 @@ function genRustActorSet(s, typeEnv, sCtx) {
   // here (rust-a-set-of-several-values-on-a-file-s-held-actor-has-no-dispatch).
   if (!isFlatChild && !isInstance && !s.className) throw new Error(`internal: rust has no dispatch for a set on '${s.name}'`);
   const wireOp = s.updateOp === '<|' ? '$update' : '$set';
-  const held = () => genRustExpr({ type: G.ctx.refNames?.has(s.name) || G.ctx.stateVarNames.has(s.name) ? 'RefRead' : 'Identifier', name: s.name }, typeEnv);
+  // The actor the name holds, read as a call's receiver is (\`receiver\`, src/validate.js).
+  if (!s.receiver) throw new Error('internal: a set reached rust codegen with no receiver');
+  const held = () => genRustExpr(G.ctx.refNames?.has(s.name) || G.ctx.stateVarNames.has(s.name) ? { ...s.receiver, type: 'RefRead' } : s.receiver, typeEnv);
   // Its args as a call's message holds them, tagged (bv_call_in).
   const dispatch = (payload0) => { const payload = `&bv_call_in((${payload0.replace(/^&/, '')}).clone())`; return isFlatChild
     ? `self.child_${sCtx.childActorRefs.get(s.name).toLowerCase()}_dispatch("${wireOp}", ${payload}, "", "__parent")`
@@ -2213,8 +2216,10 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
         const pv = `_pv_${G.ctx.fnTempCounter++}`;
         lines.push(`${I}let ${pv}: Value = ${genRustExpr(s.value, typeEnv)};`);
         lines.push(`${I}${storeInsert(rsStore(s.name), s.name, pv)}`);
-      } else if (s.value?.type === 'FunctionCallExpr' && s.value.callee?.type === 'Identifier' && G.ctx.actorInfo.has(s.value.callee.name)) {
-        // Child actor ref — track mapping, call init if needed
+      } else if (s.value?.type === 'FunctionCallExpr' && s.value.callee?.type === 'Identifier' && G.ctx.actorInfo.has(s.value.callee.name)
+ && !s.holdsInstance) {
+        // Child actor ref — track mapping, call init if needed. A cell typed wider than its
+        // class (\`a *Actor = @Base(4)\`, holdsInstance) holds an instance, below.
         sCtx.childActorRefs.set(s.name, s.value.callee.name);
         const actorName = s.value.callee.name;
         if (s.value.args.length > 0) {

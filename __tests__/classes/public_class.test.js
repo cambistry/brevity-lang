@@ -87,7 +87,7 @@ const script = String.raw`
   @localPair = {
     b = Box()
     (a, k) = b.pair()
-    v Integer = (a as Box).get()
+    v Integer = a.get()
     return (v, k)
   }
 

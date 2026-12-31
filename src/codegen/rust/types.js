@@ -334,6 +334,10 @@ impl BvObject {
         if let Some(obj) = payload.as_object() {
             return BvObject { positional: vec![], named: BvNamed::of(Some(payload)) };
         }
+        // Untagged by design: a self-return (\`#<:>\`), its one value.
+        if matches!(payload, Value::Actor(h, _) if h == "#<:>") {
+            return BvObject { positional: vec![payload.clone()], named: BvNamed::new() };
+        }
         BvObject::empty()
     }
     // Its tags, as a list: each positional value's, then its named ones' (when it has any),

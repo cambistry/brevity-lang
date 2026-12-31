@@ -144,7 +144,7 @@ describe("a cell's and a param's wire tag", () => {
 
   it("is a construction's reply's, the new actor", () => {
     const made = functionIn(tree, '@made').body.find(s => s.type === 'Assign').value;
-    expect(printContract(made)).toBe('Made() to static Made op $new, args tagged "Integer", replies tagged "Made"');
+    expect(printContract(made)).toBe('Made() to static Made op $new, args tagged "Integer", replies tagged ":~Made"');
   });
 
   it("is a coercion's, held as a cell", () => {
@@ -312,7 +312,7 @@ describe('an arg held as what it is', () => {
       'tagged ["%f",{"args":["Integer"],"re":["Integer"],"writes":false}], held as a function (Integer) -> (Integer)',
       'k: tagged "Blob", held as a Blob',
       'tagged "Integer"',
-      'k: tagged "Box", held as an actor',
+      'k: tagged ":~Box", held as an actor',
       'tagged ["%f",{"args":["Integer"],"re":["Integer"],"writes":false}], held as a function value (Integer) -> (Integer)',
       'k: tagged "Integer"',
     ]);

@@ -141,7 +141,7 @@ export function genWholeValue(ctx, expr) {
 }
 
 // Code that sends to an actor and gives back the reply's promise.
-export const isSendCode = code => /^this\.#(childSend|send|_sendHeld)\(/.test(code);
+export const isSendCode = code => /^this\.#(childSend|childSendChain|send|_sendHeld)\(/.test(code);
 const awaitSendValue = (code, name) => `BvObject.one(BvObject.pack(await ${code}), ${JSON.stringify(name)})`;
 
 // An own call's args' tags (src/slot_tags.js \`argTags\`), as a function of the args as made
@@ -1310,7 +1310,9 @@ export function genExpr(ctx, expr) {
       // A constructor-block child lives in a field, not a local (state names
       // take precedence, as for any identifier).
       // A call replying the actor (\`mk().get()\`): its reply's one value.
+      // The reply of a call on an actor (\`o.make().get()\`, src/call_to.js \`to.reply\`): waited for, its one value.
       const resolved = expr.object.type === 'FunctionCallExpr' ? `BvObject.one(${genExpr(ctx, expr.object)})`
+        : expr.to?.reply ? awaitSendValue(genExpr(ctx, expr.object), '_')
         : !objName || outsideOrBase(ctx, expr.object) ? genExpr(ctx, expr.object)
         : ctx.stateVarNames.has(objName)
         ? `this.#${stateKey(objName)}`

@@ -1,4 +1,4 @@
-import { receiverClassesBy } from './receiver_classes.js';
+import { receiverClassesBy, classEncIn } from './receiver_classes.js';
 import { isShapeEnc, allTuples, typedTy, slotTy, nameTy, valueTy, bindTy } from './shape_holds.js';
 import { wireDefault } from './type_defaults.js';
 // `as T` renders a value as T or fails. This pass runs last in validate and turns
@@ -112,6 +112,7 @@ export function lowerAs(ast) {
   const members_ = new Set((ast.dependencies || []).flatMap(d => (d.destructures || []).map(m => m.local || m.alias || m.name || m)));
   // An instance of a class here or of a dependency's (\`f = mk()\`, mk replying a \`File\`).
   const heldActor = (t) => isInstance(t) || !!ast.dependencyTypes?.has(t);
+  const mayHoldActor = (t) => t !== undefined && t !== null && members(t).some(m => heldActor(m) || m === 'Actor');
   const actorish = new Set();
   const localChildren = new Set();
   let seq = 0;
@@ -205,6 +206,10 @@ export function lowerAs(ast) {
     if (t === undefined || t === 'Anything' || isShapeEnc(t)) return null;
     const held = localTypes.get(e.name) ?? e.ty ?? env.get(e.name) ?? actorCells.get(e.name);
     if (held !== undefined && held !== 'Anything' && covers(t, held)) return null;
+    // \`Actor\` holds any actor as it is.
+    if (t === 'Actor' && (heldActor(held) || held === 'Actor' || isActorSource(e) || localChildren.has(e.name))) return null;
+    // A union with an actor among its members (\`One | Text\`): asked when the value is one as it runs.
+    if (isUnion(held) && mayHoldActor(held) && !members(held).every(m => m === null || heldActor(m) || m === 'Actor')) return 'either';
     if (isActorSource(e) || localChildren.has(e.name) || heldActor(held) || held === 'Actor' || !!ast.remoteClassNames?.has(held)) return 'actor';
     return held === 'Anything' && e.type === 'Identifier' ? 'either' : null;
   };
@@ -355,10 +360,14 @@ export function lowerAs(ast) {
     fn.body[fn.body.length - 1] = { type: 'Reply', fields: [{ positional: true, expr }] };
   };
 
-  // A call replying an actor, its value taken as a type of another kind (`t Text = open(…)`):
-  // the actor is asked for it.
-  const asksActor = (e, t) => e?.type === 'FunctionCallExpr' && !isCtorCall(e) && t !== undefined && t !== 'Anything' && !isShapeEnc(t)
-    && ((held) => heldActor(held) && t !== held)(e.ty ?? valueTy(e));
+  // A call, or an \`if\`, that may reply an actor (\`One\`, \`One | Text\`), its value taken as a type of
+  // another kind (\`t Text = open(…)\`): the actor is asked for it. A function's, an instance's or
+  // another actor's call, and an \`if\` whose branches may give one.
+  const ASKS = new Set(['FunctionCallExpr', 'DotCallExpr', 'IfExpr']);
+  const asksActor = (e, t) => ASKS.has(e?.type) && !isCtorCall(e) && t !== undefined && t !== 'Anything' && !isShapeEnc(t)
+    && ((held) => mayHoldActor(held) && !covers(t, held) && t !== held)(e.ty ?? valueTy(e));
+  // Whether the value bound from a call that may reply an actor is wholly one: then it's asked as one.
+  const wholly = (e) => heldActor(e.ty ?? valueTy(e));
 
   const lowerField = (f, env, pre) => {
     if (f.selfReturn || f.spread || f.typeEnc === undefined) return;
@@ -375,7 +384,7 @@ export function lowerAs(ast) {
     if (asksActor(source, f.typeEnc)) {
       const actor = raw('v');
       pre.push(assign(actor, source));
-      actorish.add(actor);
+      if (wholly(source)) actorish.add(actor);
       const name = raw('v');
       lowerStatement(typedAssign(name, f.typeEnc, local(actor)), env, pre);
       put(local(name));
@@ -542,7 +551,7 @@ export function lowerAs(ast) {
       visit(s.value, env);
       const name = raw(s.name);
       lowerStatement(assign(name, s.value), env, out);
-      actorish.add(name);
+      if (wholly(s.value)) actorish.add(name);
       lowerStatement(copyBind(s, { value: local(name) }), env, out);
       return;
     }
@@ -1125,6 +1134,34 @@ export function lowerAs(ast) {
     }
   };
   settle(ast.actors);
+  answerOwnClasses(ast);
+}
+
+// An actor asked for its own class, or one it descends from (\`b @Box = a\`, \`a as @Box\`, \`a\` held as
+// an Actor), answers it with itself: an \`as C = () -> self\` clause, written here for each class a
+// bind asks for, on that class and each that descends from it.
+function answerOwnClasses(ast) {
+  const asked = new Set();
+  const seen = new Set();
+  const collect = (n) => {
+    if (!n || typeof n !== 'object' || seen.has(n)) return;
+    seen.add(n);
+    if (n.type === 'AsExpr' && n.ask && isInstance(n.typeNameEnc) && ownPath(n.typeNameEnc)) asked.add(n.typeNameEnc);
+    for (const k of Object.keys(n)) if (k !== 'loc') collect(n[k]);
+  };
+  collect(ast.actors);
+  if (!asked.size) return;
+  const byName = new Map((ast.actors || []).filter(a => a.name).map(a => [a.name, a]));
+  for (const a of ast.actors || []) {
+    if (!a.name) continue;
+    const lineage = [];
+    for (let c = a, guard = new Set(); c && !guard.has(c); guard.add(c), c = byName.get(c.supertypes?.[0]?.supertype)) lineage.push(classEncIn(ast, c.name));
+    for (const t of lineage) {
+      if (!asked.has(t) || (a.asClauses || []).some(c => !c.negated && c.targetTypeEnc === t)) continue;
+      // Typed as the typer types a clause written so (src/typing.js): its value the actor itself.
+      (a.asClauses ??= []).push(typed({ type: 'AsClause', negated: false, expr: typed({ type: 'SelfValue' }, 'Actor'), targetTypeEnc: t }, t));
+    }
+  }
 }
 
 const sameTy = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b);

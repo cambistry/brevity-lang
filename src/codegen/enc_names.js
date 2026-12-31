@@ -7,7 +7,7 @@ import { ownPath, ownNames, isInstance, show, members, isList, isFn, fnSignature
 import { PUBLIC_CLASS_SUFFIX } from '../subclass.js';
 import { _addr_quote as quote, _addr_split } from './wire_tokens.js';
 import { publicLabel } from '../singleton_classes.js';
-import { makerTag } from '../actor_values.js';
+import { makerTag, expectedTag } from '../actor_values.js';
 import { renderType } from '../type_tree.js';
 import { collapse } from '../typing.js';
 
@@ -102,7 +102,9 @@ export function typeTag(ctx, t) {
   const cls = classNameOf(t);
   const node = typeof t === 'string' && ctx.program?.actors?.find(a => a.name === (cls ?? t));
   if (node && (publicLabel(node) ?? node.singletonOf)) return '*';
-  if (cls && isInstance(t)) return cls;
+  // An actor of one of the file's classes, by its maker's address (\`:~D\`), as a param of the class
+  // expects it (paramTag) and the wire carries it.
+  if (cls && isInstance(t)) return expectedTag(cls, ctx.program?.actors);
   // An actor of a dependency's class is tagged with the class's address
   // (`./thing`, `./svc:Counter`), never the local name it is bound to.
   if (typeof t === 'string' && !t.startsWith(':') && ownPath(t) === null && !SCALARS.has(t)) return t.replace(/:\*$/, '');

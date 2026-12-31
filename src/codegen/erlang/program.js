@@ -233,6 +233,9 @@ function makeErlFnRet(ctx, fields, typeEnv, replyCtx) {
 function forwardedSplat(ctx, code, fwd) {
   return forwardedTuple(ctx, code, fwd);
 }
+// A forwarded reply of one value, tagged, is that value, as any reply of one value is
+// (notes/wire-one-slot-inside-2026-12-10.md): a caller here reads it so.
+const forwardedReply = (fwd, tuple) => ((fwd || []).length === 1 && fwd[0].positional ? `bv_object_one(${tuple})` : tuple);
 // The same Tuple, bound.
 function forwardedTuple(ctx, code, fwd) {
   const at = (v) => v;
@@ -268,7 +271,7 @@ function makeErlDispatchRet(ctx, fields, typeEnv, replyCtx) {
     // Tagged as the call's reply (src/call_types.js markForwardedReplies): statically, or, where a
     // slot's tag is its value's, as the reply came.
     const ty = genTyBody(ctx, fields, typeEnv, replyCtx);
-    return ty ? `{ok, ${forwardedSplat(ctx, code, spread.forwardFields)}, ${ty}}` : forwardedRet(code);
+    return ty ? `{ok, ${forwardedReply(spread.forwardFields, forwardedSplat(ctx, code, spread.forwardFields))}, ${ty}}` : forwardedRet(code);
   }
   if (spread) return `begin {ReB_, TyB_} = bv_splat_reply_(${genSpreadTuple(ctx, fields, replyCtx)}), {ok, ReB_, TyB_} end`;
   if (fields[0]?.selfReturn) return `{ok, ${genReplyBody(ctx, fields, typeEnv, replyCtx)}, null}`;
@@ -960,8 +963,8 @@ function genPublicFnBody(ctx, fn, { skipTypeCheck = false, hasOverloads = false,
         spreadTuple = forwardedTuple(ctx, sn, spreadField.forwardFields);
       }
       // The tuple as held, its pair: its entries are made where the reply leaves (bv_out_).
-      replyExpr = spreadTuple;
       tyExpr = genTyBody(ctx, reply.fields, typeEnv, replyCtx);
+      replyExpr = tyExpr && !restVars.has(spreadField.name) ? forwardedReply(spreadField.forwardFields, spreadTuple) : spreadTuple;
     } else {
       replyExpr = genReplyBody(ctx, reply.fields, typeEnv, replyCtx);
       // Bound to \`Re\`, as held, before its tag (replyBlock below).
@@ -1492,7 +1495,7 @@ function genChildActorCode(ctx, actors) {
       const selector = selectorOf(node);
       const isInstance = !node.membersOf && !node.singletonOf;
       const initCall = [
-        ...(node.singletonOf && !node.membersOf ? [`bv_scope_under_(${erlString(selfAddress(publicLabel(node) ?? node.singletonOf))})`] : []),
+        ...(node.singletonOf ? [`bv_scope_under_(${erlString(selfAddress(publicLabel(node) ?? node.singletonOf))})`] : []),
         ...(isInstance ? [`bv_birth_ask_(${blockNode ? erlString(quoteToken(selector)) : 'none'}, ${!!(blockNode && node.remoteLayers?.length)})`] : []),
         ...(baseBlock ? [`bv_extend_self_(${erlString(wireLabel(baseBlock.singletonOf))})`] : []),
         ...(blockNode?.remoteBase ? ['bv_extend_remote_()'] : []),

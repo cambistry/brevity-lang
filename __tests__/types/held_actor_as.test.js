@@ -79,6 +79,47 @@ describe('a typed bind of a name that may hold an actor', () => {
     holder = Holder()
     @inClass = (v Anything) -> holder.f(v)
     @checkedInClass = (v Anything) -> ...holder.g(v)
+
+    c *Anything = One()
+    @cell = {
+      w Integer = c
+      return w + 1
+    }
+    @union = (b Boolean) -> {
+      o One | Text = if (b) One() else "x"
+      t Text = o
+      return t
+    }
+    @lambda = {
+      f = (v Anything) -> {
+        w Integer = v
+        return w + 1
+      }
+      return f(One())
+    }
+
+    K = () -> *{
+      u *One | Text = One()
+      @ucell = {
+        w Text = u
+        return w
+      }
+    }
+    k = K()
+    @classCell = { return k.ucell() }
+    uc *One | Text = One()
+    @fileCell = {
+      w Text = uc
+      return w
+    }
+    @Base = (n Integer) -> *{
+      @get = () -> { return n }
+    }
+    @narrowedLocal = {
+      a *Actor = @Base(4)
+      b @Base = a
+      return b.get()
+    }
   `;
 
   it('a child, and an instance made here: asked', async () => {
@@ -132,6 +173,31 @@ describe('a typed bind of a name that may hold an actor', () => {
       { output: { id: '2', re: 6, ty: 'Integer', to: 'c' } },
       { input: { id: '3', op: { valueAnything: 'x' }, ty: 'Text', fr: 'c' } },
       { output: { id: '3', ex: { valueAnything: 'as Integer: got Text' }, to: 'c' } },
+    );
+  });
+
+  // An instance of the file's is asked in the file, wherever it's held: never on the wire.
+  it('held in a cell, a union, or a lambda\'s Anything param: an actor asked, a value checked', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'cell', fr: 'c' } },
+      { output: { id: '1', re: 2, ty: 'Integer', to: 'c' } },
+      { input: { id: '2', op: { union: true }, ty: 'Boolean', fr: 'c' } },
+      { output: { id: '2', re: 'one', ty: 'Text', to: 'c' } },
+      { input: { id: '3', op: { union: false }, ty: 'Boolean', fr: 'c' } },
+      { output: { id: '3', re: 'x', ty: 'Text', to: 'c' } },
+      { input: { id: '4', op: 'lambda', fr: 'c' } },
+      { output: { id: '4', re: 2, ty: 'Integer', to: 'c' } },
+    );
+  });
+
+  it('held in a union cell, a class\'s or the file\'s, or a body\'s Actor cell: asked', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'classCell', fr: 'c' } },
+      { output: { id: '1', re: 'one', ty: 'Text', to: 'c' } },
+      { input: { id: '2', op: 'fileCell', fr: 'c' } },
+      { output: { id: '2', re: 'one', ty: 'Text', to: 'c' } },
+      { input: { id: '3', op: 'narrowedLocal', fr: 'c' } },
+      { output: { id: '3', re: 4, ty: 'Integer', to: 'c' } },
     );
   });
 });

@@ -199,6 +199,14 @@ const classes = `
     rd = () : Text -> mkOne()
     rn = () : (t: Text) -> (t: mkOne())
     @valueTyped = { return rd() }
+    ri = (b Boolean) : Text -> if (b) mkOne() else "x"
+    Maker = () -> *{ @make = { return One() } }
+    rm = () : Text -> {
+      k = Maker()
+      return k.make()
+    }
+    @viaIf = (b Boolean) -> ri(b)
+    @viaInstance = { return rm() }
     @valueNamed = { return ...rn() }
     @valueInMap = { return List.map([1], (i Integer) : Text -> mkOne()) }
 `;
@@ -277,6 +285,17 @@ describe('as clauses', () => {
       { output: { id: '2', re: { t: 'one' }, ty: { t: 'Text' }, to: 'c' } },
       { input: { id: '3', op: 'valueInMap', fr: 'c' } },
       { output: { id: '3', re: 'one', ty: ['%t', 'List', 'Text'], to: 'c' } },
+    );
+  });
+
+  it("a declared reply over an if's branches, or an instance's call, that may be an instance: asked", async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: { viaIf: true }, ty: 'Boolean', fr: 'c' } },
+      { output: { id: '1', re: 'one', ty: 'Text', to: 'c' } },
+      { input: { id: '2', op: { viaIf: false }, ty: 'Boolean', fr: 'c' } },
+      { output: { id: '2', re: 'x', ty: 'Text', to: 'c' } },
+      { input: { id: '3', op: 'viaInstance', fr: 'c' } },
+      { output: { id: '3', re: 'one', ty: 'Text', to: 'c' } },
     );
   });
 

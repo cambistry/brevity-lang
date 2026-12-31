@@ -18,6 +18,32 @@ describe('a send to a value coerced to a shape', () => {
       a Actor = @Box(1)
       return (a as @Box).who()
     }
+    @bound = {
+      a Actor = @Box(2)
+      b = a as @Box
+      return b.get()
+    }
+    @typed = {
+      a Actor = @Box(3)
+      b @Box = a
+      return b.get()
+    }
+    @build = {
+      k Actor = pass(@Box)
+      m = (k as @Box)(7)
+      return m.get()
+    }
+    @singleton = {
+      y = pass(s)
+      x = y as { get () -> (Integer) }
+      return x.get() + 1
+    }
+    @unboxed = {
+      a = @Box(4)
+      t Actor = a
+      b @Box = t
+      return b.get()
+    }
     @toInterface = {
       y = pass(@Box(5))
       x = y as { get () -> (Integer) }
@@ -34,6 +60,22 @@ describe('a send to a value coerced to a shape', () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'toClass', fr: 'c' } },
       { output: { id: '1', re: 'box', ty: 'Text', to: 'c' } },
+    );
+  });
+
+  // An actor answers \`as\` its own class with itself; bound to \`Actor\`, it's bound as it is.
+  it('to a class, bound: the instance itself', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'bound', fr: 'c' } },
+      { output: { id: '1', re: 2, ty: 'Integer', to: 'c' } },
+      { input: { id: '2', op: 'typed', fr: 'c' } },
+      { output: { id: '2', re: 3, ty: 'Integer', to: 'c' } },
+      { input: { id: '3', op: 'unboxed', fr: 'c' } },
+      { output: { id: '3', re: 4, ty: 'Integer', to: 'c' } },
+      { input: { id: '4', op: 'build', fr: 'c' } },
+      { output: { id: '4', re: 7, ty: 'Integer', to: 'c' } },
+      { input: { id: '5', op: 'singleton', fr: 'c' } },
+      { output: { id: '5', re: 6, ty: 'Integer', to: 'c' } },
     );
   });
 

@@ -31,7 +31,6 @@ import { settleDeclines } from './declines.js';
 import { resolveSuperclassChain } from './subclass.js';
 
 // The cells a setter is synthesized for: values, and references to Self.
-const PROTECTED_SETTER_TYPES = new Set(['Integer', 'Text', 'Boolean', 'List', 'Decimal']);
 // `new` names only a singleton's constructor (notes/class-singleton-forms-2026-11-13.md).
 const isActorKw = (t) => t?.type === 'IDENT' && t.value === 'actor';
 // DI is declared with `use` (notes/use-di-2026-11-17.md).
@@ -7200,11 +7199,11 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       }
     }
     // A protected cell is set by `{op: [[v], "$set"], to: ":~val"}`, from inside
-    // only: the arm `set.val`, as a public one's is `set@val`. Same cells as get
-    // one (notes/at-sigil-internal-and-quoted-names-2026-11-12.md).
+    // only: the arm `set.val`, as a public one's is `set@val`. Every one, whatever its type: code
+    // inside the actor, a class declared in it included, writes any of its cells
+    // (notes/at-sigil-internal-and-quoted-names-2026-11-12.md).
     for (const stmt of constructorBody) {
       if (stmt.type !== 'RefDecl' || /^[@#]/.test(stmt.name) || typeof stmt.typeName !== 'string') continue;
-      if (!PROTECTED_SETTER_TYPES.has(stmt.typeName) && !stmt.typeName.split('|').some(m => m.trim() === 'class')) continue;
       if (functions.some(f => f.name === 'set.' + stmt.name)) continue;
       functions.push(AST.functionDecl('set.' + stmt.name,
         [{ name: '_v', type: stmt.typeName, positional: true }],

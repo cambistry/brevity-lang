@@ -133,6 +133,12 @@ export function printContract(node) {
       return `${node.objectName}.${node.fieldName} <- tagged ${printSlotTag({ positional: true, slotTag: node.slotTag })}`;
     case 'SetStatement':
       return `${node.name}${node.soleValue ? ' sole value' : ''}`;
+    // A cell declared: its name, and \`holds an instance\` when it's typed wider than the class it's given.
+    case 'RefDecl':
+      return `${node.name}${node.holdsInstance ? ' holds an instance' : ''}`;
+    // A set on a held actor: the actor it goes to, read as its receiver is, and the class it's of.
+    case 'ActorSetStatement':
+      return `${node.name} <- the actor ${node.receiver ? printContract(node.receiver) : '(none)'}${node.className ? `, a ${node.className}` : ''}`;
     // An \`if\` as a value: its type, and \`tuple\` when each branch's value is its whole reply.
     case 'IfExpr':
       return `if ${show(node.ty)}${node.tuple ? ' tuple' : ''}`;
@@ -168,7 +174,7 @@ const sentTo = (n) => {
   const where = to.kind === 'self' ? `self${to.name ? ` ${to.name}` : ''}${to.late ? ' late' : ''}`
     : to.kind === 'static' ? `static ${to.actor ?? (to.wire !== undefined ? to.wire : `${to.name} in ${to.owner ?? '(file)'}, ${to.base ? 'base' : `${to.up} up`}`)}`
     : `value ${to.name ?? '(expression)'}${to.path?.length ? ` ${to.path.join(' ')}` : ''}`;
-  return ` to ${where}${to.entry ? ' entry' : ''}${to.held ? ' held' : ''}${n.op === undefined ? '' : ` op ${n.op}`}`;
+  return ` to ${where}${to.reply ? ' reply' : ''}${to.entry ? ' entry' : ''}${to.held ? ' held' : ''}${n.op === undefined ? '' : ` op ${n.op}`}`;
 };
 
 // What a call replies: its shape (its positional count, then its named fields), or that it may

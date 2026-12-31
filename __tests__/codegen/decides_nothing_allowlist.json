@@ -106,7 +106,7 @@
   {"file":"src/codegen/erlang/program.js","fn":"genChildActorCode","kind":"read:inheritedInit","n":1,"ticket":"the-tree-fields-codegen-reads-are-each-decided"},
   {"file":"src/codegen/erlang/program.js","fn":"genChildActorCode","kind":"read:inheritedParams","n":1,"ticket":"the-tree-fields-codegen-reads-are-each-decided"},
   {"file":"src/codegen/erlang/program.js","fn":"genChildActorCode","kind":"read:inheritedState","n":1,"ticket":"the-tree-fields-codegen-reads-are-each-decided"},
-  {"file":"src/codegen/erlang/program.js","fn":"genChildActorCode","kind":"read:membersOf","n":4,"ticket":"the-tree-fields-codegen-reads-are-each-decided"},
+  {"file":"src/codegen/erlang/program.js","fn":"genChildActorCode","kind":"read:membersOf","n":3,"ticket":"the-tree-fields-codegen-reads-are-each-decided"},
   {"file":"src/codegen/erlang/program.js","fn":"genChildActorCode","kind":"read:remoteBase","n":1,"ticket":"the-tree-fields-codegen-reads-are-each-decided"},
   {"file":"src/codegen/erlang/program.js","fn":"genChildActorCode","kind":"read:remoteLayers","n":1,"ticket":"the-tree-fields-codegen-reads-are-each-decided"},
   {"file":"src/codegen/erlang/program.js","fn":"genChildActorCode","kind":"read:singletonOf","n":7,"ticket":"the-tree-fields-codegen-reads-are-each-decided"},

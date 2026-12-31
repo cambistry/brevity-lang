@@ -24,6 +24,9 @@
 //                                            dependency constructed or a member it destructures
 //       { kind: 'value', name?, path }       an address held in a value: a param, a local, a cell, a
 //                                            function value, an instance (`path`, member tokens under it)
+//       { kind: 'value', path, reply: true } the address a call on an actor replies, its receiver
+//                                            (`o.make().get()`, `Doc.body().inner_html()`): that
+//                                            reply waited for, its one value
 //   op  the op: the function's wire label (`~two`, `get`), `$new` for a construction; none for a
 //       function value called, whose value is the op as well as the address.
 //
@@ -165,6 +168,8 @@ export function lowerCallAddresses(ast) {
     const b = isName(o) ? o.binding : null;
     if (!call.to) call.to = { kind: 'value', ...(isName(o) ? { name: o.name } : {}), path: [] };
     if (call.op === undefined) call.op = memberOp(call.method);
+    // Its receiver a message to an actor (a member call with an address): the reply's one value.
+    if (o?.type === 'DotCallExpr' && o.to && call.to.kind === 'value') call.to.reply = true;
     if (call.to.kind !== 'value' || call.to.path?.length || call.to.entry || call.to.held) return;
     // A class called on (its class block's members), or a singleton, by the cell that holds it.
     const actor = b?.kind === 'class' && isActorDecl(b.decl) ? b.decl.name

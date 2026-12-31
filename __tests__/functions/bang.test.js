@@ -121,6 +121,7 @@ describe('! functions — runtime', () => {
       acc <- acc + i
       return self
     }
+    @forwarded! = (i Integer) -> { return @explicit!(i) }
 
     @take! = {
       v Integer = acc
@@ -397,6 +398,14 @@ describe('! functions — runtime', () => {
   it('! function — return paths — `return self` returns self, even when it is the only path', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: { 'explicit!': 5 }, 'ty': 'Integer', fr: 'c' } },
+      { output: { id: '1', re: '#<:>', ty: '*', to: 'c' } },
+    );
+  });
+
+  // A writer's reply that is the actor itself, forwarded by another writer: the actor.
+  it("! function — return paths — another writer's self, forwarded, is self", async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: { 'forwarded!': 5 }, 'ty': 'Integer', fr: 'c' } },
       { output: { id: '1', re: '#<:>', ty: '*', to: 'c' } },
     );
   });
