@@ -126,3 +126,35 @@ rust's matcher lets an Integer into the Decimal clause.
 1. The clause `firstSure` chose is the call's in the lowered tree, read by every target (no target's own
    matcher deciding a call the compiler settled): `var(2)` and `nested` reply "integer" on rust.
 2. Both in `overload_literal.test.js`, every target.
+
+## Done again (2026-12-31)
+
+A fixup of this child's commit on `t/the-targets-agree`.
+
+1. **The clause is the call's, in the tree.** `src/validate.js` numbers each clause of an overload in its
+   actor, in order (`FunctionDecl.overloadClause`), and a call whose clause `firstSure` chose names it
+   (`FunctionCallExpr.overloadClause`); both in the tree's contract (src/tree_contract.js), shown by
+   `printContract` (`, clause 1`). Every target runs the named clause, in the file and in a class,
+   its matcher used only for a call that names none:
+   - js: the call's `_cl` on its in-process message (`#selfSend`); an overload's arm takes it from `__self`.
+   - erlang: `{bv_cl, K, Args}` to `self_send`/`<class>_self_send`, put on the message under an atom no
+     wire message can hold; `clauseNamed` runs that clause's function, for the file's chain and a class's.
+   - rust: `self_send_cl` puts `_cl` on the in-process message (the arm's guard reads it from `__self`);
+     a class's call sets `call_clause`, which the chosen arm takes and clears.
+   That's three per-target readings of the one decision, none deciding.
+2. **An arg of Anything is never sure to fit a narrower clause** (`argFit`): such a call names none, and
+   its value picks the clause as it runs. Without it, `held(v)` of `(v Anything)` would have named the
+   Text clause and sent a Box there.
+3. **Tests:** `overload_literal.test.js` has `@value`, `@nested` and a class's `@inClass`; the front test
+   has the clause numbers, `@value`/`@nested` naming clause 1 and `@maybe` naming none.
+
+### Probed
+
+| What | js | erlang | rust |
+|---|---|---|---|
+| `{ value: 2 }`, `first(n)` | integer | integer | integer (decimal before) |
+| `nested`, `first(List.size([1, 2]))` | integer | integer | integer (decimal before) |
+| a class's `pick(List.size(…)), pick(2)` | integer, decimal | integer, decimal | integer, decimal (decimal, decimal before) |
+| `overload_literal`, four targets | 20 passed | | |
+| front | 6026 passed | | |
+| js project | 5133 passed | | |
