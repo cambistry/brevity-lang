@@ -2,5 +2,4 @@ a-function-value-reaches-the-function-it-names
 a-dynamic-value-is-read-by-what-it-is
 a-held-actor-is-reached-wherever-it-is-held
 every-name-and-call-has-its-type-the-rest
-a-tuple-bound-to-a-union-name-is-refused-only-as-it-runs
 a-value-that-doesn-t-fit-is-refused-as-it-compiles
