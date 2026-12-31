@@ -9,3 +9,4 @@ js-text-of-an-integer-compiles-and-throws-at-runtime
 plover-callback-on-rust-times-out-under-the-full-run
 a-file-or-class-name-with-no-star-can-be-written
 fix-a-file-binding-written-in-an-if-block-is-refused
+an-event-handler-can-t-write-a-public-cell
