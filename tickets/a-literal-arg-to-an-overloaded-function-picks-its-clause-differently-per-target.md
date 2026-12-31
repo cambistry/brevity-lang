@@ -62,3 +62,36 @@ Expect: `@file` replies `"box"`.
 - `an-overload-of-text-against-an-actor-type-fails`
 
 Each holds its own history. Title before the merge: _Fix: a literal arg to an overloaded function picks its clause differently per target_.
+
+## Decision
+
+The first clause that takes the literal, by its own type or by widening: clauses are a match
+sequence, "tried in order, the first that takes the call runs. Nothing about a clause's shape changes
+that" (the user, 2026-12-06; notes/values-in-params-2026-12-04.md). A literal's own type first,
+wherever its clause stands, would order clauses by their shape.
+
+## Done
+
+On `t/the-targets-agree`, commit ebaeb0f12.
+
+- `src/validate.js`: a clause's fit judges a literal arg as it widens (`argFit`, `acceptsArg` with the
+  literal). `checkOwnCall` takes, for an overload, the first clause its args certainly fit after only
+  those they certainly don't (`firstSure`), and checks and widens its literals against it
+  (`checkClauseTypes`, `widenLiteral`). Where an earlier clause might fit, the call's values choose, as
+  before.
+- `src/codegen/enc_names.js` `typeTag`: an actor of one of the program's classes is tagged with its
+  maker's address (`:~Box`), as `paramTag` expects it. It was the bare class name, which no clause of
+  that class matched: the `held(top)` case.
+- Tests: `__tests__/functions/overload_literal.test.js` (every target) and
+  `__tests__/front/functions/overload_literal.front.test.js` (the args' tags).
+
+### Probed
+
+| Case | Without | With |
+|---|---|---|
+| front, `first(2)`, `kind(2)` args' tags | `"Integer"`, `"Integer"` | `"Decimal"`, `"Decimal"` |
+| `first(2), kind(2), own(2), kind("a")`, js, erlang, rust, browser | — | `decimal, decimal, integer, text` on each |
+| `held(top)`, js and erlang, the tag fix alone missing | `ex: { actor: "error" }` | `"box"` |
+| `held(top)`, rust, browser | — | `"box"` |
+
+js 5104 passed with the change.
