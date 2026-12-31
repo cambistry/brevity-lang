@@ -46,7 +46,7 @@ describe('Q1: reactive element wire encoding', () => {
     await expectEmission(script,
       { input: { id: '1', op: 'create', fr: 'c' } },
       { output: expect.objectContaining({
-        op: { $new: { children: ['click me'], style: '#<main:create:@0>' } },
+        op: { $new: { children: 'click me', style: '#<main:create:@0>' } },
         to: 'HTML:div',
       }) },
     );
@@ -60,7 +60,7 @@ describe('Q1: reactive element wire encoding', () => {
     await expectEmission(script,
       { input: { id: '1', op: 'create', fr: 'c' } },
       { output: expect.objectContaining({
-        op: { $new: { children: ['click me'], class: 'btn', style: '#<main:create:@0>' } },
+        op: { $new: { children: 'click me', class: 'btn', style: '#<main:create:@0>' } },
         to: 'HTML:div',
       }) },
     );
@@ -74,7 +74,7 @@ describe('Q1: reactive element wire encoding', () => {
     await expectEmission(script,
       { input: { id: '1', op: 'create', fr: 'c' } },
       { output: expect.objectContaining({
-        op: { $new: { children: ['hello'], class: 'plain' } },
+        op: { $new: { children: 'hello', class: 'plain' } },
         to: 'HTML:div',
       }) },
     );

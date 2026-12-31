@@ -3,7 +3,8 @@ import { compileActor, expectActorBehavior } from '../helpers.js';
 // `{ expr }` in an element's content is a node slot (notes/element-content-by-type-2026-12-27.md):
 // its value is made where the element is, so it reads what's in scope there (a param), and goes
 // in the element's `$new` as one of its children, typed by its own type: a Text, an element, or a
-// List of them. The host here declares no children slot, so its content is nodes.
+// List of them. `children` is a List, tagged as one (notes/wire-list-tags-2026-12-10.md): one
+// child travels as itself. The host here declares no children slot, so its content is nodes.
 
 const SCENE = { public: { node: [{ args: ['Anything'], re: ['Anything'], writes: false }] } };
 const remotes = [{ path: 'Scene', service: SCENE }];
@@ -22,7 +23,7 @@ describe('a node slot goes in the element\'s children, typed by its value', () =
     const actor = await (await compileActor(scene, { compileOptions: { remotes } })).spawn();
     await expectActorBehavior(actor,
       { input: { id: '1', op: { 'one.': 'x' }, ty: 'Text', fr: 'caller' } },
-      { output: { id: expect.any(String), op: { $new: { children: ['a ', 'x', ' b'] } }, ty: { children: ['Text', 'Text', 'Text'] }, to: 'Scene:node', fr: ':one.' } },
+      { output: { id: expect.any(String), op: { $new: { children: ['a ', 'x', ' b'] } }, ty: { children: ['%t', 'List', ['Text', 'Text', 'Text']] }, to: 'Scene:node', fr: ':one.' } },
     );
   });
 
@@ -30,7 +31,7 @@ describe('a node slot goes in the element\'s children, typed by its value', () =
     const actor = await (await compileActor(scene, { compileOptions: { remotes } })).spawn();
     await expectActorBehavior(actor,
       { input: { id: '1', op: { 'many.': ['p', 'q'] }, ty: ['%t', 'List', ['Text', 'Text']], fr: 'caller' } },
-      { output: { id: expect.any(String), op: { $new: { children: [['p', 'q']] } }, ty: { children: [['%t', 'List', ['Text', 'Text']]] }, to: 'Scene:node', fr: ':many.' } },
+      { output: { id: expect.any(String), op: { $new: { children: ['p', 'q'] } }, ty: { children: ['%t', 'List', ['%t', 'List', ['Text', 'Text']]] }, to: 'Scene:node', fr: ':many.' } },
     );
   });
 
@@ -38,7 +39,7 @@ describe('a node slot goes in the element\'s children, typed by its value', () =
     const actor = await (await compileActor(scene, { compileOptions: { remotes } })).spawn();
     await expectActorBehavior(actor,
       { input: { id: '1', op: 'called.', fr: 'caller' } },
-      { output: { id: expect.any(String), op: { $new: { children: ['w'] } }, ty: { children: ['Text'] }, to: 'Scene:node', fr: ':called.' } },
+      { output: { id: expect.any(String), op: { $new: { children: 'w' } }, ty: { children: ['%t', 'List', 'Text'] }, to: 'Scene:node', fr: ':called.' } },
     );
   });
 
@@ -46,7 +47,7 @@ describe('a node slot goes in the element\'s children, typed by its value', () =
     const actor = await (await compileActor(scene, { compileOptions: { remotes } })).spawn();
     await expectActorBehavior(actor,
       { input: { id: '1', op: 'escaped.', fr: 'caller' } },
-      { output: { id: expect.any(String), op: { $new: { children: ['a { b }'] } }, ty: { children: ['Text'] }, to: 'Scene:node', fr: ':escaped.' } },
+      { output: { id: expect.any(String), op: { $new: { children: 'a { b }' } }, ty: { children: ['%t', 'List', 'Text'] }, to: 'Scene:node', fr: ':escaped.' } },
     );
   });
 });

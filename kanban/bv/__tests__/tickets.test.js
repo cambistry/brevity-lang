@@ -198,7 +198,7 @@ describe('the board\'s tickets', () => {
     await send('3', { 'set_blocked!': ['kappa', 'paused'] }, ['Text', 'Text']);
     await until(() => text().includes('paused'));
     expect(text()).toBe('---\nother: x\ncreated: 2026-12-01\nchildren: a, b\nblocked: paused\nassigned: mini\n---\n# Kappa\n');
-    await send('4', { 'set_children!': ['kappa', ['b']] }, ['Text', ['%t', 'List', ['Text']]]);
+    await send('4', { 'set_children!': ['kappa', 'b'] }, ['Text', ['%t', 'List', 'Text']]);
     await until(() => text().includes('children: b\n'));
     await send('5', { 'set_assigned!': ['kappa', ''] }, ['Text', 'Text']);
     await until(() => !text().includes('assigned:'));

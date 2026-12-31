@@ -153,7 +153,7 @@ describe('Q2: non-reactive attr wire encoding', () => {
     await expectEmission(script,
       { input: { id: '1', op: 'create', fr: 'c' } },
       { output: expect.objectContaining({
-        op: { $new: { children: ['hello'], class: 'static' } },
+        op: { $new: { children: 'hello', class: 'static' } },
         to: 'HTML:div',
       }) },
     );
@@ -167,7 +167,7 @@ describe('Q2: non-reactive attr wire encoding', () => {
     await expectEmission(script,
       { input: { id: '1', op: 'create', fr: 'c' } },
       { output: expect.objectContaining({
-        op: { $new: { children: ['hello'] } },
+        op: { $new: { children: 'hello' } },
         to: 'HTML:div',
       }) },
     );
@@ -219,7 +219,7 @@ describe('Q3: reactive attr wire encoding as closure address', () => {
     await expectEmission(script,
       { input: { id: '1', op: 'create', fr: 'c' } },
       { output: expect.objectContaining({
-        op: { $new: { children: ['#<main:create:@0>'], class: '#<main:create:@1>' } },
+        op: { $new: { children: '#<main:create:@0>', class: '#<main:create:@1>' } },
         to: 'HTML:div',
       }) },
     );

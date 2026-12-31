@@ -772,6 +772,25 @@ fn bv_op_ty(m: &Value) -> Option<&Value> {
 fn bv_bracketed_one(v: &Value, tag: Option<&Value>) -> bool {
     tag.is_some_and(|t| t.as_array().is_some_and(|a| a.len() == 1))
         || (!tag.is_some_and(bv_lone_tag) && v.as_array().is_some_and(|a| a.len() == 1 && (!a[0].is_object() || a[0].get("__type").is_some() || a[0].is_tuple())))
+        || tag.is_some_and(bv_inner_unreduced)
+}
+// Whether a tag holds an unreduced \`[T]\` below its top (notes/wire-op-args-bracketed-re-collapsed-
+// 2026-12-11.md: \`[T]\` reduces to \`T\` at every level): a List's element, a union's member, a
+// tuple's entry or a named slot's, a list of one type. A Tuple held as one value is tagged by its
+// entries, a named one's one entry (\`[{ head, tail }]\`): that list isn't a type's. A function's
+// tag lists its params, of any number: its \`%f\` form isn't read.
+#[allow(dead_code)]
+fn bv_inner_unreduced(t: &Value) -> bool {
+    match t {
+        Value::Array(a) if a.first().and_then(|x| x.as_str()) == Some("%f") => false,
+        Value::Array(a) => (if bv_lone_tag(t) { &a[1..] } else { &a[..] }).iter().any(bv_unreduced),
+        Value::Object(o) => o.values().any(bv_unreduced),
+        _ => false,
+    }
+}
+#[allow(dead_code)]
+fn bv_unreduced(t: &Value) -> bool {
+    t.as_array().is_some_and(|a| a.len() == 1 && !bv_lone_tag(t) && bv_lone_tag(&a[0])) || bv_inner_unreduced(t)
 }
 // Whether an arg tuple's tag (one entry of an op's \`ty\`) is malformed for it: one value's in
 // brackets, or a list's not one tag per value. A Tuple held as one (bv_op_arg) keeps its shape in
@@ -793,7 +812,7 @@ fn bv_bad_args(m: &Value) -> bool {
     for (k, a) in op[..op.len() - 1].iter().enumerate() {
         let Value::Array(a) = a else { return true };
         if a.is_empty() { return true; }
-        if let Some(t) = tys.as_ref().and_then(|ts| ts.get(k)) { if bv_bad_arg_ty(a, t) { return true; } }
+        if let Some(t) = tys.as_ref().and_then(|ts| ts.get(k)) { if bv_bad_arg_ty(a, t) || bv_inner_unreduced(t) { return true; } }
     }
     false
 }

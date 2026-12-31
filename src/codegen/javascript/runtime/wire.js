@@ -309,12 +309,15 @@ export function _bv_own_tags(v, t) {
     return _bv_map_tag(own);
   }
   if (_bv_is_list_tag(t)) {
-    if (!Array.isArray(v) && !_bv_is_cell(v)) return t;
+    // A List type's one entry (\`['%t', 'List', [T]]\`) is every element's type, never a value's
+    // tag: the value's is its elements' by position, and an empty List's (js's \`null\`) none.
+    const el = _bv_list_el(t);
+    if (!Array.isArray(v) && !_bv_is_cell(v)) return el !== undefined && v == null ? ['%t', 'List'] : t;
     const items = _bv_items(v);
-    if (_bv_list_el(t) === undefined && _bv_list_tags(t, 0).length !== items.length) return t;
+    if (el === undefined && _bv_list_tags(t, 0).length !== items.length) return t;
     const tags = _bv_list_tags(t, items.length);
     const own = items.map((x, i) => _bv_own_tags(x, tags[i]));
-    return own.every((x, i) => x === tags[i]) ? t : _bv_list_tag(own);
+    return el === undefined && own.every((x, i) => x === tags[i]) ? t : _bv_list_tag(own);
   }
   if (Array.isArray(t) && !_bv_lone_tag(t) && Array.isArray(v) && v.length === t.length) {
     const own = v.map((x, i) => _bv_own_tags(x, t[i]));
@@ -657,6 +660,21 @@ export function _bv_bad_arg_ty(a, t) {
   if (a.length === 1) return Array.isArray(t) && !_bv_lone_tag(t) && !(_bv_tuple_value(a[0]) && t.length === 1);
   return !Array.isArray(t) || _bv_lone_tag(t) || t.length !== a.length;
 }
+// Whether a tag holds an unreduced `[T]` below its top (notes/wire-op-args-bracketed-re-collapsed-
+// 2026-12-11.md: `[T]` reduces to `T` at every level): a List's element, a union's member, a
+// tuple's entry or a named slot's, a list of one type. A Tuple held as one value is tagged by its
+// entries, a named one's one entry (`[{ head, tail }]`): that list isn't a type's. A function's
+// tag lists its params, of any number: its `%f` form isn't read.
+export function _bv_inner_unreduced(t) {
+  if (Array.isArray(t)) {
+    if (t[0] === '%f') return false;
+    return (_bv_lone_tag(t) ? t.slice(1) : t).some(_bv_unreduced);
+  }
+  return _bv_plain(t) && Object.values(t).some(_bv_unreduced);
+}
+export function _bv_unreduced(t) {
+  return (Array.isArray(t) && t.length === 1 && !_bv_lone_tag(t) && _bv_lone_tag(t[0])) || _bv_inner_unreduced(t);
+}
 // Whether a message is malformed: an op's args not a list, or an empty one (a call of none is its
 // name); an op's tags in brackets; a reply that collapses in brackets; a Blob that isn't base64.
 export function _bv_malformed(m) {
@@ -668,10 +686,11 @@ export function _bv_malformed(m) {
     for (let i = 0; i < m.op.length - 1; i++) {
       const a = m.op[i];
       if (!Array.isArray(a) || a.length === 0) return true;
-      if (Array.isArray(tys) && _bv_bad_arg_ty(a, tys[k++])) return true;
+      if (Array.isArray(tys) && (_bv_bad_arg_ty(a, tys[k]) || _bv_inner_unreduced(tys[k]))) return true;
+      k++;
     }
   }
-  return ('re' in m && ((m.ty !== undefined && Array.isArray(m.ty) && m.ty.length === 1 && (_bv_one_slot(m.ty) || _bv_plain(m.ty[0]))) || _bv_bracketed(m.re, m.ty))) || _bv_bad_blob(m);
+  return ('re' in m && ((m.ty !== undefined && Array.isArray(m.ty) && m.ty.length === 1 && (_bv_one_slot(m.ty) || _bv_plain(m.ty[0]))) || _bv_bracketed(m.re, m.ty) || (m.ty !== undefined && _bv_inner_unreduced(m.ty)))) || _bv_bad_blob(m);
 }
 // Whether a message holds, under a \`Blob\` tag, a string that isn't base64 (_bv_b64_ok): it came
 // in so, and was left as it came.

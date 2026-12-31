@@ -33,8 +33,8 @@ async function expectEmission(script, ...steps) {
 // Template emission — structured children wire shape.
 //
 // Templates in handler bodies compile to `$new` ops whose payload carries
-// `children: [...]` — an ordered array matching the XML Information Set's
-// `[children]` property. Entries are:
+// `children`, a List matching the XML Information Set's `[children]` property, tagged as one
+// (notes/wire-list-tags-2026-12-10.md): one child travels as itself. Entries are:
 //
 //   - bare text strings — literal text runs
 //   - `#<actor:fn:@N>` address strings — closure subscribers (from `{{ expr }}`
@@ -59,7 +59,7 @@ async function expectEmission(script, ...steps) {
 describe('template emission — structured children wire shape', () => {
   // ── Baseline: static inner text round-trips as a single text child ──────
   describe('static inner only', () => {
-    it('<div>hello</div> emits children: ["hello"]', async () => {
+    it('<div>hello</div> emits children: "hello"', async () => {
       const script = `
         use HTML::div
         @create = () -> <div>hello</div>
@@ -67,7 +67,7 @@ describe('template emission — structured children wire shape', () => {
       await expectEmission(script,
         { input: { id: '1', op: 'create', fr: 'c' } },
         { output: expect.objectContaining({
-          op: { $new: { children: ['hello'] } },
+          op: { $new: { children: 'hello' } },
           to: 'HTML:div',
         }) },
       );
@@ -76,7 +76,7 @@ describe('template emission — structured children wire shape', () => {
 
   // ── Core: single dynamic interpolation → single closure address entry ───
   describe('single dynamic interpolation', () => {
-    it('<div>{{ content }}</div> emits children: ["#<main:create:@0>"]', async () => {
+    it('<div>{{ content }}</div> emits children: "#<main:create:@0>"', async () => {
       const script = `
         use HTML::div
         content *Text = "initial"
@@ -85,7 +85,7 @@ describe('template emission — structured children wire shape', () => {
       await expectEmission(script,
         { input: { id: '1', op: 'create', fr: 'c' } },
         { output: expect.objectContaining({
-          op: { $new: { children: ['#<main:create:@0>'] } },
+          op: { $new: { children: '#<main:create:@0>' } },
           to: 'HTML:div',
         }) },
       );
@@ -163,7 +163,7 @@ describe('template emission — structured children wire shape', () => {
       await expectEmission(script,
         { input: { id: '1', op: 'create', fr: 'c' } },
         { output: expect.objectContaining({
-          op: { $new: { children: ['Title'] } },
+          op: { $new: { children: 'Title' } },
           to: 'HTML:h1',
         }) },
       );
@@ -187,7 +187,7 @@ describe('template emission — structured children wire shape', () => {
       await expectEmission(script,
         { input: { id: '1', op: 'create', fr: 'c' } },
         { output: expect.objectContaining({
-          op: { $new: { children: ['#<main:create:@0>'] } },
+          op: { $new: { children: '#<main:create:@0>' } },
           to: 'HTML:div',
           fr: 'main:create',
         }) },
@@ -217,7 +217,7 @@ describe('template emission — structured children wire shape', () => {
       await expectEmission(script,
         { input: { id: '1', op: 'create', fr: 'c' } },
         { output: expect.objectContaining({
-          op: { $new: { children: ['#<main:create:@0>'] } },
+          op: { $new: { children: '#<main:create:@0>' } },
           to: 'HTML:div',
         }) },
         { input: { id: '2', op: '$sub', to: ':create:@0', fr: 'c' } },

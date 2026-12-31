@@ -2293,10 +2293,12 @@ ${actor.name ? '' : `    // A call through a function value of ours that has lef
       const newResolve = this.#_newPending.get(message.id);
       if (newResolve) { this.#_newPending.delete(message.id); newResolve(_bv_new_reply_addr(message), message.ty); return; }
       const pending = this.#pending.get(message.id);
-      // A one-slot reply in brackets is malformed; a Blob that isn't base64 too.
-      if (pending && (_bv_bracketed(message.re, message['ty']) || _bv_bad_blob(message))) {
+      // A one-slot reply in brackets is malformed, as is a \`[T]\` in its tags below their top; a Blob
+      // that isn't base64 too.
+      const _inner = message['ty'] !== undefined && _bv_inner_unreduced(message['ty']);
+      if (pending && (_bv_bracketed(message.re, message['ty']) || _inner || _bv_bad_blob(message))) {
         this.#pending.delete(message.id);
-        if (!pending.persistent) pending.reject(new Error(_bv_bad_blob(message) ? 'a Blob not in base64' : 'a one-slot reply in brackets'));
+        if (!pending.persistent) pending.reject(new Error(_bv_bad_blob(message) ? 'a Blob not in base64' : _inner ? "a [T] in a reply's tags" : 'a one-slot reply in brackets'));
         return;
       }
       if (pending) {
@@ -2444,7 +2446,7 @@ ${actor.name ? '' : `    // A call through a function value of ours that has lef
       // A protected or private cell has no op of its own: from inside, its value.
       const _own = this.#_readableNames()[_target];
       if (_own && !_own.open && (from === '__self' || from === '__parent' || from === '__child' || from === '__inner')) {
-        (message._route || ((msg) => this.#binding.post({ ...msg, to: _replyTo })))({ id, re: _own.read(), ...(_own.tag() === null ? {} : { ty: _own.tag() }) });
+        (message._route || ((msg) => this.#binding.post({ ...msg, to: _replyTo })))({ id, re: _own.read(), ...(_own.tag() === null ? {} : { ty: _bv_own_tags(_own.read(), _own.tag()) }) });
         return;
       }` : ''}
     }${readable ? `
@@ -2458,7 +2460,7 @@ ${actor.name ? '' : `    // A call through a function value of ours that has lef
         // A public cell answers through its own reader, typed; an inside read is
         // a value in this process.
         if (_cell.open) opName = _target;
-        else { (message._route || ((msg) => this.#binding.post({ ...msg, to: _replyTo })))({ id, re: _cell.read(), ...(_cell.tag() === null ? {} : { ty: _cell.tag() }) }); return; }
+        else { (message._route || ((msg) => this.#binding.post({ ...msg, to: _replyTo })))({ id, re: _cell.read(), ...(_cell.tag() === null ? {} : { ty: _bv_own_tags(_cell.read(), _cell.tag()) }) }); return; }
       }
     }` : ''}${holeOps.length ? `
     if (opName === '$get' && ${JSON.stringify(holeOps)}.includes(_target)) opName = _target;` : ''}

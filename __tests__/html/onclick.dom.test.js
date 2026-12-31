@@ -63,7 +63,7 @@ describe('Q1: onclick wire encoding', () => {
     await expectEmission(script,
       { input: { id: '1', op: 'create', fr: 'c' } },
       { output: expect.objectContaining({
-        op: { $new: { children: ['click me'], onclick: '#<main:create:@0>' } },
+        op: { $new: { children: 'click me', onclick: '#<main:create:@0>' } },
         to: 'HTML:div',
       }) },
     );
@@ -78,7 +78,7 @@ describe('Q1: onclick wire encoding', () => {
     await expectEmission(script,
       { input: { id: '1', op: 'create', fr: 'c' } },
       { output: expect.objectContaining({
-        op: { $new: { children: ['#<main:create:@0>'], onclick: '#<main:create:@1>' } },
+        op: { $new: { children: '#<main:create:@0>', onclick: '#<main:create:@1>' } },
         to: 'HTML:div',
       }) },
     );
@@ -92,7 +92,7 @@ describe('Q1: onclick wire encoding', () => {
     await expectEmission(script,
       { input: { id: '1', op: 'create', fr: 'c' } },
       { output: expect.objectContaining({
-        op: { $new: { children: ['hello'] } },
+        op: { $new: { children: 'hello' } },
         to: 'HTML:div',
       }) },
     );

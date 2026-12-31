@@ -993,9 +993,16 @@ export async function start(document, { extract, compile, compileOptions = {}, f
     return value === undefined ? null : value;
   }
   function listsOf(v, t) {
-    if (_bv_is_list_tag(t)) return _bv_items(_bv_from_wire(t, v));
+    if (_bv_is_list_tag(t)) return arraysOf(_bv_from_wire(t, v), t);
     if (_bv_plain(v) && _bv_plain(t)) return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, listsOf(x, t[k])]));
     return v;
+  }
+  // A List as the program holds it, an array, and each element that's a List too, by its tag.
+  function arraysOf(x, t) {
+    if (!_bv_is_list_tag(t)) return x;
+    const items = _bv_items(x);
+    const tags = _bv_list_tags(t, items.length);
+    return items.map((e, i) => arraysOf(e, tags[i]));
   }
   // An arg tuple is a list of values: anything else where one belongs, or an empty one, is no op's.
   function badArgs(op, ty) {

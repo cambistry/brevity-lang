@@ -54,7 +54,7 @@ describe('service-agnostic templating — `$new` routes to the imported service'
     const actor = await (await compileActor(scene, { compileOptions: { remotes } })).spawn();
     await expectActorBehavior(actor,
       { input: { id: '1', op: 'build.', fr: 'caller' } },
-      { output: { id: expect.any(String), op: { $new: { children: ['hello'], x: '1' } }, ty: { children: ['Text'], x: 'Text' }, to: 'Scene:node', fr: ':build.' } },
+      { output: { id: expect.any(String), op: { $new: { children: 'hello', x: '1' } }, ty: { children: ['%t', 'List', 'Text'], x: 'Text' }, to: 'Scene:node', fr: ':build.' } },
     );
   });
 
@@ -66,7 +66,7 @@ describe('service-agnostic templating — `$new` routes to the imported service'
     const actor = await (await compileActor(src, { compileOptions: { remotes: [{ path: 'Canvas', service: HOST }] } })).spawn();
     await expectActorBehavior(actor,
       { input: { id: '1', op: 'build.', fr: 'caller' } },
-      { output: { id: expect.any(String), op: { $new: { children: ['hello'], x: '1' } }, ty: { children: ['Text'], x: 'Text' }, to: 'Canvas:node', fr: ':build.' } },
+      { output: { id: expect.any(String), op: { $new: { children: 'hello', x: '1' } }, ty: { children: ['%t', 'List', 'Text'], x: 'Text' }, to: 'Canvas:node', fr: ':build.' } },
     );
   });
 
@@ -79,7 +79,7 @@ describe('service-agnostic templating — `$new` routes to the imported service'
     // routes to the imported host (not a privileged `HTML`) is the point.
     const leafSend = actor.posts.find(p => p.op !== null && typeof p.op === 'object' && '$new' in p.op && p.to === 'Scene:leaf');
     expect(leafSend).toBeTruthy();
-    expect(leafSend.op.$new).toEqual({ children: ['deep'] });
+    expect(leafSend.op.$new).toEqual({ children: 'deep' });
   });
 });
 

@@ -14,6 +14,10 @@ const script = `
   @val *Integer = 0
   @label *Text = "hi"
   @flag *Boolean = false
+  @names *List[Text] = []
+  @name! = (n Integer) -> {
+    @names <- if (n == 1) ["beta"] else ["alpha", "beta"]
+  }
 `;
 
 // The subscribing side: a local child, a remote alias stubbed by the test, and
@@ -77,6 +81,19 @@ describe('subscribe — replay on set', () => {
       { output: { id: '9', 'ty': 'Integer', re: 0, to: 'c', fr: ':val' } },
       { input: { op: { '$set.': 7 }, to: ':val', 'ty': 'Integer', fr: 'c' } },
       { output: { id: '9', 'ty': 'Integer', re: 7, to: 'c', fr: ':val' } },
+    );
+  });
+
+  it('a List cell written replays as a reply does: a List of one as its element, tagged so', async () => {
+    await expectBehavior(script,
+      { input: { id: '3', op: '$sub', to: ':names', fr: 'c' } },
+      { output: { id: '3', 'ty': ['%t', 'List'], re: [], to: 'c', fr: ':names' } },
+      { input: { id: 'n1', op: { 'name!': 1 }, 'ty': 'Integer', fr: 'c' } },
+      { output: { id: '3', 'ty': ['%t', 'List', 'Text'], re: 'beta', to: 'c', fr: ':names' } },
+      { output: { id: 'n1', 'ty': '*', re: '#<:>', to: 'c' } },
+      { input: { id: 'n2', op: { 'name!': 2 }, 'ty': 'Integer', fr: 'c' } },
+      { output: { id: '3', 'ty': ['%t', 'List', ['Text', 'Text']], re: ['alpha', 'beta'], to: 'c', fr: ':names' } },
+      { output: { id: 'n2', 'ty': '*', re: '#<:>', to: 'c' } },
     );
   });
 

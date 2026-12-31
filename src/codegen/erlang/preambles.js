@@ -947,7 +947,7 @@ bv_bad_wire_(M) when is_map(M) ->
         _ -> false
     end,
     BadRe_ = case maps:find(<<"re">>, M) of
-        {ok, Re_} -> (is_list(Ty_) andalso length(Ty_) =:= 1) orelse bv_bracketed_one_(Re_, Ty_);
+        {ok, Re_} -> (is_list(Ty_) andalso length(Ty_) =:= 1) orelse bv_bracketed_one_(Re_, Ty_) orelse bv_inner_unreduced_(Ty_);
         error -> false
     end,
     BadOp_ orelse BadRe_ orelse bv_bad_blob_(M);
@@ -956,8 +956,20 @@ bv_bad_wire_(_) -> false.
 bv_bad_args_([], _) -> false;
 bv_bad_args_([A | As], Tys) when is_list(A), A =/= [] ->
     {T_, Rest_} = case Tys of [T0_ | R0_] -> {T0_, R0_}; _ -> {undefined, Tys} end,
-    bv_bad_arg_ty_(A, T_) orelse bv_bad_args_(As, Rest_);
+    bv_bad_arg_ty_(A, T_) orelse bv_inner_unreduced_(T_) orelse bv_bad_args_(As, Rest_);
 bv_bad_args_(_, _) -> true.
+%% Whether a tag holds an unreduced [T] below its top (notes/wire-op-args-bracketed-re-collapsed-
+%% 2026-12-11.md: [T] reduces to T at every level): a List's element, a union's member, a tuple's
+%% entry or a named slot's, a list of one type. A Tuple held as one value is tagged by its entries,
+%% a named one's one entry ([#{head, tail}]): that list isn't a type's. A function's tag lists its
+%% params, of any number: its %f form isn't read.
+bv_inner_unreduced_([<<"%f">> | _]) -> false;
+bv_inner_unreduced_(T) when is_list(T) ->
+    lists:any(fun bv_unreduced_/1, case bv_lone_tag_(T) of true -> tl(T); false -> T end);
+bv_inner_unreduced_(T) when is_map(T) -> lists:any(fun bv_unreduced_/1, maps:values(T));
+bv_inner_unreduced_(_) -> false.
+bv_unreduced_([X] = T) -> (not bv_lone_tag_(T) andalso bv_lone_tag_(X)) orelse bv_inner_unreduced_(T);
+bv_unreduced_(T) -> bv_inner_unreduced_(T).
 %% Whether an arg tuple's tags are malformed for it: a one-value tuple's in brackets, or a list
 %% of another length than its values.
 bv_bad_arg_ty_(_, undefined) -> false;

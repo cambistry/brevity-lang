@@ -245,8 +245,10 @@ export function fnReplay(ctx, name) {
 // Tell a published cell's subscribers its new value, in the getter's shape.
 export function genCellNotify(ctx, cell, tag, label = '@' + cell) {
   const value = `this.#${stateKey(label)}`;
-  const tyPart = tag ? `, 'ty': _bv_own_tags(${value}, ${jsTag(tag, value) ?? 'null'})` : '';
-  return `{ const _subs = this.#_cellSubs.get(${JSON.stringify(wireLabel(label))}); if (_subs) for (const _sub of _subs) (_sub.route || Object.assign((m) => this.#binding.post(m), { wire: true }))({ id: _sub.id, re: _bv_out(${value})${tyPart}, to: _sub.fr }); }`;
+  // Its value and tag reduced together, as a reply's are (_bv_reply_of): a List of one travels as
+  // its element, tagged so.
+  const tyArg = tag ? `[_bv_own_tags(${value}, ${jsTag(tag, value) ?? 'null'})]` : 'undefined';
+  return `{ const _subs = this.#_cellSubs.get(${JSON.stringify(wireLabel(label))}); if (_subs) { const _one = _bv_reply_of(_bv_out([${value}]), ${tyArg}); for (const _sub of _subs) (_sub.route || Object.assign((m) => this.#binding.post(m), { wire: true }))({ id: _sub.id, re: _one.re, ...(_one.ty === undefined ? {} : { ty: _one.ty }), to: _sub.fr }); } }`;
 }
 
 // The names a function value captures, as the front end settled them (src/captures.js).
