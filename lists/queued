@@ -1,4 +1,3 @@
-a-body-s-cell-written-by-a-function-it-passes-fails-in-two-places
 a-dynamic-value-is-read-by-its-slot-s-type
 erlang-doesn-t-read-a-function-value-s-own-type
 rust-doesn-t-read-a-function-value-s-own-type

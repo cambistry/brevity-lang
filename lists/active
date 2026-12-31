@@ -1,3 +1,4 @@
 a-function-value-reaches-the-function-it-names
 a-dynamic-value-is-read-by-what-it-is
 a-held-actor-is-reached-wherever-it-is-held
+a-body-s-cell-written-by-a-function-it-passes-fails-in-two-places
