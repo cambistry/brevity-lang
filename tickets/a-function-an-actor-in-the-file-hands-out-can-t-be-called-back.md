@@ -216,3 +216,29 @@ Before readying again (a fixup of this child's commit on `t/a-function-value-rea
 2. The tag from one place, the one a direct writer's self reply takes, not chosen on each rooted route.
 3. `gave`, then `~inc!` at `:~Cap:1:~inc!`, in `__tests__/cam/rooted_requests.test.js`, every target, replying
    `re: '#<:~Cap:1>', ty: ':~Cap'`.
+
+## Done again (2026-12-31)
+
+A fixup of this child's commit on `t/a-function-value-reaches-the-function-it-names` (5812d8be6).
+
+1. **An instance's handed-out writer, called back, replies its address tagged as the instance, `:~Cap`,** as
+   its public writer asked directly does, on every target; the singleton's (`:~A:~inc!`) stays `*`.
+2. **The tag from the direct path's own place,** not chosen on the rooted route:
+   - js: the tag a published actor's every message out carries is `#_localTy` (the `localTy` that
+     `#_publishAt`'s binding had inline); the rooted route reads its reply's tag through it, by the actor's
+     published tag and address, or those it was born with (`#_bornAddr`) when it isn't published yet.
+   - rust: an instance's self is tagged `bv_addr_class` of its address, the function the direct path's
+     self-return takes; the singleton keeps its handle's tag.
+   - erlang: its rooted route already delivers the call to the actor as any request to it
+     (`bv_route_held_`), so its reply goes out the direct path's way. Unchanged.
+3. **Test:** `gave`, then `~inc!` at `:~Cap:1:~inc!`, then `count`, in `__tests__/cam/rooted_requests.test.js`.
+
+### Probed
+
+| What | js | erlang | rust |
+|---|---|---|---|
+| `~inc!` at `:~Cap:1:~inc!` | `#<:~Cap:1>`, `:~Cap` (`:*` before) | `:~Cap` | `:~Cap` (`*` before) |
+| `~inc!` at `:~A:~inc!` | `*` | `*` | `*` |
+| `count` after | 1 | 1 | 1 |
+| rooted_requests, four targets | 16 passed | | |
+| js project | 5140 passed | | |
