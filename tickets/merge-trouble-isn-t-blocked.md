@@ -119,3 +119,34 @@ Before readying again (a fixup of this child's commit on `t/the-ticket-scripts-d
 
 When accepted: file `the-bv-board-s-print-shows-a-branch-s-state` (`--print` shows `↑` and `✗`) at the top of
 To Do.
+
+## Done again (2026-12-31)
+
+A fixup of this child's commit on `t/the-ticket-scripts-do-what-work-md-says` (c20372a50).
+
+1. **The trial merge on any git with `--write-tree`.** `@conflicts!` (kanban/bv/model/sync.bv) runs
+   `merge-tree --write-tree` without `--quiet`, its output taken and left: 1 is a conflict (`✗`),
+   any other non-zero is said on the status line ("sync: a trial merge of t/<slug> failed: …"),
+   never read as clean. kanban/README.md says it needs git 2.38 or later.
+2. **The branch-state test's cleanup in a `finally`** (kanban/bv/__tests__/sync.test.js), as the
+   escaped check's is, so a failure doesn't take the next test down. It holds a step with a stand-in
+   `git` on PATH that refuses `merge-tree --write-tree` (exit 129), as a git before 2.38 does.
+3. **`land` names why main here wasn't brought up** (`notBroughtUp`, kanban/branch.mjs): off main;
+   diverged from origin's ("main here has diverged from origin's, 1 ahead and 1 behind: rebase it
+   on origin's"); else the uncommitted edits the fast-forward touches. Tested with a note committed
+   on main here and not pushed (kanban/__tests__/land.test.js).
+4. **Git 2.46:** not on this station (git 2.50.1 only), so not run there; the stand-in covers the
+   failure path, and the trial no longer uses the option 2.46 lacks.
+
+Not settled, still the user's: the conflicted files going to an agent in the worktree; the script
+leaves the rebase in progress for the agent that ran it. kulakanban's copy of `kanban/` isn't
+updated.
+
+### Probed
+
+| What | Result |
+|---|---|
+| sync test, the stand-in git refusing `merge-tree` | "sync: a trial merge of t/alpha failed: error: unknown option \`write-tree'" |
+| the same test against the old sync.bv | fails at that step; the other 16 pass (its cleanup ran) |
+| land with main here 1 ahead of origin's | lands on origin; says main has diverged, 1 ahead and 1 behind; main here left |
+| sync (17), land (19) | pass |
