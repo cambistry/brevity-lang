@@ -38,7 +38,6 @@ fix-js-replies-a-value-catch-s-value-wrapped-in-a-list
 fix-a-read-or-a-silent-call-on-an-actor-compiles-without-a-shape
 fix-a-coercion-s-interface-is-read-by-another-syntax-at-file-and-class-level
 fix-a-local-function-s-name-rebound-is-unchecked
-a-file-or-class-name-with-no-star-can-be-written
 an-element-bound-as-element-is-refused
 parking-a-resumed-ticket-can-t-push-its-rebased-branch
 the-reader-takes-an-unreduced-inner-ty
