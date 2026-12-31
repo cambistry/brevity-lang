@@ -104,3 +104,37 @@ instance's. The direct call drops a `NamedArgsBag` (`.filter(a => a.type !== 'Na
 1. A class's local writer passed by reference writes the instance's cell on erlang.
 2. The direct call passes named args.
 3. Both in the test, every target.
+
+## Done again (2026-12-30)
+
+A fixup of this child's commit on `t/a-function-value-reaches-the-function-it-names` (fd702d224).
+
+1. **A class's local writer passed by reference writes the instance's cell, on erlang.** A local
+   function bound to a name took no account of the body's cells it writes (`erlLambdaUsesOuterRefs`
+   without `refVars`, src/codegen/erlang/statements.js), so it was made an erlang fun, run in the
+   file's process when the file's function called it. It is its address, as a lambda given in place
+   is, its arm run in the instance: `kByRef!` replies `8`.
+2. **The direct call passes named args** (erlang): a fun is called with its positional args, then its
+   named ones in the order the param's type declares them, whatever order they're written in.
+3. **Found writing the test for 2: a lambda that writes a cell param** (`bump! = (x *Integer) -> { f! = … x <- … }`, given `*m`) wrote nowhere on erlang and rust (`0`):
+   - the front end captured `x` by value; a cell param's capture is by its cell, and `given`, the
+     cell its caller gave (src/captures.js, contracted on `Capture`);
+   - erlang: a fun written in a fun takes the enclosing one's cell params, reached by the key each
+     was passed (`outerRefs`, genFunctionLiteral);
+   - rust: a construction keeps the given cell's key with the capture (from the inliner's
+     `refParamCells`), and the arm reads and writes `refs` under it (`cellKeys`: `storeInsert`, a
+     `RefRead`).
+4. Tests: `kByRef!`, `named!` and `throughParam!` in the test's second describe, every target;
+   `front`: the given capture (`captures`, the contract).
+
+Structure: erlang's own set of cell params (`refParams`, from each param's `ref`) predates this and
+is extended, not a new copy; rust reads `given`.
+
+### Probed
+
+| Shape | js | erlang | rust | browser |
+|---|---|---|---|---|
+| `kByRef!` (a class's `f!` passed by reference) | `8` | `8` (was `0`) | `8` | `8` |
+| `named!` (`f(n: 5)` through the param) | `5` | `5` (was error) | `5` | `5` |
+| `throughParam!` (`f(n: 5, a: 1)`, the lambda writing `x`, given `*m` at 1) | `52` | `52` (unwritten: `0` from 0) | `52` (unwritten: `0` from 0) | `52` |
+| front 6007, js 5113, functions/ref/closures/lambda/cam tests 4223 off js | pass | pass | pass | pass |
