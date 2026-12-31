@@ -44,3 +44,27 @@ a runtime test on every target.
 - `a-map-whose-lambda-ends-in-its-own-local-has-no-reply-type`
 
 Each holds its own history. Title before the merge: _Fix: a dependency's function replying another function's call has no inferred reply_.
+
+## Done (2026-12-30)
+
+On `t/every-name-and-call-has-its-type-the-rest` (56eae2244): a test, and the board's bind untyped.
+`main` 748ed2e87 infers both replies already, on every target, with no change to `src`:
+`@slug_of = (title Text) -> slugify(title)` is typed `(Text) -> (Text)` (its profile, which a
+dependency's caller reads), and a map whose block ends in a local, declared or inferred, is a List
+of the local's type.
+
+- `__tests__/types/inferred_reply_through_calls.test.js`: `slug_of`, `sums` (a declared local),
+  `counts` (an inferred one), every target.
+- `kanban/bv/__main__.bv`: `to = Tickets.slug_of(newSlug)`, its `Text` dropped, as the ticket
+  expects. The board's suite: 344 passed.
+
+### Probed
+
+On `main` 748ed2e87, no `src` change:
+
+| Shape | js | erlang | rust | browser |
+|---|---|---|---|---|
+| `slug_of('A B')` | `'a b'`, Text | the same | the same | the same |
+| `sums([1, 2, 3])` | `[1, 3, 6]`, a List of Integer | the same | the same | the same |
+| `counts([5, 5])` | `[2, 2]`, a List of Integer | the same | the same | the same |
+| the board with `to = Tickets.slug_of(newSlug)` | builds (js) | | | |
