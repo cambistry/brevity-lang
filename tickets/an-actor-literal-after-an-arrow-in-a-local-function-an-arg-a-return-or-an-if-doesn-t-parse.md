@@ -1,6 +1,7 @@
 ---
 created: 2026-12-19
 commit: https://github.com/cambistry/brevity-lang/compare/main...t/an-actor-literal-after-an-arrow-in-a-local-function-an-arg-a-return-or-an-if-doesn-t-parse
+blocked: design
 ---
 # An actor literal should parse after an arrow in a local function, an arg, a return or an if
 
