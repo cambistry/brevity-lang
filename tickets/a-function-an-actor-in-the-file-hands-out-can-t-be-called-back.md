@@ -130,3 +130,33 @@ through) is string-read in three runtimes.
 1. Tag the reply on rust's rooted route.
 2. A handed-out writer's self reply is its actor's address, typed `*`, on every target.
 3. Both in `rooted_requests.test.js`.
+
+## Done again (2026-12-30)
+
+A fixup of this child's commit on `t/a-function-value-reaches-the-function-it-names` (fe3adc73a).
+
+1. **Rust tags the reply on the rooted route.** A class's lambda arm kept its reply's tags in its
+   closure and dropped them (`let (_lre, _, _)`, src/codegen/rust/handlers.js); it hands them on
+   (`wire_tag`) to a caller that takes them (`bv_tags_out`), so `{ '@0': 5 }` at `:~Cap:1:cap:@0`
+   replies `re: 6, ty: 'Integer'`.
+2. **A handed-out writer's self reply is its actor's address, typed `*`.** The call runs in the
+   actor the address reaches; a reply that is that actor goes out at the address it was reached by:
+   rust's `bv_rooted_request` (a handle of the owner's class, or the owner, read as the actor,
+   tagged `*`), js's file actor (a reply `#<:…>` of the held actor's own, put under its root path).
+   Erlang already replied `#<:~A>`.
+3. `rooted_requests.test.js`: a third case, `capped` then `@0` at its address, and `giveInc` then
+   `~inc!` at `:~A:~inc!`, on every target.
+
+Left as the review's nit: the admission rule (a last token starting `@`, fn-out membership, a hole
+falling through) is still read from the address in three runtimes, and the self reply's rooting is
+now in js's and rust's (erlang's was there). Both are runtime reads of a routed address, not a
+compiled decision; a front-end form for them waits on the address arms being lowered.
+
+### Probed
+
+| Request | js | erlang | rust | browser |
+|---|---|---|---|---|
+| `{ '@0': 5 }` at `:~Cap:1:cap:@0` | `re: 6, ty: 'Integer'` | the same | the same (was no `ty`) | the same |
+| `'~inc!'` at `:~A:~inc!` | `re: '#<:~A>', ty: '*'` (was `#<:>`) | the same | the same (was `a_singleton/1`) | the same |
+| `cam/`, closures, lambda, held and self tests (1196 off js; js 5113) | pass | pass | pass | pass |
+| wire `rooted` | pass | | | |
