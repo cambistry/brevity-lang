@@ -27,3 +27,14 @@ change the text. How (a closure's captures, `#<:g:@0:7>`, is one route) is the b
 Done when: a param, a local and a cell each read with `#{ }` in a live `<style>` and a live
 `<textarea>`, run on every target: the text as made, then after a change to the `{{ }}` cell, and
 after a change to the `#{ }` cell (unchanged). The refusal and its test go.
+
+## Waits on `a-subscription-to-a-local-closure-is-not-replayed-when-a-cell-it-reads-changes`
+
+The live hole is an actor-level function with no params (`@N`, src/extract_passes.js), and the
+HTML service `$sub`s its address with no args, so nothing local can reach it. The route: the hole
+written as a closure where the element is made, each `#{ }` part first bound to a local it
+captures (a cell's read there, once), the element's child that closure's construction
+(`#<:f:@0:7>`). The service's subscription to it must then be replayed with that construction's
+own captures when a `{{ }}` cell changes: what that ticket builds (in Review, on
+`t/a-subscription-and-a-relay-reach-their-subscriber`, not on `main`). This one starts once it
+lands.
