@@ -1,5 +1,6 @@
 ---
 created: 2026-12-07
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-grouped-value-replied-with-an-operator-after-it-doesn-t-parse
 ---
 # Fix: a grouped value replied with an operator after it doesn't parse
 
