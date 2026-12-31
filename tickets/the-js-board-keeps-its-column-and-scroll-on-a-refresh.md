@@ -1,5 +1,6 @@
 ---
 created: 2026-12-27
+commit: https://github.com/cambistry/brevity-lang/commit/85df56b201c72ab03ab6ac04056477c689467333
 ---
 # Fix: the JS board loses its column and scroll on a refresh
 
