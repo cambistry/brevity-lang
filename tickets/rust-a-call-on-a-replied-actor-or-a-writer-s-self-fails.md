@@ -1,5 +1,6 @@
 ---
 created: 2026-12-29
+commit: https://github.com/cambistry/brevity-lang/commit/c95f6d720187c016c97f3219c63384ee1648d9af
 ---
 # Fix: rust: a lambda's call on a replied actor, and a writer's forwarded self, fail
 
