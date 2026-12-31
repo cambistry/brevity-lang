@@ -160,3 +160,59 @@ compiled decision; a front-end form for them waits on the address arms being low
 | `'~inc!'` at `:~A:~inc!` | `re: '#<:~A>', ty: '*'` (was `#<:>`) | the same | the same (was `a_singleton/1`) | the same |
 | `cam/`, closures, lambda, held and self tests (1196 off js; js 5113) | pass | pass | pass | pass |
 | wire `rooted` | pass | | | |
+
+## Sent back from review (2026-12-30, second)
+
+Reviewed at fe3adc73a. The rust tags and the singleton's writer are right; a writer an **instance** hands
+out, called back, replies its address under a different tag on each target.
+
+```brevity
+Cap = (n Integer) -> *{
+  c *Integer = 0
+  inc! = () -> { c <- c + 1 }
+  @give = { return &inc! }
+  @count = { return c }
+}
+k = Cap(1)
+@gave = { return k.give() }
+@count = { return k.count() }
+```
+
+```
+→ { id: '5', op: 'gave', fr: 't' }
+← { id: '5', re: '#<:~Cap:1:~inc!>', ty: ['%f', { re: [], writes: true }], to: 't' }
+→ { id: '6', op: '~inc!', to: ':~Cap:1:~inc!', fr: 't' }
+main, every target  ← { id: '6', ex: { '~inc!': 'unhandled' }, fr: ':~Cap:1:~inc!', to: 't' }
+branch js           ← { id: '6', re: '#<:~Cap:1>', ty: ':*', fr: ':~Cap:1:~inc!', to: 't' }
+branch erlang       ← { id: '6', re: '#<:~Cap:1>', ty: ':~Cap', fr: ':~Cap:1:~inc!', to: 't' }
+branch rust         ← { id: '6', re: '#<:~Cap:1>', ty: '*', fr: ':~Cap:1:~inc!', to: 't' }
+→ { id: '7', op: 'count', fr: 't' }
+branch, every target ← { id: '7', re: 1, ty: 'Integer', to: 't' }
+```
+
+The instance's own public writer, asked directly, replies `:~Cap` on every target, `main` and the branch:
+
+```brevity
+Cap = (n Integer) -> *{
+  c *Integer = 0
+  @bump! = { c <- c + 1 }
+}
+k = Cap(1)
+@made = { return k }
+```
+
+```
+→ { id: '2', op: 'bump!', to: ':~Cap:1', fr: 't' }
+← { id: '2', re: '#<:~Cap:1>', ty: ':~Cap', fr: ':~Cap:1', to: 't' }
+```
+
+The tag is chosen in each runtime's rooted route (js's file actor, erlang's `bv_route_held_`, rust's
+`bv_rooted_request`), so they differ: a value's wire tag decided three times (memory/compiler.md, one rule
+decided once).
+
+Before readying again (a fixup of this child's commit on `t/a-function-value-reaches-the-function-it-names`):
+1. An instance's handed-out writer, called back, replies its address tagged as the instance, `:~Cap`, as its
+   public writer asked directly does, on every target. The singleton's (`:~A:~inc!`) stays `*`.
+2. The tag from one place, the one a direct writer's self reply takes, not chosen on each rooted route.
+3. `gave`, then `~inc!` at `:~Cap:1:~inc!`, in `__tests__/cam/rooted_requests.test.js`, every target, replying
+   `re: '#<:~Cap:1>', ty: ':~Cap'`.
