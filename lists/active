@@ -1,6 +1,5 @@
 a-function-value-reaches-the-function-it-names
 a-dynamic-value-is-read-by-what-it-is
 a-held-actor-is-reached-wherever-it-is-held
-a-dynamic-value-is-read-by-its-slot-s-type
 a-file-binding-takes-its-value-s-type
 every-name-and-call-has-its-type-the-rest
