@@ -72,7 +72,7 @@ wherever its clause stands, would order clauses by their shape.
 
 ## Done
 
-On `t/the-targets-agree`, commit ebaeb0f12.
+On `t/the-targets-agree`, commit f34411e9d.
 
 - `src/validate.js`: a clause's fit judges a literal arg as it widens (`argFit`, `acceptsArg` with the
   literal). `checkOwnCall` takes, for an overload, the first clause its args certainly fit after only
@@ -84,6 +84,8 @@ On `t/the-targets-agree`, commit ebaeb0f12.
   that class matched: the `held(top)` case.
 - Tests: `__tests__/functions/overload_literal.test.js` (every target) and
   `__tests__/front/functions/overload_literal.front.test.js` (the args' tags).
+  `call_to` and `slot_tags` front tests expected the bare name (`"Box"`) as a construction's reply's
+  and a held actor arg's tag: they expect `":~Box"`.
 
 ### Probed
 
