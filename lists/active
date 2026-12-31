@@ -3,3 +3,5 @@ a-dynamic-value-is-read-by-what-it-is
 a-held-actor-is-reached-wherever-it-is-held
 every-name-and-call-has-its-type-the-rest
 a-local-named-function-s-type-settles-its-writes
+a-tuple-bound-to-a-union-name-is-refused-only-as-it-runs
+a-value-that-doesn-t-fit-is-refused-as-it-compiles
