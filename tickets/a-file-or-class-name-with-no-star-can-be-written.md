@@ -1,5 +1,6 @@
 ---
 created: 2026-12-29
+commit: https://github.com/cambistry/brevity-lang/commit/1e9abbe1c74cb7ecb68727a968488a26a73dea38
 ---
 # Fix: a file's or a class's name with no `*` can be written with `<-`
 
