@@ -1,6 +1,5 @@
 ---
 created: 2026-12-22
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/plover-callback-on-rust-times-out-under-the-full-run
 ---
 # Fix: Plover's callback test on rust times out under the full run
 
