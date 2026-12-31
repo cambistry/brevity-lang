@@ -31,3 +31,19 @@ above, every target.
 
 Its cases are rows of the reply-shape matrix (`__tests__/types/reply_shapes.js`, `npm run report:shapes`), by name:
 - `a Text if of a literal beside a recursive call's concat`
+
+## Done (2026-12-31)
+
+Rust builds the program on `main` (ff750b37c), as do js and erlang, so the fix had already landed; this
+child's commit on `t/the-targets-agree` (3a9e71288) is its test. `__tests__/types/reply_programs.test.js`
+gains `@xs`, the program above, beside the recursive local functions there: `{ xs: 3 }` replies `'xxx'`,
+ty `'Text'`, on every target. The "not checked" case, the same function not calling itself
+(`if (k <= 0) "" else "y" + "z"`), replies `"yz"` on all three.
+
+### Probed
+
+| What | js | erlang | rust |
+|---|---|---|---|
+| the ticket's function, `f(3)` | `"xxx"` Text | `"xxx"` Text | `"xxx"` Text |
+| not recursive, `g(1)` | `"yz"` | `"yz"` | `"yz"` |
+| `reply_programs.test.js`, js erlang rust browser | 44 passed | | |
