@@ -21,3 +21,6 @@ a-held-actor-isn-t-asked-for-the-type-wanted
 two-function-values-share-an-address-or-have-none
 a-body-s-cell-written-by-a-function-it-passes-fails-in-two-places
 a-subscription-to-a-local-closure-is-not-replayed-when-a-cell-it-reads-changes
+a-tuple-bound-to-a-union-name-is-refused-only-as-it-runs
+js-text-of-an-integer-compiles-and-throws-at-runtime
+a-grouped-value-replied-with-an-operator-after-it-doesn-t-parse

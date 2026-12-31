@@ -3,8 +3,6 @@ a-file-binding-takes-its-value-s-type
 a-dependency-s-function-replying-a-call-has-no-inferred-reply
 a-destructure-of-an-optional-shape-field-drops-the-reply-s-ty
 a-local-named-function-s-type-settles-its-writes
-a-tuple-bound-to-a-union-name-is-refused-only-as-it-runs
-js-text-of-an-integer-compiles-and-throws-at-runtime
 plover-callback-on-rust-times-out-under-the-full-run
 a-file-or-class-name-with-no-star-can-be-written
 fix-a-file-binding-written-in-an-if-block-is-refused
@@ -17,7 +15,6 @@ parking-a-resumed-ticket-can-t-push-its-rebased-branch
 merge-trouble-isn-t-blocked
 fix-a-station-s-name-changes-with-the-network
 a-literal-arg-to-an-overloaded-function-picks-its-clause-differently-per-target
-a-grouped-value-replied-with-an-operator-after-it-doesn-t-parse
 a-bare-method-on-a-text-local-and-prepend-in-an-expression-give-internal-errors
 an-element-bound-as-element-is-refused
 the-board-s-escaped-check-reads-its-configured-remote
