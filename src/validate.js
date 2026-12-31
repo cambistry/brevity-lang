@@ -2395,7 +2395,7 @@ function validateProgram(ast, options = {}) {
   // check's own message comes first.
   if (untyped) throw new Error(`No type for this ${untyped.type}${untyped.line ? ` (line ${untyped.line})` : ''}`);
   // Last, so every check above reads `as` as written.
-  lowerAs(ast);
+  lowerAs(ast, inClasses(actorByName));
   lowerBranchOrder(ast);
   lowerBodyValues(ast);
   refuseSilentMaps(ast);
@@ -6171,7 +6171,10 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
       const depName = s.value?.type === 'Identifier' ? s.value.name
         : (s.value?.type === 'FunctionCallExpr' ? s.value.callee?.name : null);
       // A dependency's own class is no conversion: `t Thing = Thing()`.
-      if (depName && classEnc(depName) !== s.typeNameEnc && dependencyNames.has(depName) && remotesParsed[depName]) {
+      // A bind its construction already fits is no conversion: \`c Element = li(…)\`, an \`li\` being
+      // an \`Element\`.
+      const fitting = s.value?.ty !== undefined && assignable(s.value.ty, s.typeNameEnc, inClasses(actorByName)) === true;
+      if (!fitting && depName && classEnc(depName) !== s.typeNameEnc && dependencyNames.has(depName) && remotesParsed[depName]) {
         const asTypes = remotesParsed[depName].__asTypesEnc;
         if (asTypes && !asTypes.includes(s.typeNameEnc)) {
           throw new Error(`No matching 'as' clause in service '${depName}' for type '${shown(s.typeNameEnc)}'`);

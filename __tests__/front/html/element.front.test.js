@@ -31,3 +31,21 @@ describe('an event handler of empty braces', () => {
     expect(printContract(handler)).toBe('@create:@0 replies null, () -> (), as a value () -> (), at :create:@0');
   });
 });
+
+// A type a dependency's document declares is named bare, and is that document's
+// (src/type_names.js): `Element` is `HTML:Element`, which an `li` is, so the bind holds the `li` it
+// constructs, asking it nothing (src/as_check.js): no type is written to ask for.
+describe('an element bound by a type its document declares', () => {
+  it("is that document's type, and holds what it constructs as it is", () => {
+    const tree = compileTree(`
+      use :ul, :li = HTML
+      list = <ul id="list"></ul>
+      @go! = (t Text) -> {
+        c Element = li(children: [t])
+        list.append!(c)
+      }
+    `, { remotes: [{ path: 'HTML', service: HTML_MANIFEST }] });
+    const bind = functionIn(tree, '@go!').body.find(s => s.type === 'Assign' && s.name === 'c');
+    expect(printContract(bind)).toBe('c HTML:Element');
+  });
+});

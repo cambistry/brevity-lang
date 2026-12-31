@@ -14,6 +14,7 @@ import { typeShown } from './type_shown.js';
 import { shownExpr } from './type_value_reads.js';
 import { buildTypeTable } from './codegen/type_table.js';
 import { declaredBind, undeclaredBind } from './ast.js';
+import { assignable } from './assignable.js';
 
 // A name's: its binding's, or for a name the lowering binds itself (no binding), its scope's.
 const nameIn = (e, env) => (e.binding ? nameTy(e) : env.get(e.name));
@@ -100,7 +101,8 @@ function checkActorRenderable(s, typeDecls) {
   }
 }
 
-export function lowerAs(ast) {
+// `ancestry`: what a class is of, for `assignable` (validate.js inClasses).
+export function lowerAs(ast, ancestry = {}) {
   const typeDecls = new Map([...buildTypeTable(ast).values()].map(e => [e.key, e]));
   // A class of this file, as a type: an instance of it.
   const ownInstance = (t) => isInstance(t) && !!ownPath(t);
@@ -548,6 +550,16 @@ export function lowerAs(ast) {
         bindScope(s, env);
         return;
       }
+    }
+    // A construction bound to a type its class is of (\`c Element = li(…)\`, an \`li\` being an
+    // \`Element\`) is that actor too: bound as it is, not asked.
+    if (declaredBind(s) && isCtorCall(s.value) && s.value.ty !== undefined && s.typeNameEnc !== 'Anything'
+        && isInstance(s.value.ty) && assignable(s.value.ty, s.typeNameEnc, ancestry) === true) {
+      delete s.declared;
+      visit(s.value, env);
+      out.push(s);
+      bindScope(s, env);
+      return;
     }
     if (declaredBind(s) || s.type === 'RefDecl' || (s.type === 'Assign' && isDataType(bindTy(s)))) {
       visit(s.value, env);

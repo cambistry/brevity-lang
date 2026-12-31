@@ -42,11 +42,30 @@ export function resolveTypeNames(program, remotesParsed = {}) {
     }
     return (program.types || []).some(t => t.name === written) || declared.has(written);
   };
-  // A type or class a dependency's document declares is a type here, bare.
+  // A type or class a dependency's document declares is a type here, bare: that document's,
+  // written by its address (\`Element\` as \`HTML:Element\`), as the document's own signatures
+  // write it. One the file declares itself is the file's; one two documents declare, under two
+  // addresses, stays as written.
+  const fileOwn = new Set(declared);
+  const byDoc = new Map();
   for (const d of program.dependencies || []) {
     const doc = !d.wireClass && remotesParsed[d.name];
-    if (doc) for (const name of [...Object.keys(doc.__typeDecls || {}), ...Object.keys(doc.__types || {})]) declared.add(name);
+    if (!doc) continue;
+    for (const name of [...Object.keys(doc.__typeDecls || {}), ...Object.keys(doc.__types || {})]) {
+      declared.add(name);
+      if (fileOwn.has(name) || !d.path) continue;
+      const at = `${quote(d.path)}:${quote(name)}`;
+      byDoc.set(name, byDoc.has(name) && byDoc.get(name) !== at ? null : at);
+    }
   }
+  // An encoding with each such name addressed; itself, where none is.
+  const addressed = (t) => {
+    if (typeof t === 'string') return byDoc.get(t) ?? t;
+    if (!t || typeof t !== 'object') return t;
+    if (Array.isArray(t)) { const out = t.map(addressed); return out.every((x, i) => x === t[i]) ? t : out; }
+    const out = Object.fromEntries(Object.entries(t).map(([k, v]) => [k, addressed(v)]));
+    return Object.keys(out).every(k => out[k] === t[k]) ? t : out;
+  };
   // A class named with `!` writes while constructing; its actors are typed
   // without it: `w W = W!()`.
   for (const name of [...declared]) if (typeof name === 'string' && name.endsWith('!')) declared.add(name.slice(0, -1));
@@ -95,7 +114,11 @@ export function resolveTypeNames(program, remotesParsed = {}) {
   const visit = (node, own) => {
     if (!node || typeof node !== 'object') return;
     if (Array.isArray(node)) { node.forEach(n => visit(n, own)); return; }
-    for (const k of [...TYPE_KEYS, 'type']) checkEnc(node[`${k}Enc`], own);
+    for (const k of [...TYPE_KEYS, 'type']) {
+      // The file's own names; a document's, in it, are its own (\`own\`).
+      if (!own && node[`${k}Enc`] !== undefined) node[`${k}Enc`] = addressed(node[`${k}Enc`]);
+      checkEnc(node[`${k}Enc`], own);
+    }
     for (const [k, v] of Object.entries(node)) if (k !== 'loc' && !k.endsWith('Enc') && v && typeof v === 'object') visit(v, own);
   };
   visit(program.actors);
