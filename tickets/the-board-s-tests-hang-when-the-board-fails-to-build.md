@@ -33,3 +33,29 @@ and the suite ending clean.
 - `a-board-test-leaves-its-jest-worker-running`
 
 Each holds its own history. Title before the merge: _Fix: the board's tests should fail, not hang, when the board fails to build_.
+
+## Done
+
+- **A board that doesn't build fails its print run.** `kanban/bv/__tests__/print.test.js`'s `run`
+  rejects with the host's error when `start` does (its build failed); it waited on `exit`, which
+  never came, so each target's test sat out its 900 s bound. A test of it: the board copied with
+  `@brokenForTest = { return [] }` in its `__main__.bv`, its print run on js, erlang and rust, each
+  failing with "__main__.bv: An empty '[]' replied with no declared reply has no element type", in
+  about 3 s.
+- **No worker left behind.** The board's `/system/clock` set a real `setInterval` for each
+  `Clock.every` (the board's 15 s poll), and nothing cleared it: `host.close` ended rust's
+  processes, erlang's VMs and the file watches, never an `.mjs` actor. The host keeps each `.mjs`
+  actor with a `close()` and calls it as it closes (wire/host.mjs); the clock's clears its intervals
+  (kanban/bv/system/clock.mjs). wire/README.md says so. A test of it: `clock.test.js`, the host
+  closed, every interval cleared.
+- The green run that didn't exit for 9 hours (2026-12-30) was a rust print hung in
+  `print.test.js` under load: `plover-callback-on-rust-times-out-under-the-full-run`'s race, fixed
+  there.
+
+### Probed
+
+| Check | Before | After |
+|---|---|---|
+| `npm run test:board`, `__main__.bv` with `@brokenForTest = { return [] }` appended | idle over 6 min, 7 workers at 0% CPU, killed | red in ~75 s, the compile error shown |
+| each board test file run alone (26) | `children`, `claims`, `inbox`, `start`, `view` (bv): "A worker process has failed to exit gracefully" | `children` and `clock` together: none |
+| `npm run test:board` | the worker message every run | 348 passed in 78 s, no worker message |
