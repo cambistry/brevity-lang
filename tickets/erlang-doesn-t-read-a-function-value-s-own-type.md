@@ -116,3 +116,28 @@ a shared codegen module, not the front end.
 1. `retList`'s element tag right on erlang, with a runtime test on every target.
 2. Open, the user's: lower the address-to-row lookup into the front end here, or file it. Asked
    before the work resumes.
+
+## Blocked
+
+**Question (yours, from the review's point 2, asked before the work resumes):** the lookup from a
+function value's address to its row (its class and its path in the arms table) is decided at run
+time in each target, erlang by a regex and a lowercased class, rust by `splitn` and
+`bv_class_key`, and they disagree (erlang reads `#<:~A:~h>` and `#<:~Outer:~OB:1:~f>`, rust
+doesn't). Lower it into the front end in this child, or file it and go on?
+
+- **A. Lower it here.** The front end gives each row the address forms it answers (its class key
+  and path, an instance's `:~C:N` prefix stripped as a rule), and each target matches the value's
+  address against those, no parsing of its own. Fixes the disagreement in this child; widens it
+  beyond erlang's read.
+- **B. File it** (a `Fix:` in Exterminate, naming both runtimes' parsers and the two addresses rust
+  misses), and finish this child on its point 1 alone.
+
+Leaning B: point 1 is a narrow erlang fix, and the lowering touches rust's and erlang's runtimes
+alike, the shape of its own ticket.
+
+**Done so far:** nothing on this child since the review. Point 1's cause is the review's: the
+element is `{bv_dyn, …}`, and the List's member reader falls back to the declared element type, a
+bare union (`@retList = (n Integer) -> [(x Integer) -> x * 2, n]`).
+
+**Next:** on either, point 1: a `{bv_dyn, F, Ty}` element read by its `Ty` in the List's tag, with
+`retList` in a runtime test on every target; on A, the lowering first.
