@@ -1,13 +1,13 @@
 ---
 created: 2026-12-28
 ---
-# Fix: a cloned rust workspace caches the clone's old binary as new code's
+# Fix: a rust workspace's build can cache another code's binary as its own
 
 Problem: a rust workspace's build can cache another code's binary under the new code's hash. Two
 processes in one workspace make one: B writes its `main.rs` while A's `cargo build` runs, and A
 copies B's binary into the cache under A's hash (`buildOrCached`, `__tests__/rust-cache.js`). Every
 later run of A's code, from any workspace, gets B's program, and nothing checks an entry against
-its code. (The title's cause, the clone's cargo state naming `w1`'s source, was found not to hold:
+its code. (The cause first given, the clone's cargo state naming `w1`'s source, was found not to hold:
 see Blocked.)
 
 Seen: a hand probe (`workerId: 'probe'`, then `'probeslot'`) of `@one = { return 1 }` answers
