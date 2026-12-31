@@ -194,3 +194,31 @@ Before readying again (a fixup of this child's commit on `t/a-held-actor-is-reac
    `'one'`.
 2. Rust: the body's `Actor` cell narrowed to its class replies 4.
 3. Tests: both union cells and the body's `Actor` cell in `types/held_actor_as.test.js`, every target.
+
+## Done again (2026-12-30)
+
+A fixup of this child's commit on `t/a-held-actor-is-reached-wherever-it-is-held` (dc02203d3).
+
+1. **A union cell is asked as a union local is** (`holderOf`, src/as_check.js): `either`, for a
+   `RefRead` as for an `Identifier`. `classCell` and `fileCell` reply `'one'` on every target.
+2. **Rust:** a body cell typed wider than the class it's given (`a *Actor = @Base(4)`) holds an
+   instance, not a flattened child. The front end marks it (`holdsInstance` on the `RefDecl`,
+   src/validate.js; contracted in src/tree_contract.js, so the codegen guard holds no new place),
+   and rust builds it as an instance. Its read in an ask goes through rust's cell read (the body's
+   `refs`, not the file's state); and `either` asks a handle of the file's (`one/1`) as it asks an
+   actor by its address (src/codegen/rust/expressions.js `rustAskAs`). `narrowedLocal` replies 4.
+3. Tests: `classCell`, `fileCell` and `narrowedLocal` in `__tests__/types/held_actor_as.test.js`,
+   every target; `front`: the union cell asks `either`, and `holdsInstance` on an `Actor`-typed
+   cell and not on a class-typed one.
+
+### Probed
+
+| Case | js | erlang | rust | browser |
+|---|---|---|---|---|
+| `classCell` | `'one'` | `'one'` | `'one'` | `'one'` |
+| `fileCell` | `'one'` | `'one'` | `'one'` | `'one'` |
+| `narrowedLocal` | 4 | 4 | 4 | 4 |
+| `held_actor_as` whole (28) | pass | pass | pass | pass |
+
+A cell typed `*@Box` isn't a pointer to the validate pass that lowers pointer writes (its `classOf`
+looks a public class up as `Box`, the class being `Box__pub`); left as it was, noted here.
