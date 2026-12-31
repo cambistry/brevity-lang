@@ -2584,7 +2584,9 @@ export function codegen(ast, options = {}) {
     : null;
   // A subclass with an empty body (`Box = (Base++) -> *{}`) is still a class: its
   // surface is all inherited.
-  const active = ast.actors.filter(a => a.functions.length > 0 || a.singletonOf || a.asClauses?.length > 0 || (a.constructorBody && a.constructorBody.length > 0) || (a.stateVarDecls && a.stateVarDecls.length > 0) || (a.initParams && a.initParams.length > 0) || (a.supertypes && a.supertypes.length > 0));
+  // The file's actor exists from its first message, whatever its body holds (a main of only `use`
+  // lines; notes/a-file-actor-exists-from-its-first-message-2026-12-02.md).
+  const active = ast.actors.filter(a => !a.name || a.functions.length > 0 || a.singletonOf || a.asClauses?.length > 0 || (a.constructorBody && a.constructorBody.length > 0) || (a.stateVarDecls && a.stateVarDecls.length > 0) || (a.initParams && a.initParams.length > 0) || (a.supertypes && a.supertypes.length > 0));
   ctx.emittedActors = new Set(active);
   if (active.length === 0) return '';
 
