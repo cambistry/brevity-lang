@@ -59,7 +59,7 @@ Each holds its own history. Title before the merge: _Fix: a read or a silent cal
 
 ## Done
 
-On `t/a-send-is-checked-against-its-shape`, commit 874f0eb81.
+On `t/a-send-is-checked-against-its-shape`, commit c6e8de363.
 
 - `src/typing.js` `field`: the receiver is read as `dotCall`'s is (its in-place claim, a shape's class, its
   type). On an `Actor`, a read or a silent call with no shape, document or coercion is refused by
@@ -71,6 +71,9 @@ On `t/a-send-is-checked-against-its-shape`, commit 874f0eb81.
 - `src/validate.js`, the construction's `*` param check: the arg's class comes from its type, so an inline
   construction (`R(Box())`) is checked too. An arg typed `Actor` or `Anything` is refused: `Cannot call 'zap'
   on 'a', given to 'R' as 'inner': it is Actor, which gives no ops to send. Coerce it to a shape with 'as'`.
+- `src/codegen/rust/expressions.js`: a field read on a class instance takes the reply's one value, as a
+  held instance's does; it gave the raw reply, so `x.count + 1` through an interface coercion was 1, not 4
+  (the first readying's one failure, rust only).
 - Tests: `front/types/a_send_needs_a_shape` (each refusal, the coerced reads' types) and
   `types/a_send_needs_a_shape` (the coerced reads, every target).
 
