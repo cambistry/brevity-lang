@@ -1,3 +1,6 @@
+fix-a-pointer-cell-to-a-public-class-is-refused-as-a-value
+fix-rust-an-actor-cell-in-a-class-s-function-narrowed-to-its-class-doesn-t-build
+fix-rust-repointing-a-class-s-union-cell-holding-an-actor-then-reading-it-doesn-t-build
 a-send-is-checked-against-its-shape
 the-ticket-scripts-do-what-work-md-says
 the-targets-agree
