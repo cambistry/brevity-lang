@@ -206,8 +206,7 @@ sync! = () -> {
   repeat while not List.empty?(now) {
     l Text = List.first(now) as Text
     now <- List.slice(now, 1)
-    u Text = rawUrl(head, pathOf(l))
-    keep!(l, HTTP.get(u))
+    keep!(l, HTTP.get(rawUrl(head, pathOf(l))))
   }
   short <- shortest(texts, shas)
   trims *List[Text] = List.filter(blobs) (l Text) -> {

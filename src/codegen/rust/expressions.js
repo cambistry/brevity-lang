@@ -46,9 +46,9 @@ const isBind = (s) => s?.type === 'Assign';
 const WRAPPED_CHILD_CALLS = new WeakSet();
 export const isWrappedChildCall = (expr) => WRAPPED_CHILD_CALLS.has(expr);
 
-// Code that sends a request and waits on its reply, in place (a read's block, ending in its
-// \`await_response\`): its value is the reply, whose one value a List function takes.
-const WAITED_REPLY = /self\.await_response\([^()]*(?:\([^()]*\))?[^()]*\)\s*\}$/;
+// A send to another program (its \`to\` an address written out whole, src/call_to.js), sent and
+// waited on where it's written: its value is the reply, whose one value a value's place takes.
+const waitedRead = (e) => (e?.type === 'DotCallExpr' || e?.type === 'DotAccessExpr') && e.to?.kind === 'static' && e.to.wire !== undefined;
 
 export function refFieldInvocationRust(objExpr, rawName) {
   let t;
@@ -97,11 +97,15 @@ export function selfAddrCall(posVals) {
   return G.ctx.childSelfSendPrefix ? callFnCode('Value::String(_addr.clone())', `json!([${posVals}])`) : `self.self_send(&_addr, &bv_call_in(json!([${posVals}])))`;
 }
 
+// The calls through a function value generated as their one value, a Value.
+const FN_VALUE_ONES = new WeakSet();
 // A call through a function value replies a Value; one whose type is known (marked on the call,
 // src/validate.js) is read into that type, strictly, there. Flagged, for the sites that take the
 // call's result as it comes (\`fnValueTyped\`).
 function fnValueTyped(expr, code) {
   const t = heldTy(expr);
+  // Its one value, as a Value (\`one_or_null\`): an \`as\` reads it as it is (FN_VALUE_ONES).
+  FN_VALUE_ONES.add(expr);
   if (t === undefined || rustType(t) === 'Value') return code;
   expr.fnValueTyped = true;
   CONVERTED.add(expr);
@@ -457,7 +461,7 @@ function genRustExprBody(expr, typeEnv, eCtx) {
     try {
       const code = genRustExpr(expr, typeEnv, eCtx);
       ONE_TAKEN.add(expr);
-      return instancePackedReplies.has(expr) && !isFieldRead(code) && !RUST_ONE_END.test(code) ? `BvObject::pack(&(${code})).one()` : code;
+      return (instancePackedReplies.has(expr) || waitedRead(expr)) && !isFieldRead(code) && !RUST_ONE_END.test(code) ? `BvObject::pack(&(${code})).one()` : code;
     } finally { SENDS_CONVERTING.delete(expr); }
   }
   if (expr._precomputed) return expr._precomputed;
@@ -628,18 +632,23 @@ function genRustExprBody(expr, typeEnv, eCtx) {
       const rt = heldTy(expr.right) ?? inferLiteralType(expr.right);
       const lv = holdAsValue(lc, lt);
       const rv = holdAsValue(rc, rt);
-      return `({ let _l = ${lv}; if matches!(&_l, Value::Null) { ${rv} } else { _l } })`;
+      const code = `({ let _l = ${lv}; if matches!(&_l, Value::Null) { ${rv} } else { _l } })`;
+      // A Value, read into its own type where that's a native one (\`m ?? 4\`, an Integer), as a
+      // typed call through a function value is (CONVERTED).
+      const t = heldTy(expr);
+      if (t === undefined || rustType(t) === 'Value') return code;
+      CONVERTED.add(expr);
+      return convertFromValue(code, t);
     }
     const rustOp = expr.op === '===' ? '==' : expr.op === '!==' ? '!=' : expr.op;
     // A tuple held (a BvObject), compared with null: null alone (tupleAgainstNull).
     const heldTuple = tupleAgainstNull(expr);
     if (heldTuple) return `(${rustOp === '!=' ? '!' : ''}(${genRustExpr(heldTuple, typeEnv, eCtx)}).bv_is_null())`;
-    // A call on an instance replies its reply's list: an operand is its one value.
+    // A call on an instance replies its reply's list: an operand is its one value. One sent to
+    // another program and waited on is a send operand, its one value taken (genRustExpr).
     const operand = (e) => {
       const code = genRustExpr(e, typeEnv, eCtx);
-      // So is one sent and waited on: its reply.
-      const waited = /self\.await_response\(&send_id\)\s*\}$/.test(code) && !isFieldRead(code);
-      return e.type === 'DotCallExpr' && (waited || /^\{ let _inst = [^]*_dispatch_at\([^]*"__parent"\) \}$/.test(code)) ? `BvObject::pack(&${code})${rustOne()}` : code;
+      return e.type === 'DotCallExpr' && /^\{ let _inst = [^]*_dispatch_at\([^]*"__parent"\) \}$/.test(code) ? `BvObject::pack(&${code})${rustOne()}` : code;
     };
     const left = operand(expr.left);
     const right = operand(expr.right);
@@ -668,7 +677,7 @@ function genRustExprBody(expr, typeEnv, eCtx) {
         // with quotes. Any other operand held as a Value (a call on an actor's reply, its one value)
         // is written as an interpolation writes it (BvStr).
         const isValueExpr = (e) => (e.type === 'Identifier' && G.ctx.stateVarNames.has(e.name))
-          || e.type === 'StateVar' || e.type === 'RefRead' || (e.type === 'BinaryExpr' && e.op === '??');
+          || e.type === 'StateVar' || e.type === 'RefRead' || (e.type === 'BinaryExpr' && e.op === '??' && !CONVERTED.has(e));
         const asText = (e, code) => (isValueExpr(e) ? `(${code}).as_str().unwrap_or("").to_string()` : givesValue(e) ? `(&(${code})).bv_str()` : code);
         const l = asText(expr.left, left);
         const r = asText(expr.right, right);
@@ -1534,7 +1543,12 @@ ${subRegLines.join('\n')}
     const dynamic = DYNAMIC_ARITH.has(expr.expr);
     // A call on the actor's own function already comes out as its sole value, as does one
     // computed ahead into a local (\`_precomputedValue\`).
-    const value = isCall ? (RUST_ONE_END.test(inner) || expr.expr._precomputedValue ? inner : `BvObject::pack(&${inner})${rustOne()}`)
+    // An inlined local call is a local of its type, and a typed call through a function value is
+    // read into its type (fnValueTyped): of the type read into, it is the value.
+    const nativeTy = expr.expr._precomputedTy ?? (expr.expr.fnValueTyped ? heldTy(expr.expr) : undefined);
+    if (isCall && nativeTy !== undefined && nativeTy === expr.ty) { G.strictConvert = strict; return inner; }
+    const value = isCall ? (RUST_ONE_END.test(inner) || expr.expr._precomputedValue || FN_VALUE_ONES.has(expr.expr) ? inner
+      : nativeTy !== undefined ? toJsonValue(inner, nativeTy) : `BvObject::pack(&${inner})${rustOne()}`)
       : native ? `json!(${inner})`
       : dynamic || expr.expr.type === 'IfExpr' ? inner
       : toJsonValue(inner, heldTy(expr.expr) ?? (expr.expr.type === 'BinaryExpr' ? expr.ty : undefined));
@@ -1574,7 +1588,8 @@ ${subRegLines.join('\n')}
     // bv_list_* helpers and bv_eq handle the Value-shape uniformly. A read of another actor's
     // given straight to it, sent and waited on where it's written (an \`or\`'s right operand, an
     // \`if\`'s branch, a loop's condition), is its reply's one value, as a bound read is.
-    const arg = (i) => { const code = genRustExpr(expr.args[i], typeEnv, eCtx); return WAITED_REPLY.test(code) ? `BvObject::pack(&${code})${rustOne()}` : code; };
+    // Each arg a send operand (src/codegen/send_operands.js): genRustExpr takes it so.
+    const arg = (i) => genRustExpr(expr.args[i], typeEnv, eCtx);
     return dispatchMethod(RUST_LIST_METHODS, 'List', expr, arg(0), arg, intFromI64, intToUsize);
   }
   // `List.sort(xs) fn`, stable. By a key (one param): keys, then a stable sort_by. By
@@ -2066,7 +2081,7 @@ function genRustCondition(expr, typeEnv, eCtx) {
   // A field's or an element's value is a Value; a computed Boolean a bool: either is read so.
   // So is a \`??\`'s, a Value of either side.
   if (expr.type === 'DotAccessExpr' || expr.type === 'ListMethodExpr' || expr.type === 'DotCallExpr'
-    || (expr.type === 'BinaryExpr' && expr.op === '??')) return `(${raw}).bv_truthy()`;
+    || (expr.type === 'BinaryExpr' && expr.op === '??' && !CONVERTED.has(expr))) return `(${raw}).bv_truthy()`;
   return raw;
 }
 
@@ -2223,7 +2238,7 @@ export function rustBindValue(bs, typeEnv, eCtx, indent) {
   let val = genRustExpr(v, typeEnv, eCtx);
   if ((t === 'Text' || t === 'Blob') && v.type === 'StringLiteral') val += t === 'Blob' ? '.bv_bytes()' : '.to_string()';
   // A read of another actor sent and waited on here: its reply's one value.
-  if (WAITED_REPLY.test(val)) return { code: convertFromValue(`BvObject::pack(&${val})${rustOne()}`, t) };
+  if (waitedRead(v) && !isFieldRead(val)) return { code: convertFromValue(`BvObject::pack(&${val})${rustOne()}`, t) };
   // A call on an instance: its reply's one value, read as the bind's type; a bind held as a
   // Value keeps the reply whole (one forwarded).
   if (instancePackedReplies.has(v)) return { code: rustType(t) === 'Value' ? val : convertFromValue(`{ let _r = ${val}; BvObject::pack(&_r)${rustOne()} }`, t) };

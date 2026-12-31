@@ -1,7 +1,8 @@
 import { returnShapes, withTailReply, lambdaLocals, bodied } from './return_shapes.js';
-import { isUnion, isShape, isNamedEntries, fnSignature, isSelf, isRun, hasRun, replyShapes } from './type_enc.js';
+import { isUnion, isShape, isNamedEntries, fnSignature, isSelf, isRun, hasRun, replyShapes, intern } from './type_enc.js';
+import { typed } from './typing.js';
 import { holdsTuple } from './shape_holds.js';
-import { declaredBind } from './ast.js';
+import { declaredBind, objectConstructor } from './ast.js';
 
 // The shape of a call's reply, where its function, the actor's own, has one
 // (notes/object-model-2026-12-02.md): \`replyShape\` on the call, its positional count and its
@@ -79,18 +80,26 @@ export function markReplyShapes(ast) {
 export function markTupleIfs(ast) {
   // A shape of several values or of named ones; of a union (branches of different shapes), any.
   const several = (t) => (isUnion(t) ? t.slice(1).some(several) : isShape(t) && (t.length !== 1 || isNamedEntries(t[0])));
-  const mark = (ifx) => {
+  // A branch's value of one value, taken whole, is a tuple of it: \`(5)\`, as \`(5, 6)\` is a tuple of two.
+  const asTuple = (v) => typed(objectConstructor([{ positional: true, expr: v, type: null }]), intern([v.ty]));
+  // \`apart\`: the \`if\` is taken apart (a destructure's source), where its branches of one value are
+  // tuples of it. One held whole keeps its value of one as it is (a Tuple in an \`Anything\` slot).
+  const mark = (ifx, apart) => {
     Object.defineProperty(ifx, 'tuple', { value: true, configurable: true, enumerable: false });
     for (const br of [ifx.then, ifx.else]) {
-      const v = br?.type === 'IfExpr' ? br : br?.expr ?? (br?.body?.at(-1)?.type === 'ImplicitReturn' ? br.body.at(-1).expr : undefined);
-      if (v?.type === 'IfExpr' && !v.boolOp) mark(v);
+      if (br?.type === 'IfExpr') { if (!br.boolOp) mark(br, apart); continue; }
+      const tail = br?.body?.at(-1)?.type === 'ImplicitReturn' ? br.body.at(-1) : null;
+      const v = br?.expr ?? tail?.expr;
+      if (v?.type === 'IfExpr' && !v.boolOp) { mark(v, apart); continue; }
+      if (!apart || !v || isShape(v.ty) || v.ty === undefined) continue;
+      if (br.expr) br.expr = asTuple(v); else tail.expr = asTuple(v);
     }
   };
   const visit = (n) => {
     if (!n || typeof n !== 'object') return;
     if (Array.isArray(n)) { n.forEach(visit); return; }
     const v = n.type === 'DestructureAssign' ? n.source : n.type === 'Assign' || n.type === 'StateAssign' ? n.value : null;
-    if (v?.type === 'IfExpr' && !v.boolOp && several(v.ty)) mark(v);
+    if (v?.type === 'IfExpr' && !v.boolOp && several(v.ty)) mark(v, n.type === 'DestructureAssign');
     for (const [k, x] of Object.entries(n)) if (k !== 'loc' && k !== 'binding' && k !== 'declares' && x && typeof x === 'object') visit(x);
   };
   for (const actor of ast.actors || []) visit([actor.functions, actor.initBody, actor.constructorBody]);

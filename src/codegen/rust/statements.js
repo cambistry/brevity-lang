@@ -194,17 +194,18 @@ function inlinedValue(func) {
 }
 
 // Branch 9: Actor fn call (with function-typed args inlining)
+// A function inlined at its calls, a nested one or one given as an arg: one whose value is its one
+// expression. One of statements, or replying several values, is kept as a value, called through it.
+const oneExpr = (fn) => !!fn.expr || (Array.isArray(fn.body) && fn.body.length === 1 && fn.body[0].type === 'ImplicitReturn');
+
 function handleTypedBind_ActorFnCall(s, typeEnv, fnDefs, I, lines, fns) {
   // Check if any args are function-typed (Function, FnRef) — need fn inlining
   const hasFunctionArgs = s.value.args.some(a =>
     a.type === 'Function' || a.type === 'FnRef');
-  // Inlining substitutes a lambda's one expression for its call. A lambda with
-  // statements takes the general path, where it runs as a function of its own.
-  const oneExpressionFn = (f) => !!f.expr
-    || (f.body || []).every(st => st.type === 'ImplicitReturn') && (f.body || []).length <= 1;
-  // A `&name` of a local function alike, by the function it names.
-  const oneExpression = (a) => (a.type === 'Function' ? oneExpressionFn(a)
-    : a.type === 'FnRef' && fnDefs.get(a.name) ? oneExpressionFn(fnDefs.get(a.name).node) : true);
+  // Inlining substitutes a lambda's one expression for its call (oneExpr). A `&name` of a local
+  // function alike, by the function it names.
+  const oneExpression = (a) => (a.type === 'Function' ? oneExpr(a)
+    : a.type === 'FnRef' && fnDefs.get(a.name) ? oneExpr(fnDefs.get(a.name).node) : true);
   // And only a body of binds and its reply: any other statement takes the general path too.
   // Inlined, it's one value (inlinedValue): a reply of a named one, or of several, is a call.
   const positional = (f) => f.key === undefined && !('sigil' in f) && !f.spread;
@@ -512,9 +513,8 @@ export function handleTypedBind_FunctionCallExpr(s, typeEnv, fnDefs, I, lines) {
         }
         // Inlined only where its value is one expression; one of statements (a forward's bind and
         // its spread) is called through its value, bound above.
-        const inlinable = (n) => !!n.expr || (Array.isArray(n.body) && n.body.length === 1 && n.body[0].type === 'ImplicitReturn');
         if (arg?.type === 'Function') {
-          if (inlinable(arg)) fnParams.set(param.name, { kind: 'inline', node: arg });
+          if (oneExpr(arg)) fnParams.set(param.name, { kind: 'inline', node: arg });
           continue;
         }
         if (arg?.type === 'FnRef') {
@@ -522,7 +522,7 @@ export function handleTypedBind_FunctionCallExpr(s, typeEnv, fnDefs, I, lines) {
             fnParams.set(param.name, { kind: 'method', name: arg.name });
           } else {
             const local = fnDefs.get(arg.name)?.node;
-            if (local && !inlinable(local)) continue;
+            if (local && !oneExpr(local)) continue;
             if (local) {
               fnParams.set(param.name, { kind: 'inline', node: local });
             } else {
@@ -580,7 +580,7 @@ export function handleTypedBind_FunctionCallExpr(s, typeEnv, fnDefs, I, lines) {
       };
       const innerFnDefs = new Map();
       for (const bs of bodyStmts) {
-        if (bs.type === 'Assign' && bs.value.type === 'Function') {
+        if (bs.type === 'Assign' && bs.value.type === 'Function' && oneExpr(bs.value)) {
           const direct = bodyStmts.filter(x => x.type === 'Assign' && x.value?.type === 'FunctionCallExpr' && x.value.callee?.name === bs.name).length;
           if (direct === callsOf(bs.name)) innerFnDefs.set(bs.name, bs.value);
         }
@@ -873,6 +873,9 @@ export function handleTypedBind_FunctionCallExpr(s, typeEnv, fnDefs, I, lines) {
       // Restore inlined-lambda labeled-block context (no-op when not set).
       G.ctx.whileRetKeyword = savedWhileRetKeyword;
       G.ctx.makeRetExpr = savedMakeRetExpr;
+    } else {
+      // A body of nothing replies no values (\`() -> ()\`): its reply, the empty tuple.
+      lines.push(`${I}let ${mintRustSsa(s.name)} = BvObject { positional: vec![], named: BvNamed::new() };`);
     }
   } else {
     const exprCtx = (s.value.type === 'OverExpr' || s.value.type === 'ReduceExpr') ? { fnDefs } : undefined;
@@ -1303,8 +1306,10 @@ function genRustDestructureAssignBody(s, typeEnv, sCtx, I, lines, i, fnDefs) {
           const funcParams = funcNode.params || [];
           const callArgs = s.source.args.filter(a => a.type !== 'NamedArgsBag');
           const namedArgsBagD = s.source.args.find(a => a.type === 'NamedArgsBag');
-          const fnBodyStmts = funcNode.body ? funcNode.body.filter(st => st.type !== 'ImplicitReturn' && st.type !== 'Return') : [];
-          const fnReturnNode = funcNode.body ? funcNode.body.find(st => st.type === 'Return') : null;
+          // Its reply, a \`Return\` or a \`Reply\` (a lambda's tuple, its whole value: src/as_check.js).
+          const replies = (st) => st.type === 'Return' || st.type === 'Reply';
+          const fnBodyStmts = funcNode.body ? funcNode.body.filter(st => st.type !== 'ImplicitReturn' && !replies(st)) : [];
+          const fnReturnNode = funcNode.body ? funcNode.body.find(replies) : null;
           const fnImplRet = funcNode.body ? funcNode.body.find(st => st.type === 'ImplicitReturn') : null;
 
           const tempName = `_fr${G.ctx.fnTempCounter++}`;

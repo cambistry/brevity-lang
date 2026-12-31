@@ -752,7 +752,10 @@ export function genBindStmt(ctx, s, emitBinding, indent, counters) {
   }
   if (bindsTuple(s)) {
     // A call's reply, bound whole (BvObject.whole).
-    if (s.value.type === 'DotCallExpr') return emitBinding(s.name, `BvObject.whole(BvObject.pack(await ${genExpr(ctx, s.value)}))`);
+    // One to another program, a destructured member's included (\`eval(…)\`, its \`to\` that
+    // program's address, src/call_to.js), is a send whose reply is waited on.
+    const toProgram = s.value.to?.kind === 'static' && s.value.to.wire !== undefined;
+    if (s.value.type === 'DotCallExpr' || toProgram) return emitBinding(s.name, `BvObject.whole(BvObject.pack(await ${genExpr(ctx, s.value)}))`);
     if (CALL_LIKE.has(s.value.type)) return emitBinding(s.name, `BvObject.whole(${genExpr(ctx, s.value)})`);
     return emitBinding(s.name, genExpr(ctx, s.value));
   }

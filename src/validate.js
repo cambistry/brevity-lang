@@ -2400,6 +2400,9 @@ function validateProgram(ast, options = {}) {
   // A value no rule types (notes/typed-tree-one-typer-2026-12-12.md): after the checks, so a
   // check's own message comes first.
   if (untyped) throw new Error(`No type for this ${untyped.type}${untyped.line ? ` (line ${untyped.line})` : ''}`);
+  // A taken-apart \`if\`'s branch of one value made a tuple of it before \`as\` is lowered, so a call
+  // there is its one value as any tuple's slot's is. Marked again below, on the nodes lowered.
+  markTupleIfs(ast);
   // Last, so every check above reads `as` as written.
   lowerAs(ast);
   lowerBranchOrder(ast);
@@ -2616,6 +2619,7 @@ function checkTypedValues(ast) {
   // (checkPositionalCount, checkNamedReturns). So is one of a name holding the \`if\` (a file's
   // or a class's destructure holds its value in a cell first: src/parser.js lowerBodyDestructures).
   const heldIfs = new Map();
+  const ifClasses = new Map((ast.actors || []).filter(a => a.name).map(a => [a.name, a]));
   for (const actor of ast.actors || []) {
     for (const st of [...(actor.initBody || []), ...(actor.constructorBody || [])]) {
       if (st.type === 'StateAssign' && st.value?.type === 'IfExpr' && st.binding?.decl) heldIfs.set(st.binding.decl, st.value);
@@ -2635,6 +2639,16 @@ function checkTypedValues(ast) {
     for (const it of pattern) {
       const key = it.key !== undefined ? it.key : it.named ? it.name : null;
       if (key !== null && !shapes.every(sh => sh.some(sl => sl.name === key))) throw new Error(`Cannot destructure '${key}' from the if: a branch gives no named '${key}'`);
+      // A typed item: its slot in each branch's reply, as in each of a call's paths
+      // (checkAnnotationCovers).
+      if (it.discard || it.rest || it.type === null || it.typeEnc === undefined || it.typeEnc === 'Anything') continue;
+      const got = shapes.map(sh => (key === null ? sh.filter(sl => sl.name === null)[it.idx] : sh.find(sl => sl.name === key))?.typeEnc)
+        .filter(t => t !== undefined);
+      const bad = got.find(t => canJudgeEnc(t, ifClasses) && canJudgeEnc(it.typeEnc, ifClasses) && assignable(t, it.typeEnc, inClasses(ifClasses)) === false);
+      if (bad !== undefined) {
+        const all = [...new Set(got.flatMap(encMembers))].map(shown).join(' | ');
+        throw new Error(`Cannot bind '${key ?? it.name} ${shown(it.typeEnc)}' to the if: a branch can give ${all} there`);
+      }
     }
   };
   const items = (s) => {

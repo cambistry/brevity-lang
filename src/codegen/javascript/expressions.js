@@ -661,7 +661,8 @@ export function genExpr(ctx, expr) {
   }
   if (expr.type === 'AsExpr') {
     const inner = genExpr(ctx, expr.expr);
-    const isCall = CALL_LIKE.has(expr.expr.type) || expr.expr.type === 'DotCallExpr' || expr.expr.type === 'DotAccessExpr';
+    // A member call or read gives its one value, but a send's, which gives its reply.
+    const isCall = CALL_LIKE.has(expr.expr.type) || ((expr.expr.type === 'DotCallExpr' || expr.expr.type === 'DotAccessExpr') && isSendCode(inner));
     const value = isCall ? `BvObject.one(BvObject.pack(await ${inner}), 'as')` : inner;
     return `_bvAs(${value}, ${JSON.stringify(expr.desc)}, ${JSON.stringify(typeText(expr.ty, ctx.depAliases))})`;
   }
@@ -1670,8 +1671,9 @@ export function argWireVal(ctx, a) {
   if (asLambda(a.expr, a.heldAs)) return jsLambdaArg(ctx, a.heldAs, a.expr);
   // A shorthand \`:name\` reads the name as written: a cell, or a local by its binding.
   const t = argTypeOf(ctx, a);
-  // A call of the actor's own function passes its reply's one value.
-  const base = a.expr && !isTupleTy(t) && isSelfCall(a.expr) ? jsOne(ctx, a.expr, '_')
+  // A call of the actor's own function passes its reply's one value; a construction sent
+  // (\`op\` \`$new\`, src/call_to.js), the actor it made.
+  const base = a.expr && !isTupleTy(t) && (isSelfCall(a.expr) || (a.expr.type === 'FunctionCallExpr' && a.expr.op === '$new')) ? jsOne(ctx, a.expr, '_')
     : a.expr ? genExpr(ctx, a.expr) : (ctx.stateVarNames?.has(a.name) ? `this.#${stateKey(a.name)}` : ssaResolve(ctx, a.name));
   // A Tuple's call, its one value.
   if (isTupleTy(t) && a.expr && CALL_LIKE.has(a.expr.type)) return jsOne(ctx, a.expr, '_', true);

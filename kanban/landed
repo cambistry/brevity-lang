@@ -955,3 +955,4 @@ the-compiler-refuses-what-doesn-t-fit
 a-write-is-allowed-or-refused-alike-wherever-it-is
 the-board-reads-and-shows-what-is-there
 github-frontmatter-should-be-kept-in-wip
+a-call-used-as-a-value-is-its-one-value

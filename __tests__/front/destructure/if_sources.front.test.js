@@ -147,6 +147,28 @@ describe('a destructure of an if of calls of several values', () => {
     `)).toThrow('Arity mismatch: a branch of the if gives 1 positional value, and this destructure takes 2');
   });
 
+  it('a typed name a branch gives another type', () => {
+    expect(() => compileTree(`
+      pair = () -> { return 1, 2 }
+      other = () -> { return 3, 4 }
+      @go = (m Integer) -> {
+        x Text, y Integer = if (m == 0) pair() else other()
+        return y
+      }
+    `)).toThrow("Cannot bind 'x Text' to the if: a branch can give Integer there");
+  });
+
+  it('a typed named item a branch gives another type', () => {
+    expect(() => compileTree(`
+      named = () -> { return a: 1, b: 2 }
+      texts = () -> { return a: "x", b: 3 }
+      @go = (m Integer) -> {
+        :a Integer, :b = if (m == 0) named() else texts()
+        return b
+      }
+    `)).toThrow("Cannot bind 'a Integer' to the if: a branch can give Integer | Text there");
+  });
+
   it('a name a branch doesn\'t give', () => {
     expect(() => compileTree(`
       named = () -> { return a: 1, b: 2 }

@@ -117,7 +117,7 @@ function inlineLocalCall(expr, expectedType, typeEnv, functionAnalysis, lines) {
   if (t === undefined || t === null) return false;
   const tmp = `_lfcall_${inlineSeq.next() - 1}`;
   handleTypedBind_FunctionCallExpr(boundAs({ type: 'Assign', declared: true, name: tmp, typeNameEnc: t, value: expr }, t), typeEnv, functionAnalysis.fnDefs, '                ', lines);
-  markPrecomputed(expr, rustSsaResolve(tmp));
+  markPrecomputed(expr, rustSsaResolve(tmp), false, t);
   return true;
 }
 // Each such call in a handler's value (\`f(n) + 1\`), inlined before the value is generated.

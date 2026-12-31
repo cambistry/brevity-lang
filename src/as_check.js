@@ -234,6 +234,14 @@ export function lowerAs(ast) {
   const onLocalChild = (e) => e?.object && (e.object.type === 'FunctionCallExpr' ? classes.has(e.object.callee?.name) : localChildren.has(e.object.name));
   // An own function's reply is its one value, as the bind types it.
   const ownCall = (e) => e?.type === 'FunctionCallExpr' && e.callee?.type === 'Identifier' && ownFns.has(e.callee.name) && !members_.has(e.callee.name);
+  // A call through a name holding a function value (a local lambda, a param, a capture): it gives
+  // back its whole reply, as an own function's call does.
+  const fnValueCall = (e) => e?.type === 'FunctionCallExpr' && e.callee?.type === 'Identifier' && !ownFns.has(e.callee.name)
+    && !members_.has(e.callee.name) && !isCtorCall(e) && isFn(valueTy(e.callee));
+  // A call on an instance, or a read of one, left where it stands (a short-circuit's right operand:
+  // builtinReads): its reply, read into its type. A dependency's comes as its type's tag (\`replyAs\`).
+  const instanceRead = (e) => (e?.type === 'DotCallExpr' || e?.type === 'DotAccessExpr') && onActor(e)
+    && !(e.object?.type === 'Identifier' && deps.has(e.object.name));
   const rawType = (t, desc, expr) => (desc?.t && isRemoteCall(expr) && !onLocalChild(expr) && !ownCall(expr) ? wholeTy(expr.ty) : t);
 
   // An `as` on a value in statement position: anything that needs a typed bind's
@@ -753,9 +761,11 @@ export function lowerAs(ast) {
   };
 
   // A call of the actor's own function given to another actor (\`Log.note(#shout("up"))\`):
-  // bound first, as its reply's type, so the send carries its value and that type.
+  // bound first, as its reply's type, so the send carries its value and that type. Bound just
+  // ahead of its own statement: a block's (a loop's body, a branch's) are lowered as their own list.
   const hoistOwnCallArgs = (node, env, out) => {
     if (!node || typeof node !== 'object' || node.type === 'Function' || node.type === 'IfBranch') return;
+    if (Array.isArray(node) && node.some(n => n && typeof n === 'object' && STATEMENTS.has(n.type))) return;
     if (Array.isArray(node)) { node.forEach(n => hoistOwnCallArgs(n, env, out)); return; }
     if (awaitsReply(node)) {
       for (const a of node.args || []) {
@@ -927,6 +937,12 @@ export function lowerAs(ast) {
       for (const a of node.args || []) {
         visit(a.expr, env);
         if (a.typeEnc !== undefined && a.expr) wrapInPlace(a, 'expr', a.typeEnc);
+        // A call standing as a slot is its one value, as a built-in's arg is.
+        else if (ownCall(a.expr) || fnValueCall(a.expr)) {
+          const t = oneTy(a.expr);
+          const desc = t !== undefined ? asDescriptor(t, typeDecls) : null;
+          if (desc !== null) a.expr = asExpr(a.expr, t, desc);
+        }
       }
       return;
     }
@@ -940,14 +956,37 @@ export function lowerAs(ast) {
       }
       return;
     }
-    // `List.size(f())`: a built-in takes the reply as the value it is, read into its type.
+    // `List.size(f())`: a built-in takes the reply as the value it is, read into its type. The
+    // function an own one, a local or a value holding one (a param, a capture) alike.
+    const oneValueOf = (a) => {
+      const t = ownCall(a) || fnValueCall(a) || instanceRead(a) ? oneTy(a) : undefined;
+      const desc = t !== undefined ? asDescriptor(t, typeDecls) : null;
+      return desc !== null ? asExpr(a, t, desc) : a;
+    };
     if (BUILT_IN_METHODS.has(node.type)) {
       node.args = (node.args || []).map(a => {
         visit(a, env);
-        const t = ownCall(a) ? oneTy(a) : undefined;
-        const desc = t !== undefined ? asDescriptor(t, typeDecls) : null;
-        return desc !== null ? asExpr(a, t, desc) : a;
+        return oneValueOf(a);
       });
+      return;
+    }
+    // Markup's \`#{…}\`: the value it shows, as a built-in's arg is.
+    if (node.type === 'DomConstructor') {
+      for (const [k, v] of Object.entries(node)) {
+        if (k === 'type' || !v || typeof v !== 'object') continue;
+        visit(v, env);
+      }
+      for (const c of node.children || []) if (c?.type === 'strinterp' && c.expr) c.expr = oneValueOf(c.expr);
+      return;
+    }
+    // A size's value, the list a List function walks: as a built-in's arg is.
+    const listSlot = { SizeExpr: 'arg', OverExpr: 'collection', ReduceExpr: 'collection', SortByExpr: 'list' }[node.type];
+    if (listSlot && node[listSlot]) {
+      for (const [k, v] of Object.entries(node)) {
+        if (k === 'type' || !v || typeof v !== 'object') continue;
+        visit(v, BLOCKS.has(k) ? new Map(env) : env);
+      }
+      node[listSlot] = oneValueOf(node[listSlot]);
       return;
     }
     // `f().status`: the call's reply comes back in its wire form, so it is read into

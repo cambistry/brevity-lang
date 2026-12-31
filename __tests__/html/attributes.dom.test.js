@@ -72,6 +72,22 @@ describe('Q1: literal attr on real DOM element', () => {
     expect(id).toBe('root');
     expect(cls).toBe('card');
   });
+
+  it("an element built in append!'s arg is appended as a bound one is", async () => {
+    const html = `<html><head>
+      <script type="module" src="/src/codegen/browser/brevity.js"></script>
+      <script type="text/brevity">
+      use document
+      use :div = HTML
+      body = document.body()
+      body.append!(div(id: "a"))
+      d = div(id: "b")
+      body.append!(d)
+      </script>
+      </head><body></body></html>`;
+    const page = await loadPage(html);
+    expect(await page.evaluate(() => [...document.querySelectorAll('div')].map(e => e.getAttribute('id')))).toEqual(['a', 'b']);
+  });
 });
 
 // ── data: a Map[Text, Text], each entry a data-* attribute ──────────────────

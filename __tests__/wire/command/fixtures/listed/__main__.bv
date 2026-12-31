@@ -38,3 +38,8 @@ mode = List.first(Command.args)
   }
   return i
 }
+
+@nested = {
+  b = false or List.size(List.map(Command.args, (a Text) -> Text.size(a))) == 3
+  return b
+}

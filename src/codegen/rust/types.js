@@ -1506,9 +1506,11 @@ export function instDispatchAt(lc, refExpr) {
 // temporary. The mark belongs to the handler whose code declares the temporary:
 // the same node is generated again elsewhere (as its own function's body), so a
 // handler's marks are cleared when its code is done.
-export function markPrecomputed(node, code, isValue = false) {
+// \`nativeTy\`: the code is a local of that type, in its own Rust form (an inlined local call's).
+export function markPrecomputed(node, code, isValue = false, nativeTy = undefined) {
   node._precomputed = code;
   if (isValue) node._precomputedValue = true;
+  if (nativeTy !== undefined) node._precomputedTy = nativeTy;
   G.precomputeMarks?.push(node);
 }
 
@@ -1518,7 +1520,7 @@ export function withPrecomputeScope(gen) {
   try {
     return gen();
   } finally {
-    for (const n of marks) { delete n._precomputed; delete n._precomputedValue; }
+    for (const n of marks) { delete n._precomputed; delete n._precomputedValue; delete n._precomputedTy; }
     G.precomputeMarks = saved;
   }
 }
@@ -1725,7 +1727,7 @@ export function givesValue(e) {
     case 'StateVar': case 'RefRead': return true;
     // A cell of an enclosing actor is read as its type (outerRead).
     case 'Identifier': return !outsideOrBase(e) && !!G.ctx.stateVarNames?.has(e.name);
-    case 'BinaryExpr': return e.op === '??' || DYNAMIC_ARITH.has(e);
+    case 'BinaryExpr': return (e.op === '??' && !CONVERTED.has(e)) || DYNAMIC_ARITH.has(e);
     case 'IndexExpr': case 'ReduceExpr': case 'DotAccessExpr': return true;
     case 'ListMethodExpr': return ['at', 'first', 'last'].includes(e.method);
     // A construction is its instance; a call on one, its whole reply (taken to its one value where
