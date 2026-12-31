@@ -61,17 +61,26 @@ lambda; bare, named and as a function's whole value; a typed name and an untyped
 
 ## The report
 
-Written for someone reading it cold. It opens with the ticket's title and slug on a line of
+Written for someone reading it cold. **Every example is complete** (the user, 2026-12-30): a
+whole program that compiles as it stands, every class and name it uses defined in it, never a
+fragment like `x = Box(0)` with `Box` left out; and beside it the Wire messages, each `→` sent
+and `←` posted, as the probe recorded them, outbound sends included, on `main` and the branch.
+It opens with the ticket's title and slug on a line of
 their own, as in: **The lowered tree carries each slot's wire tag**
 (`the-lowered-tree-carries-each-slot-s-wire-tag`). Then, in this order:
 
 1. **Next line: the verdict's weight.** "Uncontroversial." when it is: the ticket's ask, done,
    tested, nothing found. Otherwise what makes it not: "A regression.", "A rule to confirm.",
    "Half the ticket."
-2. **The ticket:** what was wrong or wanted, in two or three sentences, with the Brevity (and
-   Wire messages, where the wire is the point) that shows it:
+2. **The ticket:** what was wrong or wanted, in two or three sentences, with the program and
+   its Wire messages that show it:
    ```brevity
    @Box = () -> *{ @who = { return "public" } }
+   @ask = { return @Box().who() }
+   ```
+   ```
+   → { id: '1', op: 'ask', fr: 'c' }
+   ← { id: '1', re: 'public', ty: 'Text', to: 'c' }
    ```
 3. **The approach and the solution:** what the branch changes, by file, and its tests. Code where
    it carries the point: the form that now compiles, the reply that now goes out.
