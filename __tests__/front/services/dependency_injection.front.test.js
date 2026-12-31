@@ -5,7 +5,7 @@ describe('file-level DI — service coercion with as', () => {
     expect(() => compileTree(`
       use Svc = "/services/generic" as { basic. () => . }
 
-      narrow = Svc as { @specialized (x: Integer) , -> (result: Integer) }
+      narrow = Svc as { specialized (x: Integer) , -> (result: Integer) }
 
       @go = (x: Integer) -> {
         :result Integer = narrow.specialized(:x)
@@ -18,13 +18,13 @@ describe('file-level DI — service coercion with as', () => {
     expect(() => compileTree(`
       use Store = "/services/store" as { get (key: Text) -> (value: Text) }
 
-      db = Store as { @get (key: Text) -> (value: Text) }
+      db = Store as { get (key: Text) -> (value: Text) }
 
       @go = {
-        :result Text = db.get(key: 42)
-        return :result
+        :value Text = db.get(key: 42)
+        return :value
       }
-    `)).toThrow(/type/i);
+    `)).toThrow("Type mismatch: cast 'db' constrains 'get' param 'key' to 'Text', but got 'Integer'");
   });
 });
 

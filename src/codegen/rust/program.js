@@ -351,12 +351,9 @@ ${sourceArms}
   const wireHelpers = '\n' + RUST_WIRE_HELPERS + bvTypeFieldsFn;
   const mainActorStateful = actor.stateVarDecls && actor.stateVarDecls.length > 0;
   const constructorParams = actor.initParams || [];
-  // Collect service coercion aliases from the constructor block. Class-style
-  // coercions (those carrying constructorParams) are not runtime state —
-  // they only exist as compile-time aliases for an underlying dep.
-  const allCoercions = (actor.constructorBody || []).filter(s => s.type === 'ServiceCoercion');
-  const serviceCoercions = allCoercions.filter(s => !s.constructorParams);
-  const constructorCoercions = allCoercions.filter(s => s.constructorParams);
+  // A coercion with a constructor (\`C = Raw as (…) -> *{ … }\`) is no runtime state: a
+  // compile-time alias for its dependency.
+  const constructorCoercions = (actor.constructorBody || []).filter(s => s.type === 'ServiceCoercion');
   G.ctx.currentActorName = actor.name || '';
   G.ctx.currentActor = actor;
   // Ref-captured-by: for every non-silent @/# fn that reads a state ref,
@@ -388,12 +385,10 @@ ${sourceArms}
   G.ctx.stateVarNames = new Set([
     ...(actor.stateVarDecls || []).map(v => v.name),
     ...constructorParams.map(p => p.name),
-    ...serviceCoercions.map(s => s.name),
   ]);
   G.ctx.stateVarDecls = [
     ...(actor.stateVarDecls || []),
     ...constructorParams.map(p => ({ name: p.name, ty: knownTy(envTypeOf(p)), slotTag: p.slotTag })),
-    ...serviceCoercions.map(s => ({ name: s.name, ty: knownTy(s.declares?.ty), slotTag: s.slotTag })),
   ];
   G.ctx.remoteInstanceVars = new Set();
   // A constructor coercion's name is a dependency's, as a value.

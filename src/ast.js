@@ -76,8 +76,9 @@ export const stateAssign = (name, value, { isRef = false } = {}) =>
 export const asClause = (targetType, negated, expr) =>
   ({ type: 'AsClause', targetType, negated, expr });
 
-export const serviceCoercion = (name, ref, constraint, constructorParams = null) =>
-  ({ type: 'ServiceCoercion', name, ref, constraint, constructorParams });
+// \`interface\` is the interface's text, read as a service document's (src/parser_types.js).
+export const serviceCoercion = (name, ref, iface, constructorParams = null) =>
+  ({ type: 'ServiceCoercion', name, ref, interface: iface, constructorParams });
 
 // ── Statements ───────────────────────────────────────────────────────────────
 

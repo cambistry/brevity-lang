@@ -135,7 +135,9 @@ export function encodeAstTypes(ast, remotes = null) {
     // `*T(…)`'s callee names the type its cell holds.
     if (node.type === 'Identifier' && node.cellType && typeof node.name === 'string') setEnc(node, 'cellType', encode(node.name, sc));
     // A bind coerced to a shape (\`x = y as { fetch () -> (Text) }\`) reads its interface alike.
-    if ((node.type === 'Dependency' || node.type === 'Assign') && typeof node.interface === 'string') {
+    // So does a cell's declaration (no \`type\`, an \`isRef\`) a coerced bind makes.
+    const cellDecl = node.type === undefined && node.isRef !== undefined;
+    if ((node.type === 'Dependency' || node.type === 'Assign' || node.type === 'ServiceCoercion' || cellDecl) && typeof node.interface === 'string') {
       // The interface as the compiler reads one, its types encoded too.
       node.interfaceDoc = parseInterface(node.interface.replace(/\}\s*\|[^}]*$/, '}'));
       visit(node.interfaceDoc, sc);

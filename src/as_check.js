@@ -91,8 +91,8 @@ function checkRenderable(t, s, expr, typeDecls) {
 
 // `x as { iface }` and `x as (params) -> *{ iface }` render x as an actor: a
 // value (a scalar, a list, a Type) has no such rendering.
-function checkActorRenderable(s, typeDecls) {
-  const t = valueTy(s.ref);
+function checkActorRenderable(v, typeDecls) {
+  const t = valueTy(v);
   if (!known(t)) return;
   const value = (m) => SCALARS.has(m) || m === null || isList(m) || typeDecls.has(m);
   if (members(t).every(value)) {
@@ -104,9 +104,15 @@ export function lowerAs(ast) {
   const typeDecls = new Map([...buildTypeTable(ast).values()].map(e => [e.key, e]));
   // A class of this file, as a type: an instance of it.
   const ownInstance = (t) => isInstance(t) && !!ownPath(t);
-  for (const a of ast.actors || []) {
-    for (const s of a.constructorBody || []) if (s.type === 'ServiceCoercion') checkActorRenderable(s, typeDecls);
-  }
+  // A bind coerced to an interface, wherever it stands, and a coercion with a constructor.
+  const coerced = (n) => {
+    if (!n || typeof n !== 'object') return;
+    if (Array.isArray(n)) { n.forEach(coerced); return; }
+    if (n.type === 'Assign' && n.interfaceDoc) checkActorRenderable(n.value, typeDecls);
+    if (n.type === 'ServiceCoercion') checkActorRenderable(n.ref, typeDecls);
+    for (const [k, v] of Object.entries(n)) if (k !== 'loc' && k !== 'interfaceDoc' && k !== 'binding' && v && typeof v === 'object') coerced(v);
+  };
+  for (const a of ast.actors || []) coerced([a.constructorBody, a.functions]);
   const classes = new Set((ast.actors || []).filter(a => a.name).map(a => a.name));
   const deps = new Set((ast.dependencies || []).filter(d => d.type !== 'FileParam').map(d => d.name));
   const members_ = new Set((ast.dependencies || []).flatMap(d => (d.destructures || []).map(m => m.local || m.alias || m.name || m)));

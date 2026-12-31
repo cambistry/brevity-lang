@@ -421,7 +421,7 @@ describe('service coercion — compilation', () => {
       }
 
       B = (inner *) -> *{
-        cast = inner as { @do (x: Integer) -> (result: Integer) }
+        cast = inner as { do (x: Integer) -> (result: Integer) }
         @action = (x: Integer) -> {
           :result Integer = inner.missing(x: x)
           return :result
@@ -443,7 +443,7 @@ describe('service coercion — compilation', () => {
       }
 
       B = (inner *) -> *{
-        narrow = inner as { @handle (x: Integer) -> (result: Integer) }
+        narrow = inner as { handle (x: Integer) -> (result: Integer) }
         @go = {
           :result Integer = narrow.handle(x: "hello")
           return :result
@@ -465,7 +465,7 @@ describe('service coercion — compilation', () => {
       }
 
       B = (inner *) -> *{
-        narrow = inner as { @handle (x: Integer) -> (result: Integer) }
+        narrow = inner as { handle (x: Integer) -> (result: Integer) }
         @go = (s: Text) -> {
           :result Integer = narrow.handle(x: s)
           return :result

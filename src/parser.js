@@ -7043,19 +7043,17 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
               functions.push(...clauseDecls(op, value, _identOverloadMode));
               continue;
             }
-            // Service coercion: name = ref as { @method: ... }
+            // A bind coerced to a shape (\`name = v as { method … }\`): one form wherever it stands, a
+            // body's (\`coercedToShape\`).
             if (peek().type === 'KEYWORD' && peek().value === 'as' && tokens[pos + 1]?.type === 'LBRACE') {
-              take(); // as
-              const constraint = parseServiceConstraint();
-              constructorBody.push(AST.serviceCoercion(op, value, constraint));
+              constructorBody.push(coercedToShape(AST.assign(op, value)));
               continue;
             }
             // Constructor coercion: name = ref as (p: Type, ...) [->] *{ method ... }
             if (peek().type === 'KEYWORD' && peek().value === 'as' && ctorProfileAhead(pos + 1)) {
               take(); // as
               const ctorParams = parseCtorProfileParams(`in coercion of '${op}'`);
-              const constraint = parseServiceConstraint();
-              constructorBody.push(AST.serviceCoercion(op, value, constraint, ctorParams));
+              constructorBody.push(AST.serviceCoercion(op, value, parseInlineIface(), ctorParams));
               continue;
             }
             let typeName = null;
@@ -7198,6 +7196,8 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
           ...(!stmt.typeName && !stmt.rhsType && !fromCallee && typeName && { typeInferred: true }),
           // Neither written nor inferred here: unless a later pass infers one, its type isn't known.
           ...(!typeName && !fromCallee && { typeUnknown: true }),
+          // Coerced to a shape (\`d = inner as { … }\`): the cell is sent to by it.
+          ...(stmt.interface && { interface: stmt.interface }),
           isRef,
         });
         // The cell's bind keeps the line it was read on (lowerFileRebinds orders by it).

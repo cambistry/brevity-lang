@@ -1487,15 +1487,6 @@ function genRustChildInit(actor) {
     }
   }
 
-  // Service coercion aliases — copy ref state to alias.
-  // Constructor coercions have no runtime presence: a construction of one is sent to its
-  // dependency's address (src/call_to.js).
-  for (const s of (actor.constructorBody || [])) {
-    if (s.type === 'ServiceCoercion' && !s.constructorParams) {
-      const refName = s.ref?.name || s.ref;
-      lines.push(`        self.state.insert("${stateKey(s.name)}".to_string(), self.state.get("${stateKey(refName)}").cloned().unwrap_or(Value::Null));`);
-    }
-  }
 
   return `
     fn child_${name}_init(&mut self, args: &Value) {

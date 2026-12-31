@@ -35,7 +35,7 @@ describe('a send to a value coerced to a shape, its reply typed by the shape', (
       return v
     }
     W = (inner *) -> *{
-      d = inner as { @half (n: Integer) -> (result: Integer) }
+      d = inner as { half (n: Integer) -> (result: Integer) }
       @q = (n Integer) -> {
         :result = d.half(:n)
         return :result

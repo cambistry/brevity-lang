@@ -177,7 +177,7 @@ describe('file-level DI — service coercion with as', () => {
     expect(() => compileSource(`
       use Store = "/services/store" as { get (key: Text) -> (value: Text) }
 
-      db = Store as { @get (key: Text) -> (value: Text) }
+      db = Store as { get (key: Text) -> (value: Text) }
 
       @fetch = (key: Text) -> {
         :value Text = db.get(:key)
@@ -190,7 +190,7 @@ describe('file-level DI — service coercion with as', () => {
     expect(() => compileSource(`
       use Svc = "/services/generic" as { basic. () => . }
 
-      narrow = Svc as { @specialized (x: Integer) -> (result: Integer) }
+      narrow = Svc as { specialized (x: Integer) -> (result: Integer) }
 
       @go = (x: Integer) -> {
         :result Integer = narrow.specialized(:x)

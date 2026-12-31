@@ -707,7 +707,7 @@ const constraintRuntimeScript = `
   }
 
   WrapperCast = (inner *) -> *{
-    d = inner as { @double (n: Integer) -> (result: Integer) }
+    d = inner as { double (n: Integer) -> (result: Integer) }
     @compute = (n: Integer) -> {
       :result Integer = d.double(n: n)
       return result: (result + 1)
@@ -715,7 +715,7 @@ const constraintRuntimeScript = `
   }
 
   WrapperNarrow = (inner *) -> *{
-    narrow = inner as { @handle (x: Integer) -> (result: Integer) }
+    narrow = inner as { handle (x: Integer) -> (result: Integer) }
     @go = (n: Integer) -> {
       :result Integer = narrow.handle(x: n)
       return :result
@@ -791,7 +791,7 @@ describe('inline constraint — runtime', () => {
 });
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// Service coercion — cast = inner as { @method (Type) -> (Type) }
+// Service coercion — cast = inner as { method (Type) -> (Type) }
 //
 // The `as` cast creates a compile-time constrained alias for a * ref param.
 // Calls through the cast bypass construction-time structural checks —
@@ -806,7 +806,7 @@ describe('service coercion — compilation', () => {
       }
 
       B = (inner *) -> *{
-        cast = inner as { @do (x: Integer) -> (result: Integer) }
+        cast = inner as { do (x: Integer) -> (result: Integer) }
         @action = (x: Integer) -> {
           :result Integer = cast.do(x: x)
           return :result
@@ -824,7 +824,7 @@ describe('service coercion — compilation', () => {
       }
 
       B = (inner *) -> *{
-        cast = inner as { @do (x: Integer) -> (result: Integer) }
+        cast = inner as { do (x: Integer) -> (result: Integer) }
         @action = (x: Integer) -> {
           :result Integer = cast.do(x: x)
           return :result
@@ -846,7 +846,7 @@ describe('service coercion — compilation', () => {
       }
 
       B = (inner *) -> *{
-        narrow = inner as { @handle (x: Integer) -> (result: Integer) }
+        narrow = inner as { handle (x: Integer) -> (result: Integer) }
         @go = (n: Integer) -> {
           :result Integer = narrow.handle(x: n)
           return :result
@@ -870,8 +870,8 @@ describe('service coercion — compilation', () => {
 
       B = (inner *) -> *{
         store = inner as {
-          @get (k: Text) -> (result: Text)
-          @set (k: Text, v: Text) -> (ok: Integer)
+          get (k: Text) -> (result: Text)
+          set (k: Text, v: Text) -> (ok: Integer)
         }
         @fetch = (k: Text) -> {
           :result Text = store.get(k: k)
@@ -909,7 +909,7 @@ describe('service coercion — runtime', () => {
       }
 
       B = (inner *) -> *{
-        cast = inner as { @do (x: Integer) -> (result: Integer) }
+        cast = inner as { do (x: Integer) -> (result: Integer) }
         @action = (x: Integer) -> {
           :result Integer = cast.do(x: x)
           return :result

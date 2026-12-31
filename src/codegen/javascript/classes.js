@@ -768,17 +768,10 @@ function genClass(ctx, actor, exportKw, remotes = null) {
   const stateVarDecls = mergedActor.stateVarDecls || [];
   const initBody = mergedActor.initBody || [];
   const constructorParams = mergedActor.initParams || [];
-  // Collect service coercion aliases from the constructor block. Class-style
-  // coercions (those carrying constructorParams) are not runtime state —
-  // they only exist as compile-time aliases for an underlying dep — so
-  // they're partitioned out and tracked separately.
-  const allCoercions = (mergedActor.constructorBody || []).filter(s => s.type === 'ServiceCoercion');
-  const serviceCoercions = allCoercions.filter(s => !s.constructorParams);
   // Constructor params are also state — accessible from handlers
   const allStateNames = [
     ...stateVarDecls.map(v => v.name),
     ...constructorParams.map(p => p.name),
-    ...serviceCoercions.map(s => s.name),
   ];
   ctx.stateVarNames = new Set(allStateNames);
   ctx.remoteInstanceVars = new Set();
@@ -822,10 +815,6 @@ function genClass(ctx, actor, exportKw, remotes = null) {
     } else if (p.ty === 'Anything') {
       ctx.wrappedChildParams.add(p.name);
     }
-  }
-  // Service coercion aliases are also wrapped child params
-  for (const s of serviceCoercions) {
-    ctx.wrappedChildParams.add(s.name);
   }
   // The actor's names a function's body sees: the file's names a class reads (src/outer_reads.js),
   // its cells and its constructor's params.
@@ -925,11 +914,8 @@ function genClass(ctx, actor, exportKw, remotes = null) {
     }
     // \`obj.field <- v\` (an element's \`inner_html\`, a child's cell).
     if (s.type === 'ActorFieldSet') return genActorFieldSet(ctx, s).replace(/^\n {8}/, '    ');
-    if (s.type === 'ServiceCoercion') {
-      if (s.constructorParams) return '';
-      const refName = s.ref?.name || s.ref;
-      return `    this.#${stateKey(s.name)} = ${ctx.wrappedChildParams.has(refName) || ctx.stateVarNames.has(refName) ? `this.#${stateKey(refName)}` : genExpr(ctx, s.ref)};`;
-    }
+    // A coercion with a constructor has no runtime presence (src/call_to.js).
+    if (s.type === 'ServiceCoercion') return '';
     if (s.value === null) return `    this.#${stateKey(s.name)} = undefined;`;
     // A local of the block (src/as_check.js lowers a cell set from a call to one, then
     // stores it): a call's reply, a Tuple, or its one value.
@@ -953,10 +939,6 @@ function genClass(ctx, actor, exportKw, remotes = null) {
   // may run as soon as the actor is made (a child made by its first message).
   for (const local of awaitingNew.values()) bodyLines.push(`    await ${local};`);
   awaitingNew.clear();
-  const coercionInitLines = serviceCoercions.map(s => {
-    const refName = s.ref?.name || s.ref;
-    return `    this.#${stateKey(s.name)} = ${ctx.stateVarNames.has(refName) ? `this.#${stateKey(refName)}` : genExpr(ctx, s.ref)};`;
-  });
 
   // Generate lambda handler arms (registered during public-fn AND init-body
   // codegen above). Use index loop since nested lambdas may add new handlers
@@ -1160,7 +1142,6 @@ function genClass(ctx, actor, exportKw, remotes = null) {
   const allFieldNames = new Set([
     ...stateVarDecls.map(v => v.name),
     ...constructorParams.map(p => p.name),
-    ...serviceCoercions.map(s => s.name),
   ]);
   // A cell written in place (src/in_place_writes.js) holds its Map in \`#<cell>$\`: each read of
   // \`#<cell>\` leaves the Map held by another value (runtime/map.js _bv_share).
@@ -1172,14 +1153,12 @@ function genClass(ctx, actor, exportKw, remotes = null) {
   const fieldSection = [stateFields, captureFields].filter(Boolean).join('\n');
 
   // Init body codegen was hoisted earlier so init-body lambdas register before the
-  // dispatch-arm loop runs. Re-use the computed ctorParamExprs / bodyLines /
-  // coercionInitLines here.
+  // dispatch-arm loop runs. Re-use the computed ctorParamExprs / bodyLines here.
   const allInitLines = [
     ...(hasDeferred ? [`    this.#_pendingCells = new Map(${JSON.stringify(pendingCells.map(wireLabel))}.map(n => [n, []]));`] : []),
     ...paramInitLines, ...bodyLines,
   ];
 
-  allInitLines.push(...coercionInitLines);
   const publishesNew = (actor.functions || []).some(f => f.name?.startsWith('new@') || f.name === 'new');
   // Public singletons declared directly in this actor (`@s = actor { … }`). Each is
   // published at `:s`, as an actor made by `#new` is at `:C:N`.

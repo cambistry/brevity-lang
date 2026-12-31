@@ -1310,14 +1310,6 @@ function genChildInit(ctx, actor) {
   const sCtx = { restVars: new Set(), refVars: new Set(), ssaEnv: buildSSAEnv(initBody) };
   lines.push(...genLocals(ctx, initBody, typeEnv, sCtx, I));
 
-  // Service coercion aliases — copy ref state to alias.
-  // Constructor coercions have no runtime presence (compile-time aliases only).
-  for (const s of (actor.constructorBody || [])) {
-    if (s.type === 'ServiceCoercion' && !s.constructorParams) {
-      const refName = s.ref?.name || s.ref;
-      lines.push(`${I}put(${erlStateKey(ctx, s.name)}, get(${erlStateKey(ctx, refName)})),`);
-    }
-  }
 
 
   if (pendingCells.length) lines.push(`${I}bv_join_all_(),`);

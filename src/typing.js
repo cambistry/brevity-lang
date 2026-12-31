@@ -1320,9 +1320,10 @@ class Typer {
     if (self) return { ...instanceDoc(self, doc.__types), ...doc };
     if (doc) return doc;
     // Through a coerced name, or on an instance of a coerced class: the coercion's interface.
-    const coercion = e?.object?.binding?.decl?.type === 'ServiceCoercion' && !e.object.binding.decl.constructorParams ? e.object.binding.decl
+    const decl = e?.object?.binding?.decl;
+    const coercion = decl?.interfaceDoc && decl.type !== 'Dependency' ? decl
       : typeof t === 'string' ? this.coercions.get(ownNames(t)?.at(-1) ?? t) : null;
-    if (coercion?.constraint) return Object.fromEntries(Object.entries(coercion.constraint).map(([k, sig]) => [k.replace(/^@/, ''), [sig]]));
+    if (coercion?.interfaceDoc) return coercion.interfaceDoc;
     if (typeof t !== 'string') return null;
     const dep = (this.ast.dependencies || []).find(d => d.path === t);
     if (dep) return this.remotes[dep.name] ?? null;

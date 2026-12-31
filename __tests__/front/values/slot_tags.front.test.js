@@ -147,17 +147,18 @@ describe("a cell's and a param's wire tag", () => {
     expect(printContract(made)).toBe('Made() to static Made op $new, args tagged "Integer", replies tagged ":~Made"');
   });
 
-  it("is a coercion's, held as a cell", () => {
+  // A coercion is a claim: the cell holds its value, and is tagged by it.
+  it("is a coerced value's, held as a cell", () => {
     const cast = compileTree(`
       W = (inner *) -> *{
-        d = inner as { @double (n: Integer) -> (result: Integer) }
+        d = inner as { double (n: Integer) -> (result: Integer) }
         @compute = (n: Integer) -> {
           :result Integer = d.double(n: n)
           return :result
         }
       }
-    `).actors.find(a => a.name === 'W').constructorBody.find(s => s.type === 'ServiceCoercion');
-    expect(printContract(cast)).toBe('d as an interface, tagged "*"');
+    `).actors.find(a => a.name === 'W').stateVarDecls.find(d => d.name === 'd');
+    expect(printContract(cast)).toBe('d tagged of its value, among ');
   });
 
   it("goes with each notice to the cell's subscribers", () => {
