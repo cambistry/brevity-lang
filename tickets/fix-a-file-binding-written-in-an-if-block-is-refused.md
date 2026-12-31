@@ -1,5 +1,6 @@
 ---
 created: 2026-12-07
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/fix-a-file-binding-written-in-an-if-block-is-refused
 ---
 # Fix: a file binding written in an `if` block is refused
 
