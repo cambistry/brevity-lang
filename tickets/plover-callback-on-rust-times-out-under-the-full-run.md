@@ -107,3 +107,32 @@ Before readying again (a fixup of this child's commit on `t/the-test-harness-end
    and built again; the other's beam and the kept entry are still the original code's.
 3. Ask the user whether to clear the kept erlang entries of the shared cache once fixed: one rebuilt in place
    by this branch's code, run anywhere, holds another code's beam under its key.
+
+## Done again (2026-12-30)
+
+On `t/the-test-harness-ends-and-caches-truly`, a fixup of this child's commit (22b0d8984 once
+rebased onto `main` 748ed2e87).
+
+1. **No beam is written into in place:** `compileBeams` (wire/erlang.mjs) writes each beam to
+   `<beam>.partial` and renames it over the beam, as rust's build does, so a beam linked to a kept
+   entry is replaced, never written through. `place`'s "Nothing writes into a binary in place" holds:
+   the kept actor binaries are the only linked files (wire/host.mjs `fetchKept`), and erlang's are
+   written there alone. The router and runtime beams (`erlc -o`) are never kept or linked.
+2. **The test:** `__tests__/wire/build/build.test.js`, "a root built again from new code leaves the
+   kept binary and another root's as they were": two roots of `reuse` on one kept dir, the second's
+   `__main__.bv` given `@extra = { return 1 }` and built again; its beam differs, the first root's
+   beam and every kept entry are byte for byte as before. Without the fix it fails (the first
+   root's beam is the new code's).
+3. "a build whose binary step stopped" stopped the beam's write by making the beam read-only; a
+   rename over it succeeds, so it stops it by a folder at `build.beam.partial`. (Its `chmod` of a
+   linked beam changed the kept entry's mode too.)
+4. **Left for the user (point 3 of the send-back):** whether to clear the kept erlang entries of
+   the shared cache. One rebuilt in place by the earlier commit, run anywhere, holds another code's
+   beam under its key. Not cleared.
+
+### Probed
+
+| Check | before (the branch as sent back) | with it |
+|---|---|---|
+| the new test | fails: the first root's beam is the second's new code | passes |
+| `wire/build` | | 29 passed |
