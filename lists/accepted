@@ -33,7 +33,6 @@ a-term-field-typed-a-list-of-a-shape-compiles
 a-file-binding-takes-its-value-s-type
 a-destructure-of-an-optional-shape-field-drops-the-reply-s-ty
 a-local-named-function-s-type-settles-its-writes
-an-event-handler-can-t-write-a-public-cell
 an-element-bound-as-element-is-refused
 plover-callback-on-rust-times-out-under-the-full-run
 parking-a-resumed-ticket-can-t-push-its-rebased-branch

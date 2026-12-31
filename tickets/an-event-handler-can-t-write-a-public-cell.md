@@ -1,5 +1,6 @@
 ---
 created: 2026-12-17
+commit: https://github.com/cambistry/brevity-lang/commit/1e9abbe1c74cb7ecb68727a968488a26a73dea38
 ---
 # Fix: an event handler can't write a public cell, nor a handler's own function a file cell passed to it
 
