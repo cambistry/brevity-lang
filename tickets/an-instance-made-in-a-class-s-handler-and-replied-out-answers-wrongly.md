@@ -1,5 +1,6 @@
 ---
 created: 2026-12-22
+commit: https://github.com/cambistry/brevity-lang/commit/c95f6d720187c016c97f3219c63384ee1648d9af
 ---
 # Fix: an instance made in a class's handler and replied out answers wrongly
 
