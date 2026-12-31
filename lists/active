@@ -6,4 +6,3 @@ a-value-that-doesn-t-fit-is-refused-as-it-compiles
 the-test-harness-ends-and-caches-truly
 a-write-is-allowed-or-refused-alike-wherever-it-is
 a-send-is-checked-against-its-shape
-fix-a-coercion-s-interface-is-read-by-another-syntax-at-file-and-class-level
