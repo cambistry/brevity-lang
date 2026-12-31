@@ -5,7 +5,6 @@ fix-a-starred-name-beside-a-named-item-in-a-destructure-fails
 fix-a-pointer-cell-to-a-public-class-is-refused-as-a-value
 fix-rust-an-actor-cell-in-a-class-s-function-narrowed-to-its-class-doesn-t-build
 fix-rust-repointing-a-class-s-union-cell-holding-an-actor-then-reading-it-doesn-t-build
-a-subscription-and-a-relay-reach-their-subscriber
 an-actor-literal-is-a-value-anywhere
 parse-errors-and-diagnostics-say-what-is-wrong
 the-page-takes-its-elements-and-live-texts
@@ -46,7 +45,6 @@ the-reader-takes-an-unreduced-inner-ty
 an-actor-literal-after-an-arrow-in-a-local-function-an-arg-a-return-or-an-if-doesn-t-parse
 the-board-s-escaped-check-reads-its-configured-remote
 a-local-ref-cell-holding-a-lambda-written-calls-the-first-lambda
-a-subscription-to-a-local-closure-is-not-replayed-when-a-cell-it-reads-changes
 an-actor-literal-reads-a-body-s-cell-live
 fix-a-cell-read-before-its-first-set-replies-differently-per-target
 a-value-that-isn-t-a-scalar-interpolates-differently-on-each-target
