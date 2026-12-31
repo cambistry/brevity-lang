@@ -1,6 +1,7 @@
 ---
 created: 2026-12-29
 children: fix-a-read-or-a-silent-call-on-an-actor-compiles-without-a-shape, fix-a-coercion-s-interface-is-read-by-another-syntax-at-file-and-class-level, a-grant-reaches-a-callee-known-by-value-or-by-its-document, a-term-field-typed-a-list-of-a-shape-compiles
+branch: t/a-send-is-checked-against-its-shape
 ---
 # A send should be checked against its shape
 
