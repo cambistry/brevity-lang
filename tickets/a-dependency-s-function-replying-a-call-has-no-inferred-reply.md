@@ -116,3 +116,26 @@ The test's three cases are all in one file, so none crosses a dependency; and th
 2. `to = Tickets.slug_of(newSlug)` in the board types `to` a Text.
 3. A runtime test with a dependency, the caller compiled against the dependency's own compiled
    document, every target, `go` replying with its document's `re: [{ to: 'Text' }]`.
+
+## Blocked (2026-12-31): where the document's reply types come from
+
+The send-back's item 1 is a choice of where the document is typed. `extract` builds it
+(`serviceShape` › `fnShape` › `returnShapes`) before the typer runs: a reply's type there is the
+field's `ty` where the typer has set one, which it never has at extract, else `inferType`'s
+(`src/type_infer.js`), which reads a builtin's reply (`Text.lower`) but not a call to the file's
+own function, nor a map's lambda's last local. The typer (`src/typing.js`) runs only in `compile`,
+after the passes that rename classes and lower the tree the document builder reads; `typing.js`
+calls `inferType` a thing on its way out.
+
+- **A. The document from the typed tree.** `compile` builds it after typing, and the host and the
+  test helpers take a dependency's document from there; `extract`'s `interface.service` goes, or
+  holds only what's needed before a compile. One inference, the typer's; a restructure of the
+  document builder onto the lowered tree (renamed classes, lowered replies).
+- **B. `extract` types its tree.** The front end run on a copy at extract, the document read off
+  it. One inference; the front end run twice a build.
+- **C. `inferType` follows a call to the file's own function** (that function's `returnShapes`,
+  guarded against a cycle) and a lambda's last local. Small; a second copy of the typer's reply
+  rule, which "one rule, decided once" sends back.
+
+Lean: A, as the direction `typing.js` names (one typer); C only as a stopgap with A filed.
+Items 2 and 3 (the board's `to` a Text; a runtime test across a dependency) follow whichever.
