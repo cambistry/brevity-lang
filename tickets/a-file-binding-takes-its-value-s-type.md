@@ -1,5 +1,6 @@
 ---
 created: 2026-12-07
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-file-binding-takes-its-value-s-type
 ---
 # Fix: a file binding doesn't take its value's type, so its reads and destructures are untyped
 
