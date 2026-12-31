@@ -1,6 +1,5 @@
 ---
 created: 2026-12-28
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-tuple-bound-to-a-union-name-is-refused-only-as-it-runs
 ---
 # Fix: a Tuple bound to a union name is refused only as it runs
 
