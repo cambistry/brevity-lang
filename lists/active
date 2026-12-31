@@ -1,5 +1,4 @@
 a-function-value-reaches-the-function-it-names
 a-dynamic-value-is-read-by-what-it-is
 a-held-actor-is-reached-wherever-it-is-held
-a-held-actor-isn-t-asked-for-the-type-wanted
 two-function-values-share-an-address-or-have-none
