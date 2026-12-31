@@ -612,18 +612,21 @@ function lowerPointerWrites(ast) {
     }
     return false;
   };
-  const visit = (body, outer, outerTypes) => {
+  // A name bound to an actor (\`b = Box(0)\`, \`b Box = …\`): \`b <- v\` is its \`set\` too.
+  const actorOf = (n) => {
+    const built = n.value?.type === 'FunctionCallExpr' && !n.value.callee?.cellType ? byName.get(n.value.callee?.name) : null;
+    return classOf(n.typeNameEnc) ?? (n.typeNameEnc === undefined ? built : null);
+  };
+  const visit = (body, outer, outerTypes, outerActors = new Map()) => {
     if (!Array.isArray(body)) return;
     const pointers = new Map(outer);
     const nullableTypes = new Map(outerTypes);
-    // A name bound to an actor (`b = Box(0)`, `b Box = …`): `b <- v` is its `set` too.
-    const actors = new Map();
+    const actors = new Map(outerActors);
     const collect = (n) => {
       if (!n || typeof n !== 'object') return;
       if (Array.isArray(n)) { n.forEach(collect); return; }
       if (n.type === 'Assign') {
-        const built = n.value?.type === 'FunctionCallExpr' && !n.value.callee?.cellType ? byName.get(n.value.callee?.name) : null;
-        const cls = classOf(n.typeNameEnc) ?? (n.typeNameEnc === undefined ? built : null);
+        const cls = actorOf(n);
         if (cls) actors.set(n.name, cls);
       }
       if (n.type === 'RefDecl' && classOf(n.typeNameEnc)) { pointers.set(n.name, classOf(n.typeNameEnc)); nullableTypes.set(n.name, n.typeNameEnc); n.pointer = classOf(n.typeNameEnc).name; }
@@ -686,16 +689,19 @@ function lowerPointerWrites(ast) {
   for (const actor of ast.actors || []) {
     const state = new Map();
     const stateTypes = new Map();
+    // A file's or a class's name holding an actor, with no \`*\`: its \`set\` in every body.
+    const held = new Map();
     for (const v of actor.stateVarDecls || []) {
       if (v.isRef && classOf(v.typeNameEnc)) { state.set(v.name, classOf(v.typeNameEnc)); stateTypes.set(v.name, v.typeNameEnc); }
+      else if (!v.isRef && actorOf(v)) held.set(v.name, actorOf(v));
     }
-    visit(actor.constructorBody, state, stateTypes);
-    visit(actor.initBody, state, stateTypes);
+    visit(actor.constructorBody, state, stateTypes, held);
+    visit(actor.initBody, state, stateTypes, held);
     for (const fn of actor.functions || []) {
       const scope = new Map(state);
       const types = new Map(stateTypes);
       for (const p of fn.params || []) if (p.ref && classOf(p.typeEnc)) { scope.set(p.name, classOf(p.typeEnc)); types.set(p.name, p.typeEnc); }
-      visit(fn.body, scope, types);
+      visit(fn.body, scope, types, held);
     }
   }
 }
@@ -2711,11 +2717,19 @@ function checkTypedValues(ast) {
 function refuseNonCellSets(ast) {
   // An actor's own params (a class's, the file header's) are its cells, set as any cell is.
   const actorParams = new Set((ast.actors || []).flatMap(a => [...(a.params || []), ...(a.initParams || [])]));
+  // Each cell's actor, by its declaration: a class's name, or none for the file's.
+  const ownerOf = new Map((ast.actors || []).flatMap(a => (a.stateVarDecls || []).map(d => [d, a.name ?? null])));
   const seen = new Set();
   const walk = (n) => {
     if (!n || typeof n !== 'object' || seen.has(n)) return;
     seen.add(n);
     if (Array.isArray(n)) { n.forEach(walk); return; }
+    // A file's or a class's name with no \`*\` is one of its cells, but no ref: a value
+    // (src/outer_reads.js refuses an enclosing actor's alike).
+    if (n.type === 'SetStatement' && n.binding?.kind === 'cell' && n.binding.decl?.isRef === false && !actorParams.has(n.binding.decl) && !n.name.startsWith('@')) {
+      const owner = ownerOf.get(n.binding.decl);
+      throw new Error(`Cannot set '${n.name}' — it's a cell of ${owner ? `'${owner}'` : 'this file'} that isn't '*', so it can't be set`);
+    }
     if (n.type === 'SetStatement' && n.binding && n.binding.kind !== 'cell' && !n.binding.decl?.ref && !actorParams.has(n.binding.decl) && !n.name.startsWith('@')) {
       throw new Error(`Cannot set '${n.name}' — only 'ref' variables and actor references support '<-'`);
     }

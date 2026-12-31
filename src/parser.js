@@ -334,6 +334,13 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   const { tokens: joined, written: ownCellWrites } = joinOwnCellWrites(tokensIn);
   // A pass may splice tokens in (`|>`), so it owns its array.
   let tokens = foldSelfClass(joined).slice();
+  // A source lexed apart within the file (a handler's, a hole's) is read as the file's tokens
+  // are: its own cells' writes joined (\`@a <- v\`), \`self::class\` folded.
+  const lexApart = (source) => {
+    const { tokens: own, written } = joinOwnCellWrites(tokenizeApart(source));
+    for (const name of written) ownCellWrites.add(name);
+    return foldSelfClass(own).slice();
+  };
   const fileTokens = tokens;
   let pos = 0;
   // An error met while reading the tokens names the line it was met on, unless it
@@ -439,32 +446,11 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   // Handles: name <- expr (SetStatement), bare expression statements.
   // Multiple statements separated by newlines or '.' (lineal separator).
   function parseEventHandlerBody() {
-    const body = [];
-    while (peek().type !== 'EOF') {
-      if (peek().type === 'NEWLINE') { consume(); continue; }
-      if (peek().type === 'DOT') { take(); continue; }
-      if (peek().type === 'IDENT' && (tokens[pos + 1]?.type === 'SET' || tokens[pos + 1]?.type === 'UPDATE')) {
-        const isUpdate = tokens[pos + 1]?.type === 'UPDATE', waits = !!tokens[pos + 1]?.waits;
-        const name = take().value;
-        takeOp(); // SET (<-) or UPDATE (<|)
-        const firstExpr = parseExpr();
-        if (peek().type === 'COMMA') {
-          const args = [{ expr: firstExpr, positional: true }];
-          while (peek().type === 'COMMA') {
-            take();
-            args.push({ expr: parseExpr(), positional: true });
-          }
-          body.push(AST.actorSetStatement(name, args, { updateOp: isUpdate ? '<|' : undefined, waits }));
-        } else {
-          body.push(AST.setStatement(name, firstExpr, { updateOp: isUpdate ? '<|' : undefined, waits }));
-        }
-      } else {
-        const expr = parseExpr();
-        body.push(AST.exprStatement(expr));
-      }
-    }
-    return body;
+    const outer = declCtx;
+    declCtx = null;
+    try { return parseBody('EOF'); } finally { declCtx = outer; }
   }
+
 
   function parseAttrs(rawAttrs) {
     if (!rawAttrs || rawAttrs.length === 0) return [];
@@ -482,7 +468,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       }
       const savedTokens = tokens;
       const savedPos = pos;
-      tokens = tokenizeApart(a.value.source);
+      tokens = lexApart(a.value.source);
       pos = 0;
       try {
         // Event handler attrs (on*) contain statement bodies, not expressions.
@@ -543,7 +529,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       if (c.type === 'slot') return { type: 'slot', expr: parseSource(c.source) };
       const savedTokens = tokens;
       const savedPos = pos;
-      tokens = tokenizeApart(c.source);
+      tokens = lexApart(c.source);
       pos = 0;
       try {
         const expr = parseExpr();
@@ -559,7 +545,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   function parseSource(source) {
     const savedTokens = tokens;
     const savedPos = pos;
-    tokens = tokenizeApart(source);
+    tokens = lexApart(source);
     pos = 0;
     try {
       const expr = parseExpr();
@@ -586,7 +572,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       if (p.kind === 'text') return p;
       const savedTokens = tokens;
       const savedPos = pos;
-      tokens = tokenizeApart(p.source);
+      tokens = lexApart(p.source);
       pos = 0;
       try {
         // One value, with the \`as T\` it may carry (\`"#{b as Text}"\`), as an arg's.

@@ -203,3 +203,36 @@ describe('Q3: external set on host ref cell', () => {
     expect(text).toBe('5');
   });
 });
+
+// ── Q4: A handler writes a public cell ──────────────────────────────────────
+//
+// `@clicks <- …` in a handler, as in a function body (operators/actor_entries): a public
+// counter, read and set from outside, and clicked.
+
+describe('Q4: a handler writing a public cell', () => {
+  const source = `
+    use document
+    use HTML::div
+    @clicks *Integer = 0
+    el = <div onclick={ @clicks <- @clicks + 1 }>{{ @clicks }}</div>
+    body = document.body()
+    body.append!(el)
+  `;
+
+  const html = `<html><head>
+    <script type="module" src="/src/codegen/browser/brevity.js"></script>
+    <script type="text/brevity" src="/factory.bv"></script>
+    </head><body></body></html>`;
+
+  it('a click writes it, after a set from outside', async () => {
+    const page = await loadPage(html, { sources: { '/factory.bv': source } });
+    await page.send({ id: '1', op: { $set: 5 }, to: '/factory:clicks', fr: 'test', 'ty': 'Integer' });
+    await page.evaluate(async () => {
+      document.querySelector('div').click();
+      await new Promise(r => setTimeout(r, 0));
+      await new Promise(r => setTimeout(r, 0));
+    });
+    const text = await page.evaluate(() => document.querySelector('div').textContent);
+    expect(text).toBe('6');
+  });
+});

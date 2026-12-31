@@ -4,8 +4,8 @@ import { expectBehavior } from '../helpers.js';
 // value taken apart once, as the file's actor is made, and each name read by its functions.
 
 const script = `
-  f = (k Integer) -> { return k, n: k + 1 }
-  a Integer, n: Integer = f(1)
+  f = (k Integer) -> { return k, k + 1 }
+  a *Integer, n Integer = f(1)
   [x Integer, y Integer] = [10, 20]
   key: v Integer = (key: 5)
   ...p = (1, k: "a")

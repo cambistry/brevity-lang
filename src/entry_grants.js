@@ -54,15 +54,16 @@ export function lowerEntryGrants(program) {
     const takesAddresses = new Set();
     for (const f of actor.functions || []) if (refSlots(f).length) takesAddresses.add(f);
 
-    // A local function granted an entry takes addresses; one granted only local refs keeps them
-    // in place.
+    // A local function granted an entry, or a cell of the actor's own (\`inc!(*count)\`), takes
+    // addresses; one granted only local refs keeps them in place.
+    const ownCell = (a) => a?.type === 'RefArg' && cells.has(a.name);
     const locals = (body) => {
       if (!Array.isArray(body)) return;
       const lambdas = new Map();
       for (const s of body) if (s?.type === 'Assign' && isFn(s.value)) lambdas.set(s.name, s.value);
       calls(body, (c) => {
         const callee = c.type === 'FunctionCallExpr' && c.callee?.type === 'Identifier' ? lambdas.get(c.callee.name) : null;
-        if (callee && grants(c).length) takesAddresses.add(callee);
+        if (callee && (grants(c).length || (c.args || []).some(ownCell))) takesAddresses.add(callee);
       });
       for (const s of body) for (const k of ['body', 'then', 'else']) if (s && Array.isArray(s[k])) locals(s[k]);
       for (const fn of nested(body)) locals(fn.body);
