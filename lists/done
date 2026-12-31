@@ -1,3 +1,4 @@
+a-set-on-a-held-actor-or-an-outer-cell-is-lost
 a-held-actor-is-reached-wherever-it-is-held
 a-cloned-rust-workspace-caches-the-clone-s-old-binary-as-new-code-s
 rust-cache-expires-by-last-use
