@@ -66,8 +66,8 @@ On `t/a-send-is-checked-against-its-shape`, commit 71db049c5.
   failed the new test until it did.
 - Extraction writes a ref param as its ref type, `"*Text"` / `"&Text"` (src/service_shape.js,
   src/service_doc.js), from the grant `viaAddress` leaves on it; reading a document gives such a param its
-  `grant`. A ref param of a composite type (`*List[Integer]`) is refused at extraction: it has no form in a
-  document yet, which is `design-ref-params-in-service-documents`.
+  `grant`. A `*List[Integer]` param doesn't take a granted address (`refSlots`), so its document says
+  `List[Integer]`, the ref dropped, as on `main`: filed as `fix-a-ref-param-of-a-list-is-documented-without-its-ref`.
 - A grant to a callee known only by value is refused: `'*n': 'f' is held as a value, so its params aren't
   known here: pass a function that makes the call, '() -> { …(*n) }'`. The call can't name the function the
   user meant, so the example is `…`. One sent to an actor no document describes: `'*c[…]': 'a.put!' is sent to
