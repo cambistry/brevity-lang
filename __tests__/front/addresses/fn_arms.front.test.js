@@ -186,8 +186,10 @@ describe("the nodes a function value's address is on", () => {
       '&__clauses0 function replies 1, at :pick:@0',
       '&__clauses1, at :hold:@0',
       '@template:@0, at :template:@0',
-      '__clauses0, at :pick:@0',
-      '__clauses1, at :hold:@0',
+      '__clauses0, at :pick:@0, clause 0',
+      '__clauses0, at :pick:@0, clause 1',
+      '__clauses1, at :hold:@0, clause 0',
+      '__clauses1, at :hold:@0, clause 1',
       '{{ @template:@0 }}, at :template:@0',
     ]);
   });

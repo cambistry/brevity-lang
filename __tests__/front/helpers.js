@@ -63,9 +63,10 @@ export function printContract(node) {
     // reply's slots' tags where its type gives them.
     case 'Function':
       return `${node.at ?? '(no address)'}${capturesOf(node)}${node.readsItself ? ', reads itself' : ''}${node.perConstruction ? ', each its own' : ''}${replies(node)}${node.replyFields ? `, slots tagged ${node.replyFields.map(printSlotTag).join(', ')}` : ''}${node.valueTag ? `, value tagged ${printSlotTag({ positional: true, slotTag: node.valueTag })}` : ''}`;
-    // A call of a function: what it replies.
+    // A call of a function: what it replies, and the clause of an overload it runs when that's
+    // chosen as it compiles.
     case 'FunctionCallExpr':
-      return `${node.callee?.name ?? '(call)'}()${sentTo(node)}${replies(node)}${node.argTags?.length ? `, args tagged ${argTagsOf(node.argTags)}` : ''}${node.argHeld?.some(h => h !== null && (h.kind !== undefined || Object.values(h).some(Boolean))) ? `, args held ${node.argHeld.map(h => (h === null ? '-' : h.kind !== undefined ? printHeld(h) : `{ ${Object.entries(h).map(([k, u]) => `${k}: ${u ? printHeld(u) : '-'}`).join(', ')} }`)).join(', ')}` : ''}${node.heldTag ? `, replies tagged ${printSlotTag({ positional: true, slotTag: node.heldTag })}` : ''}`;
+      return `${node.callee?.name ?? '(call)'}()${sentTo(node)}${replies(node)}${node.overloadClause !== undefined ? `, clause ${node.overloadClause}` : ''}${node.argTags?.length ? `, args tagged ${argTagsOf(node.argTags)}` : ''}${node.argHeld?.some(h => h !== null && (h.kind !== undefined || Object.values(h).some(Boolean))) ? `, args held ${node.argHeld.map(h => (h === null ? '-' : h.kind !== undefined ? printHeld(h) : `{ ${Object.entries(h).map(([k, u]) => `${k}: ${u ? printHeld(u) : '-'}`).join(', ')} }`)).join(', ')}` : ''}${node.heldTag ? `, replies tagged ${printSlotTag({ positional: true, slotTag: node.heldTag })}` : ''}`;
     // A member call: the address it is sent to, and its op.
     case 'DotCallExpr':
       return `.${node.method}()${sentTo(node)}${node.replyAs === undefined ? '' : `, read as ${JSON.stringify(node.replyAs)}`}`;
@@ -117,10 +118,10 @@ export function printContract(node) {
     // answers it, that arm, and its type.
     case 'Program':
       return (node.arms || []).map(r => `${r.at} ${r.actor ?? '(file)'} ${r.op} ${show(r.ty)}`).join('\n');
-    // A declared function: its name, its reply's tag, its clause's type and its value's, and the
-    // cells it replays on.
+    // A declared function: its name, its reply's tag, its clause's type and its value's, the
+    // cells it replays on, and its number among its overload's clauses.
     case 'FunctionDecl':
-      return `${node.name} replies ${JSON.stringify(node.replyTag)}, ${show(node.sigTy)}, as a value ${show(node.valueTy)}${readsOf(node)}${atOf(node)}`;
+      return `${node.name} replies ${JSON.stringify(node.replyTag)}, ${show(node.sigTy)}, as a value ${show(node.valueTy)}${readsOf(node)}${atOf(node)}${node.overloadClause !== undefined ? `, clause ${node.overloadClause}` : ''}`;
     // An `as`: its type, the check's descriptor (null: none), and whether an actor is asked first
     // (`asks actor`, or `asks either`: only if the value is one).
     case 'AsExpr':

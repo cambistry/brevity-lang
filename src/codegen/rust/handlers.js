@@ -139,7 +139,7 @@ function genRustPublicFn(...args) {
   return withPrecomputeScope(() => genRustPublicFnCode(...args));
 }
 
-function genRustPublicFnCode({ name, params, body: rawBody, actorDef, emptyOverload, once }, fns, { hasOverloads = false } = {}) {
+function genRustPublicFnCode({ name, params, body: rawBody, actorDef, emptyOverload, once, overloadClause }, fns, { hasOverloads = false } = {}) {
   // Skip actorDef constructor clauses — dispatched via actor construction
   if (actorDef) return null;
   // Skip empty Function() initializers — no dispatch arm
@@ -193,6 +193,8 @@ function genRustPublicFnCode({ name, params, body: rawBody, actorDef, emptyOverl
     } else if (checks.length > 0) {
       guard = ` if ${checks.join(' && ')}`;
     }
+    // A call of ours whose clause was chosen as it compiles (src/validate.js) runs that one.
+    if (overloadClause !== undefined) guard = ` if (if from == "__self" && message.get("_cl").is_some() { message.get("_cl").and_then(|c| c.as_i64()) == Some(${overloadClause}) } else { ${guard ? guard.replace(/^ if /, '') : 'true'} })`;
   } else if (positionalTyped.length > 0) {
     const requiredPosTypedCount = positionalTyped.filter(p => !p.defaultValue).length;
     const hasOptionalTyped = requiredPosTypedCount < positionalTyped.length;
@@ -1146,7 +1148,13 @@ function genRustChildPublicFnCode(fn, eCtx, classTypes = new Map(), isPublic = f
   // Overloaded, a clause takes only a call of its arity.
   const arity = overloaded ? arityChecks(fn.params || [], 'BvObject::pack(payload)').join(' && ') : '';
   const guard = isPublic ? childTagGuard(fn, overloaded) : privateGuard;
-  const guarded = !arity ? guard : guard ? ` if (${arity}) && (${guard.replace(/^ if /, '')})` : ` if ${arity}`;
+  let guarded = !arity ? guard : guard ? ` if (${arity}) && (${guard.replace(/^ if /, '')})` : ` if ${arity}`;
+  // A call of ours whose clause was chosen as it compiles (src/validate.js) runs that one, the
+  // clause it names taken as the arm starts (\`call_clause\`, set as the call is made).
+  if (overloaded && fn.overloadClause !== undefined) {
+    guarded = ` if (if self.call_clause.is_some() { self.call_clause == Some(${fn.overloadClause}) } else { ${guarded ? guarded.replace(/^ if /, '') : 'true'} })`;
+    lines.unshift('                self.call_clause = None;');
+  }
   return `            ${JSON.stringify(rustOpKey(name))}${guarded} => {\n${lines.join('\n')}\n            }`;
 }
 

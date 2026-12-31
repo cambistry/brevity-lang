@@ -414,6 +414,8 @@ const CALL_SCOPED = new Set(['FunctionCallExpr', 'DotCallExpr', 'DotExpr']);
 function scopedCall(expr, code) {
   if (!CALL_SCOPED.has(expr?.type)) return code;
   const scope = rustCallScope();
+  // Its clause, when it was chosen as it compiles (src/validate.js), goes with it.
+  if (expr.overloadClause !== undefined) code = code.replace(/self\.self_send\(/g, `self.self_send_cl(${scope}, ${expr.overloadClause}, `);
   return code.replace(/self\.self_send\(/g, `self.self_send_at(${scope}, `).replace(/self\.bv_call_fn\(/g, `self.bv_call_fn_at(${scope}, `);
 }
 // Before a class's construction, the \`from\` its \`*(x)(:fr)\` reads: the calling
@@ -2586,7 +2588,7 @@ function genRustFnCallExprBody(expr, typeEnv) {
     : G.ctx.childSelfSendPrefix && G.ctx.inBlock
     ? `bv_call_self(|| self.bv_ctx_send_of("${wireLabel(calleeName)}", ${payload}, ${isBaseCall(expr)}, ${layer(expr) !== undefined ? `Some(${JSON.stringify(layer(expr))})` : 'None'}))`
     : G.ctx.childSelfSendPrefix
-    ? `bv_call_self(|| self.child_${G.ctx.childSelfSendPrefix}_dispatch("${wireLabel(calleeName)}", ${payload}, "", "__parent"))`
+    ? `bv_call_self(|| ${expr.overloadClause !== undefined ? `{ self.call_clause = Some(${expr.overloadClause}); ` : ''}self.child_${G.ctx.childSelfSendPrefix}_dispatch("${wireLabel(calleeName)}", ${payload}, "", "__parent")${expr.overloadClause !== undefined ? ' }' : ''})`
     : `bv_call_self(|| self.self_send("${wireLabel(calleeName)}", ${payload}))`); };
   if (expr.args.length === 0) {
     return `{ let _re = ${selfSendCall('&Value::Object(Map::new())')}; BvObject::tagged(&_re, self.last_self_ty.take()) }`;

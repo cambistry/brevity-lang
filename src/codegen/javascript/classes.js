@@ -110,7 +110,7 @@ function tailTag(tail, read) {
   return jsTag(tail.slotTag, read) ?? 'null';
 }
 
-function genPublicFn(ctx, { name, params, body: rawBody, actorDef, once }, stateNames = []) {
+function genPublicFn(ctx, { name, params, body: rawBody, actorDef, once, overloadClause }, stateNames = []) {
   // Skip actorDef constructor clauses — dispatched via actor construction, not message dispatch
   if (actorDef) return null;
   // Skip empty Function() initializers — they produce no dispatch arm
@@ -226,6 +226,8 @@ function genPublicFn(ctx, { name, params, body: rawBody, actorDef, once }, state
     } else {
       condition = `${opMatch(name)} && (${checks.join(' && ')})`;
     }
+    // A call of ours whose clause was chosen as it compiles (src/validate.js) runs that one.
+    if (overloadClause !== undefined) condition = `${opMatch(name)} && (message._cl !== undefined && from === '__self' ? message._cl === ${overloadClause} : (${condition}))`;
   } else if (typeCondition) {
     condition = `${opMatch(name)} && (from === '__parent' || from === '__inner' || from === '__self' || from === '__test' || ${typeCondition})`;
   } else {
@@ -1531,8 +1533,9 @@ ${actor.spawnable ? `
 
   // A call to a function of ours made while a subscription is answered is evaluated as
   // part of it: its reads are the subscription's.
-  #_selfRead(ans, op, scope, named = false, tags = undefined) {
-    return this.#selfSend(op, scope, named, tags, ans);
+  // An overload's clause chosen as it compiles (\`overloadClause\`) comes after the call's own \`ans\`.
+  #_selfRead(ans, op, scope, named = false, tags = undefined, _ans = null, cl = undefined) {
+    return this.#selfSend(op, scope, named, tags, ans, cl);
   }
 
   async #send(op, to, ty, from) {
@@ -1914,7 +1917,7 @@ ${readsOuter ? `  // A read of a cell of an actor this class is declared in, \`l
   // \`named\`: whether the args' last value is the named ones. An op with args carries their tags,
   // as made (notes/untyped-messages-are-suspect-2026-11-27.md).
   // \`tags\`: the args' tags from their types (genCallTags), a function of the args as made.
-  async #selfSend(op, scope, named = false, tags = undefined, ans = null) {
+  async #selfSend(op, scope, named = false, tags = undefined, ans = null, cl = undefined) {
     // A function value of ours, at our root path: called as our arm names it (_localFn).
     const _mine = this._localFn(Array.isArray(op) ? op[op.length - 1] : op);
     if (_mine !== null) op = Array.isArray(op) ? [...op.slice(0, -1), _mine] : _mine;
@@ -1965,7 +1968,7 @@ ${readsOuter ? `  // A read of a cell of an actor this class is declared in, \`l
     }` : ''}
     const p = new Promise((resolve, reject) => this.#pending.set(id, { resolve, reject }));
     // The calling scope, which a callee's \`(:fr)\` reads.
-    await this.#dispatch({ id, op, ...(ty !== undefined && { ty }), fr: '__self', ...(scope !== undefined && { _scope: scope }), ...(ans !== null && { _ans: ans }), ...(_cap !== null && { _cap }) });
+    await this.#dispatch({ id, op, ...(ty !== undefined && { ty }), fr: '__self', ...(scope !== undefined && { _scope: scope }), ...(ans !== null && { _ans: ans }), ...(_cap !== null && { _cap }), ...(cl !== undefined && { _cl: cl }) });
     return p;
   }
 

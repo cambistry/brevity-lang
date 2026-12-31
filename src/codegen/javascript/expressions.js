@@ -189,7 +189,9 @@ function genOwnCallReply(ctx, expr) {
   // A base layer's (`base::h()`) goes to it, `to.owner`; an inherited one's to the layer that
   // answers it (the actor's `forwards`, blockExtension).
   if (ctx.inBlock) return `await this.#_ctxSend(_ctx, ${op}, ${isBaseCall(expr)}, ${JSON.stringify(layerOf(ctx.currentActor, expr) ?? null)}, ${tags})`;
-  return `await this.#selfSend(${op}, ${selfScope(ctx, expr)}, ${expr.args.at(-1)?.type === 'NamedArgsBag'}, ${tags})`;
+  // Its clause, when it was chosen as it compiles (src/validate.js), goes with it.
+  const cl = expr.overloadClause !== undefined ? `, null, ${expr.overloadClause}` : '';
+  return `await this.#selfSend(${op}, ${selfScope(ctx, expr)}, ${expr.args.at(-1)?.type === 'NamedArgsBag'}, ${tags}${cl})`;
 }
 
 // A call's one value. An own call whose reply is known to be one positional value

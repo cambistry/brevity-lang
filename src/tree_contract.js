@@ -61,7 +61,7 @@ export const CONTRACT = {
   // Its args' tags (\`argTags\`, src/slot_tags.js): each arg's, a NamedArgsBag's by its keys.
   // A construction sent (`$new`): the tag of the new actor it replies (`heldTag`). A call of an own
   // function: what each arg given to a param of Anything or a union is held as (`argHeld`).
-  FunctionCallExpr: { replyShape: 'functions/call_replies.front.test.js', replyOrSelf: 'functions/call_replies.front.test.js', to: 'functions/call_to.front.test.js', op: 'functions/call_to.front.test.js', argTags: 'values/slot_tags.front.test.js' , heldTag: 'values/slot_tags.front.test.js', argHeld: 'values/slot_tags.front.test.js' },
+  FunctionCallExpr: { replyShape: 'functions/call_replies.front.test.js', replyOrSelf: 'functions/call_replies.front.test.js', to: 'functions/call_to.front.test.js', op: 'functions/call_to.front.test.js', argTags: 'values/slot_tags.front.test.js' , heldTag: 'values/slot_tags.front.test.js', argHeld: 'values/slot_tags.front.test.js', overloadClause: 'functions/overload_literal.front.test.js' },
   // A member call's and a member read's reply, read as its type's tag where it's one type (\`replyAs\`).
   DotCallExpr: { to: 'functions/call_to.front.test.js', op: 'functions/call_to.front.test.js', replyAs: 'values/slot_tags.front.test.js' },
   // An address (a call's `to`, src/call_to.js and src/wire.js; a sub-service's value, `wireAddress`):
@@ -126,7 +126,9 @@ export const CONTRACT = {
   // when it replies nothing (\`replyTag\`); its clause's type (\`sigTy\`); the type of the
   // function as a value, its clauses' together (\`valueTy\`); the cells it replays on
   // (\`cellReads\`, src/captures.js).
-  FunctionDecl: { replyTag: 'functions/function_types.front.test.js', sigTy: 'functions/function_types.front.test.js', valueTy: 'functions/function_types.front.test.js', cellReads: 'functions/cell_reads.front.test.js', at: 'addresses/fn_arms.front.test.js' },
+  FunctionDecl: { replyTag: 'functions/function_types.front.test.js', sigTy: 'functions/function_types.front.test.js', valueTy: 'functions/function_types.front.test.js', cellReads: 'functions/cell_reads.front.test.js', at: 'addresses/fn_arms.front.test.js',
+    // Its number among its overload's clauses, in order (src/validate.js), which a call names.
+    overloadClause: 'functions/overload_literal.front.test.js' },
   // An `as` (src/as_check.js): the check's descriptor (null: none), and `ask`, an actor asked for
   // the type first: 'actor' where the value is one, 'either' where it may be, asked only if it is.
   AsExpr: { desc: 'types/held_actor_as.front.test.js', ask: 'types/held_actor_as.front.test.js' },

@@ -327,6 +327,11 @@ const callArgTagsOf = (call) => {
   if (!call.argTags) throw new Error('internal: a call reached erlang codegen with no arg tags');
   return call.argTags;
 };
+// An own call's args, and its clause when it was chosen as it compiles (src/validate.js): the
+// overload runs that one (\`bv_cl\`, held where no message from outside can name it).
+export function erlClause(e, callArg) {
+  return e?.overloadClause !== undefined ? `{bv_cl, ${e.overloadClause}, ${callArg}}` : callArg;
+}
 export function erlCallArgTyped(ctx, pos, named = []) {
   if (pos.length === 0 && named.length === 0) return '#{}';
   const binds = [];
@@ -1763,7 +1768,8 @@ function genActorFnCallExprBody(ctx, expr, typeEnv, sCtx, re = false) {
   const namedBag = expr.args.find(a => a.type === 'NamedArgsBag');
   const tags = callArgTagsOf(expr);
   const named = namedBag ? Object.entries(namedBag.fields).map(([k, v]) => [k, v, erlHeldArg(ctx, heldOf(namedBag)?.[k], v, valueCode(v)), tags[expr.args.indexOf(namedBag)][k]]) : [];
-  return `${selfSendFn}(${erlOp(name)}, ${erlCallArgTyped(ctx, posNodes.map((a, i) => [a, posArgs[i], tags[i]]), named)})`;
+  const callArg = erlCallArgTyped(ctx, posNodes.map((a, i) => [a, posArgs[i], tags[i]]), named);
+  return `${selfSendFn}(${erlOp(name)}, ${ctx.inBlock ? callArg : erlClause(expr, callArg)})`;
 }
 
 
@@ -1892,7 +1898,7 @@ function genFunctionLiteralBody(ctx, expr, typeEnv, sCtx, selfName, outerRenames
     }
     if (isSelfCall(e) && !named) {
       const args = e.args.map(a => genInnerExpr(a));
-      return `self_send(${erlOp(e.callee.name)}, ${erlCallArgTyped(ctx, e.args.map((a, i) => [a, args[i], callArgTagsOf(e)[i]]))})`;
+      return `self_send(${erlOp(e.callee.name)}, ${erlClause(e, erlCallArgTyped(ctx, e.args.map((a, i) => [a, args[i], callArgTagsOf(e)[i]])))})`;
     }
     // Any other expression, by the outer genExpr, with this fun's names as it binds them.
     return genExpr(ctx, e, typeEnv, { ...(sCtx || {}), blockNames: new Map([...(sCtx?.blockNames || []), ...(outerRenames || []), ...innerRenames]) });
@@ -1948,7 +1954,7 @@ function genFunctionLiteralBody(ctx, expr, typeEnv, sCtx, selfName, outerRenames
             lines.push(`${renamed} = bv_object_one(${genInnerExpr(s.value)}, ${erlString(s.name)})`);
           } else if (isSelfCall(s.value)) {
             const args = s.value.args.map(a => genInnerExpr(a));
-            lines.push(`${renamed} = bv_object_one(self_send(${erlOp(s.value.callee.name)}, ${erlCallArgTyped(ctx, (s.value.args).map((a, i) => [a, args[i], callArgTagsOf(s.value)[i]]))}), ${erlString(s.name)})`);
+            lines.push(`${renamed} = bv_object_one(self_send(${erlOp(s.value.callee.name)}, ${erlClause(s.value, erlCallArgTyped(ctx, (s.value.args).map((a, i) => [a, args[i], callArgTagsOf(s.value)[i]])))}), ${erlString(s.name)})`);
           } else {
             lines.push(`${renamed} = ${genInnerExpr(s.value)}`);
           }
@@ -1960,7 +1966,7 @@ function genFunctionLiteralBody(ctx, expr, typeEnv, sCtx, selfName, outerRenames
             lines.push(`${tmpName} = ${genInnerExpr(s.source)}`);
           } else if (ownFnCall) {
             const args = s.source.args.map(a => genInnerExpr(a));
-            lines.push(`${tmpName} = self_send(${erlOp(s.source.callee.name)}, ${erlCallArgTyped(ctx, (s.source.args).map((a, i) => [a, args[i], callArgTagsOf(s.source)[i]]))})`);
+            lines.push(`${tmpName} = self_send(${erlOp(s.source.callee.name)}, ${erlClause(s.source, erlCallArgTyped(ctx, (s.source.args).map((a, i) => [a, args[i], callArgTagsOf(s.source)[i]])))})`);
           } else {
             lines.push(`${tmpName} = ${genInnerExpr(s.source)}`);
           }
@@ -2340,7 +2346,7 @@ function genIfBlockBody(ctx, body, typeEnv, sCtx, unused = false, tuple = false)
     // A call with named args takes genExpr's path, which places them (genActorFnCallExpr).
     if (isSelfCall(e) && !e.args.some(a => a?.type === 'NamedArgsBag')) {
       const args = e.args.map(a => genInner(a));
-      return `self_send(${erlOp(e.callee.name)}, ${erlCallArgTyped(ctx, (e.args).map((a, i) => [a, args[i], callArgTagsOf(e)[i]]))})`;
+      return `self_send(${erlOp(e.callee.name)}, ${erlClause(e, erlCallArgTyped(ctx, (e.args).map((a, i) => [a, args[i], callArgTagsOf(e)[i]])))})`;
     }
     // An `as` check reads the branch's own names.
     if (e.type === 'AsExpr' && e.ask) {
@@ -2391,7 +2397,7 @@ function genIfBlockBody(ctx, body, typeEnv, sCtx, unused = false, tuple = false)
       const one = (code) => (bindsTuple(s) ? code : `bv_object_one(${code}, ${erlString(s.name)})`);
       if (isSelfCall(s.value) && !s.value.args.some(a => a?.type === 'NamedArgsBag')) {
         const args = s.value.args.map(a => genInner(a));
-        lines.push(`${renamed} = ${one(`self_send(${erlOp(s.value.callee.name)}, ${erlCallArgTyped(ctx, (s.value.args).map((a, i) => [a, args[i], callArgTagsOf(s.value)[i]]))})`)}`);
+        lines.push(`${renamed} = ${one(`self_send(${erlOp(s.value.callee.name)}, ${erlClause(s.value, erlCallArgTyped(ctx, (s.value.args).map((a, i) => [a, args[i], callArgTagsOf(s.value)[i]])))})`)}`);
       } else if (s.value?.type === 'DotCallExpr') {
         // A message's reply, waited for, and its one value: as a body's bind takes it.
         lines.push(`${renamed} = ${one(genDotCallAwait(ctx, s.value, blockEnv, blockCtx))}`);
@@ -2405,7 +2411,7 @@ function genIfBlockBody(ctx, body, typeEnv, sCtx, unused = false, tuple = false)
       const tmpName = `${prefix}Dtmp_${si}`;
       if (isSelfCall(s.source)) {
         const args = s.source.args.map(a => genInner(a));
-        lines.push(`${tmpName} = self_send(${erlOp(s.source.callee.name)}, ${erlCallArgTyped(ctx, (s.source.args).map((a, i) => [a, args[i], callArgTagsOf(s.source)[i]]))})`);
+        lines.push(`${tmpName} = self_send(${erlOp(s.source.callee.name)}, ${erlClause(s.source, erlCallArgTyped(ctx, (s.source.args).map((a, i) => [a, args[i], callArgTagsOf(s.source)[i]])))})`);
       } else if (s.source.type === 'DotCallExpr') {
         lines.push(`${tmpName} = ${genDotCallAwait(ctx, s.source, blockEnv, blockCtx)}`);
       } else {

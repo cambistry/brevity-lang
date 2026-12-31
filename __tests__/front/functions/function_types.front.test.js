@@ -35,8 +35,8 @@ describe("a declared function's types", () => {
 
   it("an overload: each clause its own, and as a value every clause's", () => {
     expect(fns.filter(f => f.name === 'pick').map(printContract)).toEqual([
-      'pick replies ["Integer"], (Integer) -> (Integer), as a value ((Integer) -> (Integer), (Text) -> (Text))',
-      'pick replies ["Text"], (Text) -> (Text), as a value ((Integer) -> (Integer), (Text) -> (Text))',
+      'pick replies ["Integer"], (Integer) -> (Integer), as a value ((Integer) -> (Integer), (Text) -> (Text)), clause 0',
+      'pick replies ["Text"], (Text) -> (Text), as a value ((Integer) -> (Integer), (Text) -> (Text)), clause 1',
     ]);
   });
 });

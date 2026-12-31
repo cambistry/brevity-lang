@@ -762,6 +762,7 @@ function genDispatch(ctx, publicFns, actor = null) {
         chainExpr = `    case ${fn.fnName}(Message, Payload, _From) of\n        nomatch ->\n    ${chainExpr};\n        Result -> Result\n    end`;
       }
 
+      if (hasOverloads) chainExpr = clauseNamed(variants, tryFns.map(f => f.fnName), '', op, chainExpr);
       clauses.push(`handle_op(${erlOp(op)}, Message, Payload, _Id, _From) ->\n${chainExpr}`);
 
       // Add the try functions as separate top-level functions
@@ -1211,7 +1212,7 @@ function genChildHandleOp(ctx, actor, lambdaFrom = ctx.lambdaHandlers.length) {
     variants.forEach((h, i) => {
       typedHelpers.push(`${names[i]}(Message, Payload, _Id, _From) ->\n${genPublicFnInner(ctx, h, { hasOverloads, instance: true })}.`);
     });
-    const chain = names.reduceRight((next, fnName) => `    case ${fnName}(Message, Payload, _Id, _From) of\n        nomatch ->\n    ${next};\n        Result -> Result\n    end`, `    {error, ${erlExKey(op)}}`);
+    const chain = clauseNamed(variants, names, '_Id, ', op, names.reduceRight((next, fnName) => `    case ${fnName}(Message, Payload, _Id, _From) of\n        nomatch ->\n    ${next};\n        Result -> Result\n    end`, `    {error, ${erlExKey(op)}}`));
     clauses.push(`${prefix}_handle_op(${erlOp(op)}, Message, Payload, _Id, _From) ->\n${chain}`);
   }
   // Add private function dispatch clauses for child actor. An overloaded one tries
@@ -1229,7 +1230,7 @@ function genChildHandleOp(ctx, actor, lambdaFrom = ctx.lambdaHandlers.length) {
     variants.forEach((h, i) => {
       typedHelpers.push(`${names[i]}(Message, Payload, _Id, _From) ->\n${genPublicFnInner(ctx, h, { hasOverloads: true, instance: true })}.`);
     });
-    const chain = names.reduceRight((next, fnName) => `    case ${fnName}(Message, Payload, _Id, _From) of\n        nomatch ->\n    ${next};\n        Result -> Result\n    end`, `    {error, ${erlExKey(op)}}`);
+    const chain = clauseNamed(variants, names, '_Id, ', op, names.reduceRight((next, fnName) => `    case ${fnName}(Message, Payload, _Id, _From) of\n        nomatch ->\n    ${next};\n        Result -> Result\n    end`, `    {error, ${erlExKey(op)}}`));
     clauses.push(`${prefix}_handle_op(${erlOp(op)}, Message, Payload, _Id, _From) ->\n${chain}`);
   }
   // A lambda made in this class's functions is called through its dispatch, as its
@@ -1476,7 +1477,7 @@ function genChildActorCode(ctx, actors) {
     if (mergedActor.functions.some(f => f.type === 'FunctionDecl' && f.name)) {
       const prefix = `child_${name.toLowerCase()}`;
       // A function value is its address, #<:g:@0>: sent to here, it's the arm its path names.
-      sections.push(`${prefix}_self_send(<<"#<:", _/binary>> = F, Payload) when byte_size(F) > 3 ->\n    case bv_fn_op_(${erlString(lambdaClassKey(name))}, F) of {op, Op_} -> ${prefix}_self_send(Op_, Payload); rooted -> bv_object_pack(bv_rooted_send_(F, Payload)) end;\n${prefix}_self_send(OpName, Payload) ->\n    {Msg_, Arg_} = bv_arg_in_(Payload, #{}),\n    {ok, Re, Ty} = bv_call_as_(fun() -> bv_call_self_(fun() -> ${prefix}_handle_op(OpName, Msg_, Arg_, <<"0">>, <<"__self">>) end) end),\n    bv_tuple_vals_(Re, Ty).\n${prefix}_self_send_re(<<"#<:", _/binary>> = F, Payload) when byte_size(F) > 3 ->\n    case bv_fn_op_(${erlString(lambdaClassKey(name))}, F) of {op, Op_} -> ${prefix}_self_send_re(Op_, Payload); rooted -> bv_re_of_(bv_rooted_send_(F, Payload)) end;\n${prefix}_self_send_re(OpName, Payload) ->\n    {Msg_, Arg_} = bv_arg_in_(Payload, #{}),\n    {ok, Re, _Ty} = bv_call_as_(fun() -> bv_call_self_(fun() -> ${prefix}_handle_op(OpName, Msg_, Arg_, <<"0">>, <<"__self">>) end) end),\n    Re.`);
+      sections.push(`${prefix}_self_send(OpName, {bv_cl, K, Payload}) ->\n    {Msg_, Arg_} = bv_arg_in_(Payload, #{}),\n    {ok, Re, Ty} = bv_call_as_(fun() -> bv_call_self_(fun() -> ${prefix}_handle_op(OpName, Msg_#{bv_cl => K}, Arg_, <<"0">>, <<"__self">>) end) end),\n    bv_tuple_vals_(Re, Ty);\n${prefix}_self_send(<<"#<:", _/binary>> = F, Payload) when byte_size(F) > 3 ->\n    case bv_fn_op_(${erlString(lambdaClassKey(name))}, F) of {op, Op_} -> ${prefix}_self_send(Op_, Payload); rooted -> bv_object_pack(bv_rooted_send_(F, Payload)) end;\n${prefix}_self_send(OpName, Payload) ->\n    {Msg_, Arg_} = bv_arg_in_(Payload, #{}),\n    {ok, Re, Ty} = bv_call_as_(fun() -> bv_call_self_(fun() -> ${prefix}_handle_op(OpName, Msg_, Arg_, <<"0">>, <<"__self">>) end) end),\n    bv_tuple_vals_(Re, Ty).\n${prefix}_self_send_re(OpName, {bv_cl, K, Payload}) ->\n    {Msg_, Arg_} = bv_arg_in_(Payload, #{}),\n    {ok, Re, _Ty} = bv_call_as_(fun() -> bv_call_self_(fun() -> ${prefix}_handle_op(OpName, Msg_#{bv_cl => K}, Arg_, <<"0">>, <<"__self">>) end) end),\n    Re;\n${prefix}_self_send_re(<<"#<:", _/binary>> = F, Payload) when byte_size(F) > 3 ->\n    case bv_fn_op_(${erlString(lambdaClassKey(name))}, F) of {op, Op_} -> ${prefix}_self_send_re(Op_, Payload); rooted -> bv_re_of_(bv_rooted_send_(F, Payload)) end;\n${prefix}_self_send_re(OpName, Payload) ->\n    {Msg_, Arg_} = bv_arg_in_(Payload, #{}),\n    {ok, Re, _Ty} = bv_call_as_(fun() -> bv_call_self_(fun() -> ${prefix}_handle_op(OpName, Msg_, Arg_, <<"0">>, <<"__self">>) end) end),\n    Re.`);
     }
 
     // Generate per-class start_internal_<class>/1 + bv_loop_<class>/0 so
@@ -2560,6 +2561,11 @@ read_loop() ->
   // self_send helper — routes through dispatch, returns Tuple
   const needsSelfSend = privateFns.length > 0 || ctx.lambdaHandlers.length > 0 || ctx.publicFnNames.size > 0;
   const selfSendFn = needsSelfSend ? `
+%% An overload's call whose clause was chosen as it compiles: that clause's, by its number.
+self_send(OpName, {bv_cl, K, Payload}) ->
+    {Msg_, Arg_} = bv_arg_in_(Payload, #{}),
+    {ok, Re, Ty} = bv_call_as_(fun() -> bv_call_self_(fun() -> handle_op(OpName, Msg_#{bv_cl => K}, Arg_, <<"0">>, <<"__self">>) end) end),
+    bv_tuple_vals_(bv_unwire_reply(Re, Ty), Ty);
 %% A function value held with its tag is its address.
 self_send({bv_dyn, F, _}, Payload) -> self_send(F, Payload);
 %% One of another actor's (\`#<x:~g>\`): called there.
@@ -2574,6 +2580,10 @@ self_send(OpName, Payload) ->
     %% The reply split by its tags, a type's value held as one, not in its wire form.
     bv_tuple_vals_(bv_unwire_reply(Re, Ty), Ty).
 %% The same, its reply's values as they come: a call whose reply's shape is known reads them.
+self_send_re(OpName, {bv_cl, K, Payload}) ->
+    {Msg_, Arg_} = bv_arg_in_(Payload, #{}),
+    {ok, Re, Ty} = bv_call_as_(fun() -> bv_call_self_(fun() -> handle_op(OpName, Msg_#{bv_cl => K}, Arg_, <<"0">>, <<"__self">>) end) end),
+    bv_unwire_reply(Re, Ty);
 self_send_re({bv_dyn, F, _}, Payload) -> self_send_re(F, Payload);
 self_send_re(<<"#<", C, _/binary>> = F, Payload) when C =/= $:, C =/= $. -> bv_re_of_(bv_far_send_(F, Payload));
 self_send_re(<<"#<:", _/binary>> = F, Payload) when byte_size(F) > 3 ->
@@ -2906,6 +2916,13 @@ function createErlContext() {
   };
 }
 
+
+// An overload's clauses tried in turn (\`chain\`), unless the call names the one chosen as it
+// compiles (src/validate.js, \`bv_cl\`, put on its message by self_send): that one runs.
+function clauseNamed(variants, fnNames, idArg, op, chain) {
+  const named = variants.map((h, i) => h.overloadClause !== undefined ? `        ${h.overloadClause} -> case ${fnNames[i]}(Message, Payload, ${idArg}_From) of nomatch -> {error, ${erlExKey(op)}}; R_ -> R_ end;\n` : '').join('');
+  return named ? `    case maps:get(bv_cl, Message, none) of\n${named}        _ ->\n${chain}\n    end` : chain;
+}
 
 export function codegenErlang(ast, options = {}) {
   markSendOperands(ast);

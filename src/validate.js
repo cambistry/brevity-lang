@@ -2126,6 +2126,10 @@ function validateProgram(ast, options = {}) {
 
   const localFunctionSigs = new Map();
   for (const actor of ast.actors) {
+    // Each clause of an overload is numbered in its actor, in order: a call whose clause is
+    // chosen as it compiles names it (\`overloadClause\`), and every target runs that one.
+    const clausesOf = Map.groupBy((actor.functions || []).filter(fn => fn.name && !fn.actorDef && !fn.emptyOverload), fn => fn.name);
+    for (const fns of clausesOf.values()) if (fns.length > 1) fns.forEach((fn, i) => { fn.overloadClause = i; });
     for (const fn of (actor.functions || [])) {
       if (fn.actorDef || fn.emptyOverload) continue;
       if (!fn.name) continue;
@@ -5699,7 +5703,20 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
         `Got ${argDesc.join(', ') || 'no args'}.`,
       );
     }
-    if (accepting.length === 1) checkClauseTypes(accepting[0], call, `'${name}()'`);
+    // Clauses match in order (notes/values-in-params-2026-12-04.md): the first the args certainly
+    // fit, after only those they certainly don't, is the call's, chosen here, and its literals
+    // written as its types (widenLiteral), so every target dispatches alike.
+    const chosen = accepting.length === 1 ? accepting[0] : firstSure(accepting, call);
+    if (chosen) checkClauseTypes(chosen, call, `'${name}()'`);
+    if (chosen?.fn.overloadClause !== undefined) callExpr.overloadClause = chosen.fn.overloadClause;
+  };
+  const firstSure = (clauses, call) => {
+    for (const cl of clauses) {
+      const fit = clauseFit(cl.params || [], call);
+      if (fit === 'yes') return cl;
+      if (fit === 'maybe') return null;
+    }
+    return null;
   };
   const checkMethodCallArgs = (call) => {
     // An entry's read or write sends to its address, the key in it (\`entryKey\`): no args.
@@ -5857,7 +5874,10 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
     const argType = argTypeOf(argExpr) ?? argExpr?.ty;
     if (argType === undefined) return 'maybe';
     if (param.rest) return 'maybe';
-    if (acceptsArg(argType, expected)) return 'yes';
+    // A value of any type is checked where it's met, never sure to fit a narrower clause.
+    if (encMembers(argType).includes('Anything')) return 'maybe';
+    // A literal fits a clause that takes it by widening (src/assignable.js), as it does one param.
+    if (acceptsArg(argType, expected, argExpr)) return 'yes';
     if (!canJudgeEnc(argType, actorByName) || !canJudgeEnc(expected, actorByName)) return 'maybe';
     // A union arg, or a class that a subclass value could fill, might still fit.
     const could = encMembers(argType).some(m => assignable(m, expected, inClasses(actorByName)) || assignable(expected, m, inClasses(actorByName)));

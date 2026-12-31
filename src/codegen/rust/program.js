@@ -555,6 +555,9 @@ ${sourceArms}
   // (notes/receiving-from-2026-11-30.md).
   structFields.push('    call_scope: String');
   newArgs.push('call_scope: ":".to_string()');
+  // The clause of an overload of a class's that its call names (src/validate.js), till its arm takes it.
+  structFields.push('    #[allow(dead_code)]\n    call_clause: Option<i64>');
+  newArgs.push('call_clause: None');
   structFields.push('    req_from: String');
   newArgs.push('req_from: ":".to_string()');
   if (needsRefs || isStateful) {
@@ -2573,6 +2576,9 @@ ${G.ctx.readsOuter ? `        let at = f.strip_prefix("#<:").and_then(|s| s.stri
     // A local call from \`scope\`, which the callee's \`(:fr)\` reads.
     #[allow(dead_code)]
     fn self_send_at(&mut self, scope: String, op_name: &str, payload: &Value) -> Value { self.call_scope = scope; self.self_send(op_name, payload) }
+    // An overload's call whose clause was chosen as it compiles: that clause's, by its number.
+    #[allow(dead_code)]
+    fn self_send_cl(&mut self, scope: String, clause: i64, op_name: &str, payload: &Value) -> Value { self.call_scope = scope; self.self_send_msg(op_name, &json!({ "_cl": clause }), &bv_call_in(payload.clone())) }
     #[allow(dead_code)]
     fn bv_call_fn_at(&mut self, scope: String, fn_val: &Value, payload: &Value) -> Value { self.call_scope = scope; self.bv_call_fn(fn_val, payload) }
 
