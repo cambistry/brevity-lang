@@ -47,7 +47,6 @@ a-relayed-request-s-reply-is-held-while-the-file-waits-on-its-own-call
 a-local-constructor-is-a-class-for-the-family-checks
 a-constructor-given-as-an-arg-is-called-as-the-function-it-is
 a-live-text-s-fixed-parts-are-read-where-it-s-made
-the-js-board-keeps-its-column-and-scroll-on-a-refresh
 erlang-a-new-carrying-non-ascii-text-arrives-mangled
 js-a-main-of-only-use-lines-builds-no-actor
 rust-a-text-if-of-a-literal-beside-a-recursive-call-s-concat-doesn-t-build
