@@ -1,5 +1,6 @@
 ---
 created: 2026-12-21
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-subscription-to-a-local-closure-is-not-replayed-when-a-cell-it-reads-changes
 ---
 # Fix: a subscription to a local closure is not replayed when a cell it reads changes
 
