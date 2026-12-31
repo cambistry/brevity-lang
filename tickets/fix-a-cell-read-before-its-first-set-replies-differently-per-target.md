@@ -1,5 +1,6 @@
 ---
 created: 2026-12-20
+blocked: design
 ---
 # Fix: a cell read before its first set replies differently per target
 
