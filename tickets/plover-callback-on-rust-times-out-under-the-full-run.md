@@ -69,3 +69,41 @@ Expect: it passes in every run, the actor's start no part of the test's time.
 | a binary's first run: clone / copy / link of a kept one | 116–161 / 117 / — ms | link 6 ms |
 | board print, js, erlang and rust in turn, hosts kept open, 8 CPU-bound processes beside | hung within 2 tries of 36 (`tickets.bv` to `:names`) | 216 runs, none hung |
 | `body_waits_on_new` on rust without the fix | — | fails: `$sub` to `:n` |
+
+## Sent back from review (2026-12-30)
+
+A regression: an erlang beam rebuilt in place writes through its link into the kept entry. `place`
+(wire/kept_builds.mjs) links a kept binary into place, and says "Nothing writes into a binary in place: a
+build renames a new one over it". Rust does (wire/rust.mjs: a partial, renamed). Erlang doesn't:
+`compileBeams` (wire/erlang.mjs) writes each beam with `file:write_file(Beam, Bin)`, which truncates and
+writes the file that is there, its inode kept.
+
+```
+$ printf old > kept_entry; ln kept_entry build.beam
+$ erl -noshell -eval 'ok = file:write_file("build.beam", <<"new">>), halt().'
+kept_entry: new        (one inode)
+```
+
+Through `build` (wire/host.mjs), three roots of `__tests__/wire/build/fixtures/reuse` on one kept dir: `a`
+builds; `b` builds (the kept beams linked in); `b`'s `__main__.bv` gains `@extra = { return 1 }` and `b`
+builds again; `c`, the original code, builds.
+
+| After `c` builds | `main` (748ed2e87) | branch |
+|---|---|---|
+| the kept entry of the original `__main__.bv` | unchanged | `b`'s new code |
+| `a`'s `build.beam`, never rebuilt | unchanged | `b`'s new code |
+| `c`'s `build.beam`, fetched | the original code's | `b`'s new code |
+
+An edit in one worktree changes the erlang build of every root holding the file's old code. The new test
+checks only that two roots share an inode.
+
+The race fix (`await_new_response_in` takes only a reply) is right: `body_waits_on_new.test.js` passes on js,
+erlang and rust on the branch, and on `main` fails on rust (`$sub` `to: ':n'`). Keep it as is.
+
+Before readying again (a fixup of this child's commit on `t/the-test-harness-ends-and-caches-truly`):
+1. No binary is written into in place: `compileBeams` writes each beam to a partial and renames it over the
+   beam, as rust's build does; or `place` copies where a later write may reuse the path.
+2. A test in `__tests__/wire/build/build.test.js`: two roots linked to one kept entry, one's source changed
+   and built again; the other's beam and the kept entry are still the original code's.
+3. Ask the user whether to clear the kept erlang entries of the shared cache once fixed: one rebuilt in place
+   by this branch's code, run anywhere, holds another code's beam under its key.
