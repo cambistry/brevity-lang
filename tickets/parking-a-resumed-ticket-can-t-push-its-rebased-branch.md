@@ -1,5 +1,6 @@
 ---
 created: 2026-12-26
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/parking-a-resumed-ticket-can-t-push-its-rebased-branch
 ---
 # Fix: `claim.mjs` can't park a rebased branch, and `work` offers a refresh ahead of resume and Queued
 
