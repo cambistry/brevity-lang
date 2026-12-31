@@ -241,3 +241,34 @@ Filed from this review (Exterminate): `fix-a-function-value-from-another-actor-o
 Open, the user's: a function value given to a `Function` slot (`pass = (f Function) -> f`,
 `pass(&k)`) goes out `ty: 'Function'` on every target, as `tagOf` holds a `Function` slot static.
 Whether it should carry its own type is undecided; not filed.
+
+## Done again (2026-12-30)
+
+A fixup of this child's commit on `t/a-dynamic-value-is-read-by-what-it-is` (aced0b1be).
+
+1. **A List literal's elements are held by the slot it fills.** `elementsHeld` (src/slot_tags.js)
+   reads the slot's type where it's declared, a typed bind's (`xs List[Anything] = …`) or a param's
+   of the function called, before the literal's own: a List of nothing but function values held as
+   Anything holds each as what it is. Rust's List literal reads `elementsHeld` (`rustHeldArg`), as
+   erlang's and js's do; it read none, so even with the slot's tag its lambda went out as Text.
+2. **A lambda's tag is its own on js too, from the one table.** Erlang and rust read a function
+   value's own type by its address from the front end's arms rows (`fnValueTyRows`); js read only a
+   wrapped function's (`_bvFn`), so a lambda passed as its address alone took the slot's declared
+   tag. Each js class holds the same rows for its class (`_bvFnTys`), and a `fn` slot reads a bare
+   address there (`jsTag`). The front end's `argHeld` is unchanged: holding at a function-typed
+   param too was tried and broke erlang, whose function params take an address, not a `bv_dyn`.
+3. Tests: `all`, `given` (a List literal given to a param of `List[Anything]`), `own`, `nar` in
+   `function_value_own_tag.test.js`, every target; `front`: the slot's element, a bind's and a
+   param's (`values/slot_tags`).
+
+The open question the review left (a `Function` slot's value tagged `'Function'`) is untouched.
+
+### Probed
+
+| Shape | js | erlang | rust | browser |
+|---|---|---|---|---|
+| `all(3)` | `re: '#<:all:@0:1>'`, `ty: ['%t', 'List', ['%f', { args: ['Integer'], re: ['Integer'], writes: false }]]` (was Text) | the same (was Text) | the same (was Text) | the same |
+| `given` | `re: '#<:given:@0>'`, the lambda's own | the same | the same | the same |
+| `own` | `['%f', { re: ['Integer'] }]` (was the slot's `%or`) | the same | the same | the same |
+| `nar` | `['%f', { args: ['Anything'], re: ['Integer'] }]` (was the slot's args) | the same | the same | the same |
+| front 6008, js 5111, cam/functions/list/lambda/union tests 15284 off js | pass | pass | pass | pass |
