@@ -1,6 +1,5 @@
 ---
 created: 2026-12-29
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-body-s-cell-written-by-a-function-it-passes-fails-in-two-places
 ---
 # Fix: a body's cell written by a function it passes fails in two places
 
