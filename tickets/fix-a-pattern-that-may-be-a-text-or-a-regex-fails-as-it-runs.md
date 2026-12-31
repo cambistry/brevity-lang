@@ -80,3 +80,39 @@ before the clause passes.
 
 Found: `if (c) /b+/ else "a"` doesn't parse, because the lexer reads the `/` after `)` as a
 division. Filed `fix-a-regex-just-after-an-if-s-condition-is-read-as-a-division` in Exterminate.
+
+## Sent back from review (2026-12-30)
+
+The rewrite reorders the call's args: an arg written before the `if` runs after its condition. The user:
+keep the args in the order written.
+
+```brevity
+log *Text = ""
+first! = () -> {
+  log <- log + "first "
+  return "xbbx"
+}
+check! = () -> {
+  log <- log + "check "
+  return false
+}
+@order! = {
+  r Boolean = Text.contains(first!(), if (check!()) "a" else /b+/)
+  return (r, log)
+}
+```
+
+```
+→ { id: '1', op: 'order!', fr: 'c' }
+branch, every target  ← { id: '1', re: [true, 'check first '], ty: ['Boolean', 'Text'], to: 'c' }
+main js, erlang       ← { id: '1', ex: { 'order!': 'error' }, to: 'c' }      (rust doesn't build)
+expect                ← { id: '1', re: [true, 'first check '], ty: ['Boolean', 'Text'], to: 'c' }
+```
+
+Before readying again (a fixup of this child's commit on `t/a-dynamic-value-is-read-by-what-it-is`):
+1. `settleRegexPatterns` (src/regex_patterns.js) binds each arg written before the `if` to a name of its own,
+   in order, ahead of the `if`, and each call takes the name: every arg runs once, in the order written. An
+   arg after the pattern (`replace`'s replacement) runs after the condition, as written.
+2. A literal or a name needs no binding; only an arg that may run something (a call) is bound.
+3. Tests: `@order!` above in `__tests__/core_types/regex_patterns.test.js`, every target, replying
+   `[true, 'first check ']`; the bound args in the `front` test's lowered shape.

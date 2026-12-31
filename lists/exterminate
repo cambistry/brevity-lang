@@ -1,3 +1,4 @@
+fix-a-builtin-s-arg-that-is-a-call-given-a-lambda-fails-as-it-runs-on-js-and-erlang
 fix-a-line-delimited-list-or-tuple-takes-an-entry-not-alone-on-its-line
 fix-an-overload-s-class-clause-doesn-t-take-an-instance-of-a-subclass
 fix-self-in-an-inherited-function-is-typed-by-the-base-class
