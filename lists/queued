@@ -1,4 +1,3 @@
-fix-a-pattern-that-may-be-a-text-or-a-regex-fails-as-it-runs
 github-frontmatter-should-be-kept-in-wip
 a-held-actor-isn-t-asked-for-the-type-wanted
 two-function-values-share-an-address-or-have-none
