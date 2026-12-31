@@ -1,5 +1,6 @@
 ---
 created: 2026-12-08
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-dependency-s-function-replying-a-call-has-no-inferred-reply
 ---
 # Fix: a reply isn't inferred through a dependency's call, nor from a lambda's last local
 
