@@ -9,7 +9,6 @@ an-instance-made-in-a-class-s-handler-and-replied-out-answers-wrongly
 fix-a-self-slot-in-a-reply-is-typed-actor-not-its-class
 a-chained-call-on-an-actor-s-reply-at-file-level-fails-at-load-in-the-browser
 fix-a-pipe-s-condition-clause-beside-a-send-to-an-instance-fails-as-it-runs
-the-board-s-tests-hang-when-the-board-fails-to-build
 rust-cache-expires-by-last-use
 a-cloned-rust-workspace-caches-the-clone-s-old-binary-as-new-code-s
 fix-a-pattern-that-may-be-a-text-or-a-regex-fails-as-it-runs

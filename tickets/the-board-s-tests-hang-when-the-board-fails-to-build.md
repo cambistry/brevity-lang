@@ -1,5 +1,6 @@
 ---
 created: 2026-12-26
+commit: https://github.com/cambistry/brevity-lang/commit/f6864ddbd5944c7d2c65eaea5b8c8518cf973505
 ---
 # Fix: the board's tests hang when the board fails to build, and leave a jest worker running
 
