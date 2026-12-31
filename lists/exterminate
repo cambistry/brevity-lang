@@ -3,7 +3,6 @@ fix-a-starred-name-beside-a-named-item-in-a-destructure-fails
 fix-a-pointer-cell-to-a-public-class-is-refused-as-a-value
 fix-rust-an-actor-cell-in-a-class-s-function-narrowed-to-its-class-doesn-t-build
 fix-rust-repointing-a-class-s-union-cell-holding-an-actor-then-reading-it-doesn-t-build
-a-send-is-checked-against-its-shape
 the-ticket-scripts-do-what-work-md-says
 the-targets-agree
 a-subscription-and-a-relay-reach-their-subscriber
@@ -41,7 +40,6 @@ fix-the-mutation-test-compiles-to-js-once-per-target-project
 fix-an-overload-added-to-a-typed-function-bind-fails
 fix-js-refuses-a-value-catch-bound-in-a-loop-s-body
 fix-js-replies-a-value-catch-s-value-wrapped-in-a-list
-fix-a-read-or-a-silent-call-on-an-actor-compiles-without-a-shape
 fix-a-coercion-s-interface-is-read-by-another-syntax-at-file-and-class-level
 fix-a-local-function-s-name-rebound-is-unchecked
 an-element-bound-as-element-is-refused
