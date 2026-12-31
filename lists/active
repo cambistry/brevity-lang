@@ -2,7 +2,6 @@ a-function-value-reaches-the-function-it-names
 a-dynamic-value-is-read-by-what-it-is
 every-name-and-call-has-its-type-the-rest
 a-value-that-doesn-t-fit-is-refused-as-it-compiles
-the-test-harness-ends-and-caches-truly
 a-write-is-allowed-or-refused-alike-wherever-it-is
 a-send-is-checked-against-its-shape
 the-ticket-scripts-do-what-work-md-says
