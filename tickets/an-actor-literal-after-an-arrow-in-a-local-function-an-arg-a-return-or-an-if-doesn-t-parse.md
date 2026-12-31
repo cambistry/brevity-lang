@@ -71,3 +71,18 @@ literal are the typer not typing a node in the new path, the family of the "has 
 A member only some of a union's paths define should be a compile error, typed or untyped; the
 literal in a trailing block should type or be refused. Fix here only if a typing pass hasn't
 reached them.
+
+## Blocked
+
+Waiting on step 3 of the send-back: the user's confirmation, in this ticket, of the note's
+(`notes/an-actor-literal-is-a-value-anywhere-2026-12-22.md`, on this ticket's branch) decisions:
+
+1. An actor literal is a value anywhere an expression stands, a new actor each evaluation,
+   closing over the call's params and locals; only a file-level `S = *{ … }` is a singleton.
+4. A body's cell the literal reads is read live, as a lambda's is (`F(5).get()` is 99 after
+   `c <- 99`).
+
+My lean: confirm both. 1 is the one meaning of `*{` that `a-constructor-is-a-function-returning-an-actor-2026-12-19.md`
+("anything that returns a new actor is one") already implies; 4 is how a lambda reads a body's
+cell. Decisions 2 and 3 get marked provisional, pending `class-as-a-tuple`, as step 2 says. The
+two later children of `an-actor-literal-is-a-value-anywhere` follow 3 and 4, so they wait too.
