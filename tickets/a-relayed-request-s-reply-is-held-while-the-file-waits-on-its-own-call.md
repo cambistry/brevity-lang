@@ -1,5 +1,6 @@
 ---
 created: 2026-12-21
+blocked: design
 ---
 # Fix: a `use` name's relay holds a reply while the file waits, and orphans a repeated `$sub`
 
