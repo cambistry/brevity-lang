@@ -154,3 +154,34 @@ a read Box doesn't answer.
 4. The `*` param check covers a construction wherever it stands, chained included, and a read
    the param's uses make (`inner.k`).
 5. Each in `types/a_send_needs_a_shape` (every target) and its front test.
+
+## Done again (2026-12-31)
+
+A fixup of this child's commit on `t/a-send-is-checked-against-its-shape` (1ede0dfc2).
+
+1. **A coerced read is its op's call, lowered in the front end.** The typer (`field`, src/typing.js)
+   decides a read of an Actor or Anything that `as` or a shape makes a send; the node stayed a
+   `DotAccessExpr`, and each target guessed how to read it (erlang and rust refused
+   `(a as @Box).count` on a param; js read `x__1.count` in a class). The typer lowers it to the
+   call it is (`DotCallExpr`, no args), so every target sends it as it sends `x.count()`.
+2. **Rust's one-value read reverted.** The field-read change in src/codegen/rust/expressions.js took
+   the reply's one value, which a typed bind then took again (`'c': the destructure got 0 values
+   for 1`); with the read lowered it isn't needed, and is gone.
+3. **A `*` param's check, wherever the construction stands** (`validateBody`, src/validate.js): every
+   construction of a class with `*` params in a statement, sent to at once (`R(Box()).p()`), given as
+   an arg, or bound, not only a bind's value; and a read of the param (`inner.k`, a silent call
+   `inner.ping.`) is a use its class must answer, as a call is.
+4. Tests: `viaParam`, `heldTyped`, `inClass` in `types/a_send_needs_a_shape` (every target); front:
+   the read lowered to its call, a `*` param given in a chained construction, an arg, and a read.
+
+### Probed
+
+| Shape | js | erlang | rust | browser |
+|---|---|---|---|---|
+| `viaShape` (`c Integer = x.count`, `x` coerced) | 4 | 4 | 4 (was the destructure ex) | 4 |
+| `viaParam` (`(a as @Box).count`, `a Actor`) | 4 (was `ex: error`) | 4 (didn't build) | 4 (didn't build) | 4 |
+| `inClass` | 4 (was `ex: error` on main) | 4 | 4 (was `ex: error`) | 4 |
+| the read in a lambda, through a cell (`held *Anything`) | 4 | 4 | 4 | — |
+| `R(Box()).p()`, `R(a).p()` (`a Actor`), `keep(R(Box()))`, `Q(Box())` reading `inner.k` | refused | | | |
+| `W(Box()).w()`, `w = W(Box())`, Box answering `who` | compile | | | |
+| front `types/a_send_needs_a_shape` (13), runtime (32 across 4 targets) | pass | | | |
