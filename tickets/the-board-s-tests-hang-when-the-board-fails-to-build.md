@@ -1,6 +1,5 @@
 ---
 created: 2026-12-26
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/the-board-s-tests-hang-when-the-board-fails-to-build
 ---
 # Fix: the board's tests hang when the board fails to build, and leave a jest worker running
 
