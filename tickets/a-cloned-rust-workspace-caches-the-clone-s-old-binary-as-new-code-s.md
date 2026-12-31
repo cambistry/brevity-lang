@@ -1,17 +1,14 @@
 ---
 created: 2026-12-28
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-cloned-rust-workspace-caches-the-clone-s-old-binary-as-new-code-s
 ---
 # Fix: a cloned rust workspace caches the clone's old binary as new code's
 
-Problem (the wrong binary cached is real; the cause given here was found not to hold, see Blocked):
-the rust runner makes a new workspace as an APFS clone of `w1` (src/codegen/rust/index.js `setup`,
-`cp -cR`). The clone keeps `w1`'s cargo dep-info: `target/debug/brevity-actor.d` and the crate's
-fingerprint name `.cache/rust/w1/src/main.rs` as its source. `buildOrCached`
-(`__tests__/rust-cache.js`) writes the new `main.rs` in the clone and runs `cargo build`; cargo
-checks `w1`'s source, finds it unchanged, and builds nothing. The clone's old binary (whatever `w1`
-last built) is then copied into the cache under the new code's hash, and every later run of that
-code, from any workspace, gets it. The cache is never flushed, so the entry stays wrong.
+Problem: a rust workspace's build can cache another code's binary under the new code's hash. Two
+processes in one workspace make one: B writes its `main.rs` while A's `cargo build` runs, and A
+copies B's binary into the cache under A's hash (`buildOrCached`, `__tests__/rust-cache.js`). Every
+later run of A's code, from any workspace, gets B's program, and nothing checks an entry against
+its code. (The title's cause, the clone's cargo state naming `w1`'s source, was found not to hold:
+see Blocked.)
 
 Seen: a hand probe (`workerId: 'probe'`, then `'probeslot'`) of `@one = { return 1 }` answers
 `ex: {one: 'unhandled'}`; its workspace's `main.rs` has no `one`, and its binary dates from
@@ -66,3 +63,29 @@ Next:
 - `scripts/rust_cache_check.mjs`: each entry's mark against its name. Entries made before the mark
   carry none and can't be checked; deleting them is the user's call.
 - Correct this ticket's cause in its head.
+
+## Done
+
+- **A binary carries its code's hash** (`#[used]` static `bv-code-hash:<hash>` appended to its
+  `main.rs`); `buildOrCached` reads it back after the build (`markOf`), and a binary not of its
+  code is refused, never cached: `internal: cargo in <ws> left a binary of code <h>, not of <h>`.
+- **One build in a workspace at a time** (`withWorkspace`): a lock, `.build.lock` with its holder's
+  pid, from the write of `main.rs` to the copy; one whose holder is gone, or empty for 10 s, is
+  taken over; an entry built meanwhile is used. A hit renews the entry's last use
+  (`rust-cache-expires-by-last-use`).
+- **The entries already in the cache**: `npm run builds:check` (scripts/rust_cache_check.mjs) lists
+  every marked entry whose mark isn't its name, and deletes nothing. Every entry today was built
+  before the mark: 1750, none checkable. Removing them (or waiting for them to age out, 7 days
+  unused) is the user's call.
+- **Tests:** `__tests__/infra/rust_cache.test.js` (the mark, the refusal, a dead holder's lock),
+  its stand-in `cargo` reached by the build's `env: process.env` (jest's per-file environment: the
+  process's own PATH found the real cargo); `__tests__/infra/fresh_workspace.test.js` kept as the
+  clone's guard, a fresh workspace's first build running its own code (`freshRunner`).
+
+### Probed
+
+| Check | Result |
+|---|---|
+| `rust_cache.test.js` before `env: process.env` | 3 failed: the real cargo, "could not find `Cargo.toml`" |
+| after | 3 passed, on js, erlang, rust and browser |
+| `npm run builds:check` on the main checkout's cache | 1750 entries, 0 marked, none another code's |
