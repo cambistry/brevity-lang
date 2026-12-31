@@ -25,7 +25,10 @@ function shapeParam(p) {
   // A published type has to have an encoding.
   if (p.typeUnencoded) throw new Error(p.typeUnencoded);
   const optional = !!(p.defaultValue || p.optional);
-  return { name: p.positional ? null : (p.key || p.name), typeEnc: encOrAny(p, 'type'), positional: !!p.positional, ...(optional && { optional }) };
+  // A ref param (\`x *Text\`) takes a granted address (src/entry_grants.js): its ref type, the sigil
+  // and the type of the entry it reaches, as the address is tagged on the wire.
+  const grant = p.grant ? { grant: p.grant.sigil, typeEnc: p.grant.of } : null;
+  return { name: p.positional ? null : (p.key || p.name), typeEnc: encOrAny(p, 'type'), positional: !!p.positional, ...grant, ...(optional && { optional }) };
 }
 
 function fnShape(fn, purported) {

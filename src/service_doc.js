@@ -35,9 +35,16 @@ export function entryList(items) {
 function entries(fields) {
   return entryList((fields || []).map(f => ({
     name: f.positional === false || (f.positional === undefined && f.name) ? f.name : null,
-    enc: encOf(f),
+    enc: f.grant ? refEnc(f) : encOf(f),
     optional: f.optional,
   })));
+}
+
+// A ref param's type (\`*Text\`, \`&Text\`): its sigil on the type of the entry it reaches.
+function refEnc(f) {
+  const t = encOf(f);
+  if (typeof t !== 'string') throw new Error(`A ref param of a composite type ('${f.grant}${JSON.stringify(t)}') has no form in a service document`);
+  return `${f.grant}${t}`;
 }
 
 function signature(s, scope, { untracked = false } = {}) {
@@ -273,9 +280,12 @@ function decodeEntries(list) {
   const fields = [];
   const one = (name, t) => {
     const optional = isOptional(t);
-    const bare = optionalType(t);
+    let bare = optionalType(t);
+    // A ref param (\`*Text\`, \`&Text\`): it takes a granted address.
+    const grant = typeof bare === 'string' && /^[*&][A-Z:]/.test(bare) ? bare[0] : null;
+    if (grant) bare = bare.slice(1);
     if (!isEncoding(bare)) throw new Error(`${JSON.stringify(bare)} is not a type`);
-    fields.push({ name, typeEnc: intern(bare), positional: name === null, ...(optional && { optional: true }) });
+    fields.push({ name, typeEnc: intern(bare), positional: name === null, ...(grant && { grant }), ...(optional && { optional: true }) });
   };
   if (!Array.isArray(list)) throw new Error(`${JSON.stringify(list)} is not an entry list`);
   for (const e of list) {

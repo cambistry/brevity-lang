@@ -898,7 +898,8 @@ function readRequestFields(actor) {
   walk(actor.stateVarDecls);
 }
 
-export function runExtractPasses(ast) {
+// \`remoteDocs\`: the documents of the files this one uses, by path.
+export function runExtractPasses(ast, remoteDocs = {}) {
   // Several values placed by `...`, and the pipe's left side, in the forms the passes take
   // (src/placed_spreads.js).
   placeSpreads(ast);
@@ -911,7 +912,7 @@ export function runExtractPasses(ast) {
   // Which fields and params may be omitted: those with defaults (src/type_defaults.js).
   settleDefaults(ast);
   // An actor's entry granted to a local function: a copy of it on the entry.
-  lowerEntryGrants(ast);
+  lowerEntryGrants(ast, remoteDocs);
   // A header's return type, on each return point (src/declared_returns.js).
   applyDeclaredReturns(ast);
   bindRequestFields(ast);

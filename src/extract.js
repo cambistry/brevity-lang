@@ -4,7 +4,7 @@
 // extract here, so a page's script reads another it loads as a file reads a file.
 import { tokenize } from './lexer.js';
 import { parse } from './parser.js';
-import { readRemote } from './validate.js';
+import { remoteDocsByPath } from './remote_docs.js';
 import { runExtractPasses } from './extract_passes.js';
 import { serviceShape } from './service_shape.js';
 import { serviceDocument, fileScope } from './service_doc.js';
@@ -68,33 +68,21 @@ export function extract(source, { remotes = null } = {}) {
   const tokens = tokenize(source);
   const ast = parse(tokens, { remotes });
   return withInstanceTypes(ast.instanceTypes, () => {
-    runExtractPasses(ast);
+    const remoteDocs = remoteDocsByPath(ast, remotes);
+    runExtractPasses(ast, remoteDocs);
     return {
       ast,
       interface: {
         structures: [],
         params: buildParamsDocument(ast),
-        service: fileDocument(ast, remotes),
+        service: fileDocument(ast, remoteDocs),
       },
     };
   });
 }
 
-// The documents of the services a file uses, by path, for what its own says of
-// them. A malformed one is reported by validation, with the context to explain it.
-function remoteDocsByPath(ast, remotes) {
-  const docs = {};
-  const entries = Array.isArray(remotes) ? remotes.map(r => [r.path, r.service, r.params])
-    : Object.entries(remotes || {}).map(([name, service]) => [(ast.dependencies || []).find(d => d.name === name)?.path ?? name, service]);
-  for (const [path, service, params] of entries) {
-    try { docs[path] = readRemote(service, { path, params }).doc; } catch { /* reported by validation */ }
-  }
-  return docs;
-}
-
 // What the file offers the files that use it. Run inside its instance types
 // (withInstanceTypes), as its extract passes are.
-function fileDocument(ast, remotes) {
-  const remoteDocs = remoteDocsByPath(ast, remotes);
+function fileDocument(ast, remoteDocs) {
   return serviceDocument(serviceShape(ast, remoteDocs), fileScope(ast, remoteDocs, ast.instanceTypes));
 }

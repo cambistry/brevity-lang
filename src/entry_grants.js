@@ -20,8 +20,16 @@ const isFn = (n) => n?.type === 'Function';
 export const entryWrite = (n) => (n.waits ? { entryOp: '$set' } : { entryOp: '$set.', launched: true });
 const sigil = (p) => (p.ref ? '*' : '&');
 const shownGrant = (g) => (g.type === 'EntryGrant' ? `${g.write ? '*' : '&'}${g.object}[…]` : `${g.readonly ? '&' : '*'}${g.name}`);
+// A grant to a callee known only by value (a param, a local or a cell holding a function, one read
+// from a List, a function of an actor no document describes here): its params aren't known, so
+// neither is whether it takes the grant (allowing it is \`a-function-type-should-take-ref-params\`).
+const unknownParams = (g, why) => new Error(`'${shownGrant(g)}': ${why}, so its params aren't known here: pass a function that makes the call, '() -> { …(${shownGrant(g)}) }'`);
+const heldAsValue = (g, name) => unknownParams(g, `'${name}' is held as a value`);
+const calleeUnknown = (g, c) => (c.type === 'DotCallExpr'
+  ? unknownParams(g, `'${c.object?.name ?? 'the actor'}.${c.method}' is sent to an actor no document describes`)
+  : c.callee?.type === 'Identifier' ? heldAsValue(g, c.callee.name) : unknownParams(g, 'the function called is a value'));
 
-export function lowerEntryGrants(program) {
+export function lowerEntryGrants(program, remoteDocs = {}) {
   const actorNames = new Set((program.actors || []).map(a => a.name).filter(Boolean));
   // A `*T` param of a class or an actor is a pointer (notes/actor-pointers-2026-11-27.md), not
   // a granted address.
@@ -44,14 +52,17 @@ export function lowerEntryGrants(program) {
     return out;
   };
 
-  // The documents of the dependencies declared with one (\`use Svc = "./svc" as { … }\`).
-  const deps = new Map((program.dependencies || []).filter(d => d.interfaceDoc).map(d => [d.name, d.interfaceDoc]));
+  // The dependencies' documents: one written where it's declared (\`use Svc = "./svc" as { … }\`),
+  // else its file's.
+  const deps = new Map((program.dependencies || []).map(d => [d.name, d.interfaceDoc ?? (d.path && remoteDocs[d.path])]).filter(([, doc]) => doc));
   for (const actor of program.actors || []) {
     const cells = new Set([...(actor.stateVarDecls || []).map(d => d.name), ...(actor.initBody || []).filter(s => s?.type === 'StateAssign').map(s => s.name)]);
     // The actor's own functions, by the name a call uses (`put!` or `@put!`).
     const own = new Map();
     for (const f of actor.functions || []) if (typeof f.name === 'string') { own.set(f.name, f); own.set(f.name.replace(/^@/, ''), f); }
     const takesAddresses = new Set();
+    // The actor's cells coerced to an interface (\`d = inner as { … }\`).
+    const cellDocs = new Map((actor.stateVarDecls || []).filter(d => d.interfaceDoc).map(d => [d.name, d.interfaceDoc]));
     for (const f of actor.functions || []) if (refSlots(f).length) takesAddresses.add(f);
 
     // A local function granted an entry, or a cell of the actor's own (\`inc!(*count)\`), takes
@@ -119,10 +130,13 @@ export function lowerEntryGrants(program) {
 
     // At each call to a function that takes addresses, a grant is the address it grants.
     // \`held\`: the ref params of the function the body is in, when it takes addresses.
-    const callSites = (body, lambdas, held) => {
+    const callSites = (body, lambdas, held, coerced = cellDocs) => {
       if (!Array.isArray(body)) return;
       const scope = new Map(lambdas);
       for (const s of body) if (s?.type === 'Assign' && isFn(s.value)) scope.set(s.name, s.value);
+      // A name coerced to an interface (\`b = a as { put! (*Text) => () }\`) is sent to by it.
+      const docs = new Map(coerced);
+      for (const s of body) if (s?.type === 'Assign' && s.interfaceDoc) docs.set(s.name, s.interfaceDoc);
       calls(body, (c) => {
         const args = c.args || [];
         // A cell passed bare to a function that takes addresses goes as one too.
@@ -130,7 +144,7 @@ export function lowerEntryGrants(program) {
           && args.some(a => (a?.type === 'Identifier' || a?.type === 'RefRead') && cells.has(a.name));
         const granted = bareCell || args.some(a => a?.type === 'EntryGrant' || a?.type === 'RefArg' || a?.expr?.type === 'EntryGrant');
         // A function of another file's (\`Svc.put!(*c[k])\`): its params are its document's.
-        const doc = c.type === 'DotCallExpr' && c.object?.type === 'Identifier' ? deps.get(c.object.name)?.[c.method]?.[0] : null;
+        const doc = c.type === 'DotCallExpr' && c.object?.type === 'Identifier' ? (docs.get(c.object.name) ?? deps.get(c.object.name))?.[c.method]?.[0] : null;
         if (granted && doc) {
           const slots = (doc.params || []).filter(q => q.positional);
           args.filter(a => a?.positional).forEach((a, idx) => {
@@ -149,7 +163,7 @@ export function lowerEntryGrants(program) {
         if (!granted || c.type !== 'FunctionCallExpr' || c.callee?.type !== 'Identifier') {
           for (const a of args) {
             const g = a?.type === 'EntryGrant' ? a : a?.expr?.type === 'EntryGrant' ? a.expr : null;
-            if (g) throw new Error(`'${shownGrant(g)}': an entry is granted to a function with a '${g.write ? '*' : '&'}' param`);
+            if (g) throw calleeUnknown(g, c);
           }
           return;
         }
@@ -165,7 +179,7 @@ export function lowerEntryGrants(program) {
             return;
           }
           if (a?.type !== 'EntryGrant' && a?.type !== 'RefArg') return;
-          if (!fn) throw new Error(`'${shownGrant(a)}': '${name}' is no function here`);
+          if (!fn) throw heldAsValue(a, name);
           const p = (fn.params || []).filter(q => q.positional)[idx];
           if (!p) throw new Error(`'${shownGrant(a)}': '${name}' has no param ${idx + 1}`);
           const writes = a.type === 'EntryGrant' ? a.write : !a.readonly;
@@ -185,8 +199,8 @@ export function lowerEntryGrants(program) {
           c.args[c.args.indexOf(a)] = addr;
         });
       });
-      for (const s of body) for (const k of ['body', 'then', 'else']) if (s && Array.isArray(s[k])) callSites(s[k], scope, held);
-      for (const fn of nested(body)) callSites(fn.body, scope, heldBy(fn, held));
+      for (const s of body) for (const k of ['body', 'then', 'else']) if (s && Array.isArray(s[k])) callSites(s[k], scope, held, docs);
+      for (const fn of nested(body)) callSites(fn.body, scope, heldBy(fn, held), docs);
     };
     const heldBy = (fn, outer) => (takesAddresses.has(fn) ? new Set([...outer, ...refSlots(fn).map(p => p.name)]) : outer);
     // Call sites first, while a grant passed on is still a RefArg naming the param.
