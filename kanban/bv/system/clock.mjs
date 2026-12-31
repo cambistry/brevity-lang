@@ -40,6 +40,10 @@ function create(binding) {
   const tick = (sub) => binding.post({ id: sub.id, re: wire(new Date(timers.now()).toISOString()), ty: 'Text', to: sub.to });
   const subs = [];
   return {
+    // The host closing: every interval cleared, so nothing ticks after it.
+    close() {
+      for (const sub of subs.splice(0)) timers.clearInterval(sub.timer);
+    },
     receive(msg) {
       const [args, op] = call(msg);
       // `$unsub` ends the subscription it names by its id and its sender, and carries

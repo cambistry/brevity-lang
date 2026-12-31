@@ -18,13 +18,14 @@ const newer = (a, b) => existsSync(a) && statSync(a).mtimeMs >= statSync(b).mtim
 // Compiles modules' sources (`[erl, beam]` pairs) to their `.beam`s in one VM, optimised, each
 // module named in its source whatever its file's name. A compile error is thrown with every
 // file's messages, and no beam of a file that failed is written. `built(pair)` follows each
-// one once all have compiled.
+// one once all have compiled. Each beam is written beside and renamed over the one there, never
+// written into: that may be a link to a kept entry (wire/kept_builds.mjs \`place\`).
 export function compileBeams(pairs, built) {
   if (!pairs.length) return;
   const script = `Loc = fun({L, C}) -> io_lib:format("~p:~p", [L, C]); (L) -> io_lib:format("~p", [L]) end,
     One = fun(Erl, Beam) ->
       case compile:file(Erl, [binary, return_errors]) of
-        {ok, _, Bin} -> ok = file:write_file(Beam, Bin);
+        {ok, _, Bin} -> Part = Beam ++ ".partial", ok = file:write_file(Part, Bin), ok = file:rename(Part, Beam);
         {error, Es, _} -> [io:format(standard_error, "~ts:~ts: ~ts~n", [F, Loc(L), M:format_error(D)]) || {F, Fs} <- Es, {L, M, D} <- Fs], error
       end
     end,

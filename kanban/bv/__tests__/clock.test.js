@@ -59,4 +59,10 @@ describe('clock', () => {
     expect(await host.send(app, { id: 'u', op: { $sub: { seconds: 5 } }, ty: { seconds: 'Integer' }, to: '../../../system/clock:every', fr: 'c' }))
       .toEqual({ id: 'u', ex: { $sub: 'unhandled' }, to: 'c' });
   });
+
+  // The host closing ends the clock's intervals: none is left to keep the process running.
+  it('as its host closes, every interval it holds is cleared', async () => {
+    await host.close();
+    expect(cleared).toEqual([3, 1, 2]);
+  });
 });

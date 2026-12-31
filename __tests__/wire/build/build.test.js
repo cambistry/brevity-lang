@@ -1,11 +1,11 @@
 import { jest } from '@jest/globals';
-import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, utimesSync, writeFileSync } from 'fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, utimesSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { dirname, join, relative } from 'path';
 import { fileURLToPath } from 'url';
 import { appOf, build, buildPathOf, resolveActor } from '../../../wire/host.mjs';
 import { toolchainOf } from '../../../wire/kept_builds.mjs';
-import { sweepRustCache } from '../../rust-cache.js';
+import { RUST_CACHE_DAYS, sweepRustCache } from '../../rust-cache.js';
 
 // `wire build <actor>`: an app is the actor a path names, a file or a folder's `__main__.bv`,
 // and its folder; its root builds to a hidden folder there, one folder per source file.
@@ -157,6 +157,35 @@ describe('wire build — reuse of a binary', () => {
     expect(existsSync(join(dirname(buildPathOf(other, join(other.dir, '__main__.bv'), 'erlang')), 'build.beam'))).toBe(true);
   });
 
+  // A binary new to the system is scanned as it first runs (macOS): a kept one is put in place
+  // as the file already there, so each root's is the kept entry's one file.
+  it('the kept binary put in place is the kept file, one for every root', async () => {
+    const app = fresh();
+    await build(app, { target: 'erlang', kept });
+    const other = another();
+    await build(other, { target: 'erlang', kept });
+    const beam = (a) => statSync(join(dirname(buildPathOf(a, join(a.dir, '__main__.bv'), 'erlang')), 'build.beam'));
+    expect(beam(other).ino).toBe(beam(app).ino);
+  });
+
+  // That one file is never written into: a root's binary built again is a new file, renamed over
+  // its link, so the kept entry and every other root's binary keep the code they were built from.
+  it("a root built again from new code leaves the kept binary and another root's as they were", async () => {
+    const app = fresh();
+    await build(app, { target: 'erlang', kept });
+    const other = another();
+    await build(other, { target: 'erlang', kept });
+    const beamOf = (a) => join(dirname(buildPathOf(a, join(a.dir, '__main__.bv'), 'erlang')), 'build.beam');
+    const before = readFileSync(beamOf(app));
+    const keptBefore = readdirSync(kept).filter((f) => !f.endsWith('.meta')).map((f) => [f, readFileSync(join(kept, f))]);
+    const main = join(other.dir, '__main__.bv');
+    writeFileSync(main, `${readFileSync(main, 'utf8')}\n@extra = { return 1 }\n`);
+    expect((await build(other, { target: 'erlang', kept })).built).toEqual([main]);
+    expect(readFileSync(beamOf(other)).equals(before)).toBe(false);
+    expect(readFileSync(beamOf(app)).equals(before)).toBe(true);
+    expect(keptBefore.filter(([f, b]) => !readFileSync(join(kept, f)).equals(b)).map(([f]) => f)).toEqual([]);
+  });
+
   it('another toolchain builds every binary whose code is unchanged', async () => {
     const app = fresh();
     await build(app, { target: 'erlang', kept });
@@ -182,12 +211,13 @@ describe('wire build — reuse of a binary', () => {
     await build(app, { target: 'erlang', kept });
     const [file] = files(app, '__main__.bv');
     writeFileSync(file, readFileSync(file, 'utf8').replace('v Integer = Part.double(n)', 'v Integer = Part.double(n + 1)'));
-    // Its beam can't be written: the build stops after its code is written, before its binary.
-    const beam = join(dirname(buildPathOf(app, file, 'erlang')), 'build.beam');
-    chmodSync(beam, 0o444);
+    // Its beam can't be written (a folder where it's written, beside it): the build stops after
+    // its code is written, before its binary.
+    const partial = join(dirname(buildPathOf(app, file, 'erlang')), 'build.beam.partial');
+    mkdirSync(partial);
     try {
       await expect(build(app, { target: 'erlang', kept })).rejects.toThrow('erlang compile failed');
-    } finally { chmodSync(beam, 0o644); }
+    } finally { rmSync(partial, { recursive: true, force: true }); }
     const again = await build(app, { target: 'erlang', kept });
     expect({ compiled: again.compiled, built: again.built }).toEqual({ compiled: [], built: [file] });
   });
@@ -210,6 +240,38 @@ describe('wire build — reuse of a binary', () => {
     writeFileSync(test, 'changed');
     sweepRustCache(kept);
     expect(readdirSync(kept)).toEqual([]);
+  });
+
+  // An entry's last use is its .meta's mtime: the sweep removes one unused for RUST_CACHE_DAYS,
+  // whatever made it, and a hit (a kept binary put in place) renews it.
+  it('the sweep removes a kept binary unused for its age, and keeps one used within it', async () => {
+    const app = fresh();
+    await build(app, { target: 'erlang', kept });
+    const test = join(realpathSync(dir), 'checkout', relative(repo, fileURLToPath(import.meta.url)));
+    mkdirSync(dirname(test), { recursive: true });
+    writeFileSync(test, '');
+    const past = new Date(Date.now() - 60000);
+    utimesSync(test, past, past);
+    const metas = readdirSync(kept).filter((f) => f.endsWith('.meta')).map((m) => join(kept, m));
+    const daysAgo = (d) => new Date(Date.now() - d * 24 * 60 * 60 * 1000);
+    utimesSync(metas[0], daysAgo(RUST_CACHE_DAYS - 1), daysAgo(RUST_CACHE_DAYS - 1));
+    utimesSync(metas[1], daysAgo(RUST_CACHE_DAYS + 1), daysAgo(RUST_CACHE_DAYS + 1));
+    sweepRustCache(kept);
+    expect(readdirSync(kept).sort()).toEqual([metas[0].slice(kept.length + 1, -5), metas[0].slice(kept.length + 1)].sort());
+  });
+
+  it('a hit renews a kept binary\'s last use', async () => {
+    await build(fresh(), { target: 'erlang', kept });
+    const test = join(realpathSync(dir), 'checkout', relative(repo, fileURLToPath(import.meta.url)));
+    mkdirSync(dirname(test), { recursive: true });
+    writeFileSync(test, '');
+    const past = new Date(Date.now() - 60000);
+    utimesSync(test, past, past);
+    const old = new Date(Date.now() - (RUST_CACHE_DAYS + 1) * 24 * 60 * 60 * 1000);
+    for (const m of readdirSync(kept).filter((f) => f.endsWith('.meta'))) utimesSync(join(kept, m), old, old);
+    await build(another(), { target: 'erlang', kept });
+    sweepRustCache(kept);
+    expect(readdirSync(kept)).toHaveLength(4);
   });
 });
 

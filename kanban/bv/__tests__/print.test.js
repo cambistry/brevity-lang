@@ -1,5 +1,5 @@
 import { execFileSync } from 'child_process';
-import { cpSync, mkdtempSync, mkdirSync, symlinkSync, writeFileSync, rmSync } from 'fs';
+import { appendFileSync, cpSync, mkdtempSync, mkdirSync, symlinkSync, writeFileSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
@@ -46,11 +46,17 @@ git('init', '-q', '-b', 'main');
 git('commit', '-q', '--allow-empty', '-m', 'one');
 git('branch', 't/delta');
 git('worktree', 'add', '-q', join(root, 'alpha-tree'), '-b', 't/alpha');
+// The board with a function that doesn't compile: it replies an empty list, of no element type.
+const broken = join(root, 'broken');
+cpSync(join(bv, '..', 'station.mjs'), join(broken, 'kanban', 'station.mjs'));
+cpSync(bv, join(broken, 'kanban', 'bv'), { recursive: true, filter: (src) => !/__tests__|\.wire-build|\.scratch/.test(src) });
+appendFileSync(join(broken, 'kanban', 'bv', '__main__.bv'), '\n@brokenForTest = { return [] }\n');
 
 // The app run with these args, on a target: what it writes, and how it ends. Its host closes
-// as it ends; the erlang VM and the rust processes exit before the file's end.
+// as it ends; the erlang VM and the rust processes exit before the file's end. A board that
+// doesn't build fails the run, with its error.
 const closing = [];
-const run = (args, target) => new Promise((resolve) => {
+const run = (args, target, at = root) => new Promise((resolve, reject) => {
   let out = '';
   let host;
   const proc = {
@@ -59,7 +65,8 @@ const run = (args, target) => new Promise((resolve) => {
     on() {},
     exit: (code) => { closing.push(host.then((h) => h.close())); resolve({ out, code }); },
   };
-  host = start([appOf('kanban/bv', { root })], { process: proc, args, target });
+  host = start([appOf('kanban/bv', { root: at })], { process: proc, args, target });
+  host.catch(reject);
 });
 
 afterAll(async () => {
@@ -99,5 +106,11 @@ describe.each(['js', 'erlang', 'rust'])('the board\'s print, on %s', (target) =>
       code: 0,
       out: '## Active (active, 1)\n* Beta  [beta] [pro3] !blocked\n\n## Review (review, 2)\n- Gamma  [gamma] [mini] !rejected\n- Epsilon `\\`, `\\\\` and #< as written  [epsilon]\n\n',
     });
+  });
+});
+
+describe.each(['js', 'erlang', 'rust'])('a board that doesn\'t compile, on %s', (target) => {
+  it('fails its run with the compile error, and ends', async () => {
+    await expect(run([join(root, '.kanban'), '--print'], target, broken)).rejects.toThrow("__main__.bv: An empty '[]' replied with no declared reply has no element type");
   });
 });

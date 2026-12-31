@@ -4604,7 +4604,9 @@ ${heldSingletonArms}            _ => None,
         loop {
             let Some(msg) = self.bv_next_msg(target_id) else { return Value::Null };
             let msg_id = msg.get("id").and_then(|v| v.as_str()).unwrap_or("");
-            if msg_id == target_id && Self::bv_reply_mine(&msg, &want) {
+            // A request is never the reply, though its id may be the one awaited: a request's
+            // id is its sender's, and one can come while the body runs.
+            if msg.get("op").is_none() && msg_id == target_id && Self::bv_reply_mine(&msg, &want) {
                 // A reply that collapses, in brackets, is malformed.
                 if msg.get("re").is_some_and(|r| bv_bracketed_one(r, msg.get("ty"))) { panic!("ex_response"); }
                 return bv_new_held(&msg);

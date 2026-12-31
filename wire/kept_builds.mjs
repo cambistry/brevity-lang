@@ -7,7 +7,7 @@
 // is its code's.
 import { createHash } from 'crypto';
 import { spawnSync } from 'child_process';
-import { chmodSync, constants, copyFileSync, existsSync, mkdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from 'fs';
+import { chmodSync, constants, copyFileSync, existsSync, linkSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, utimesSync, writeFileSync } from 'fs';
 import { join, relative, resolve, sep } from 'path';
 import { CHECKOUT, RUST_CACHE } from '../src/build_root.js';
 
@@ -45,19 +45,31 @@ export const keyOf = (source, target, toolchain) => hash(target, toolchain, read
 const recordOf = (binary) => `${binary}.from`;
 export const isBuilt = (binary, key) => existsSync(binary) && existsSync(recordOf(binary)) && readFileSync(recordOf(binary), 'utf8') === key;
 
-// Whole or not at all: each copy is written under another name and renamed into place.
+// Whole or not at all: each copy is written under another name and renamed into place. A link
+// where it can be: a binary new to the system is scanned as it first runs (on macOS, ~120 ms;
+// seconds under load), and a link is the file already run, its kept entry and every build's
+// one file. Nothing writes into a binary in place: a build renames a new one over it.
 function place(from, to) {
   const partial = `${to}.${process.pid}.partial`;
-  copyFileSync(from, partial, constants.COPYFILE_FICLONE);
+  rmSync(partial, { force: true });
+  try { linkSync(from, partial); } catch { copyFileSync(from, partial, constants.COPYFILE_FICLONE); }
   chmodSync(partial, 0o755);
   renameSync(partial, to);
 }
+
+// An entry's last use, its `.meta`'s mtime, renewed as it's used: the sweep removes one unused
+// for its age (`sweepRustCache`).
+const renew = (entry) => {
+  const now = new Date();
+  try { utimesSync(`${entry}.meta`, now, now); } catch { /* no .meta */ }
+};
 
 // The kept binary of a key, put in place: false when none is kept.
 export function fetchKept(kept, key, binary) {
   const entry = join(kept, key);
   if (!existsSync(entry)) return false;
   place(entry, binary);
+  renew(entry);
   writeFileSync(recordOf(binary), key);
   return true;
 }
@@ -69,7 +81,7 @@ export function fetchKept(kept, key, binary) {
 export function keep(kept, key, binary, file) {
   writeFileSync(recordOf(binary), key);
   const entry = join(kept, key);
-  if (existsSync(entry)) return;
+  if (existsSync(entry)) { renew(entry); return; }
   mkdirSync(kept, { recursive: true });
   place(binary, entry);
   writeFileSync(`${entry}.meta`, JSON.stringify({ testFile: provenanceIn(kept, file), createdAt: Date.now() }));

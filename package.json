@@ -21,6 +21,7 @@
     "test:browser": "node --experimental-vm-modules --disable-warning=ExperimentalWarning node_modules/.bin/jest --selectProjects browser --no-coverage --randomize --maxWorkers=4",
     "test:dom": "node --experimental-vm-modules --disable-warning=ExperimentalWarning node_modules/.bin/jest --selectProjects dom --no-coverage --randomize --maxWorkers=4",
     "builds:leftovers": "node scripts/build_leftovers.mjs",
+    "builds:check": "node scripts/rust_cache_check.mjs",
     "test:fixtures": "rm -f .fixture-audit.log && BV_FIXTURE_AUDIT=$PWD/.fixture-audit.log node --experimental-vm-modules --disable-warning=ExperimentalWarning node_modules/.bin/jest --selectProjects js --no-coverage && node scripts/fixture_audit.mjs .fixture-audit.log",
     "test:wire": "node --experimental-vm-modules --disable-warning=ExperimentalWarning node_modules/.bin/jest --selectProjects wire --no-coverage",
     "test:board": "node --experimental-vm-modules --disable-warning=ExperimentalWarning node_modules/.bin/jest --selectProjects board --no-coverage",

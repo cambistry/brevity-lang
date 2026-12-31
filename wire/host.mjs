@@ -469,7 +469,15 @@ export async function start(apps, { process: proc = globalThis.process, timers =
     return vms.get(app.dir);
   };
   const procs = [];
-  const loader = (app, file, built) => (!built ? async () => loadModule(file)
+  // The `.mjs` actors made here that hold something past their messages (an interval, a
+  // watch): each ends it in its \`close\`, as the host closes.
+  const closers = [];
+  const ownActor = (Actor) => ({ create: async (binding) => {
+    const actor = await Actor.create(binding);
+    if (typeof actor?.close === 'function') closers.push(actor);
+    return actor;
+  } });
+  const loader = (app, file, built) => (!built ? async () => ownActor(await loadModule(file))
     : target === 'erlang' ? async () => vmOf(app).actorOf(erlangModule(addressOf(app, file)), built.binary)
     : target === 'rust' ? async () => { const a = rustActorOf(built.binary); procs.push(a); return a; }
     : async () => (await import(`${pathToFileURL(built.out).href}?v=${Date.now()}${Math.random()}`)).default);
@@ -486,12 +494,13 @@ export async function start(apps, { process: proc = globalThis.process, timers =
   }
   return {
     roots,
-    // Stops watching the files any actor here subscribed to, and ends the actors that run as
-    // processes of their own (rust's) and each app's erlang VM. Settles once those have exited.
+    // Stops watching the files any actor here subscribed to, ends what each `.mjs` actor holds
+    // (its \`close\`: a clock's intervals), and ends the actors that run as processes of their
+    // own (rust's) and each app's erlang VM. Settles once those have exited.
     close() {
       files.close();
       dirs.close();
-      return Promise.all([...[...vms.values()].map((vm) => vm.close()), ...procs.map((p) => p.close())]).then(() => {});
+      return Promise.all([...closers.map((a) => a.close()), ...[...vms.values()].map((vm) => vm.close()), ...procs.map((p) => p.close())]).then(() => {});
     },
     // A message from outside, sent within an app: to its root, or to an address of the host
     // its \`to\` names (\`Dir:1\`, \`File:2:read\`), read from the root as the root's own messages
