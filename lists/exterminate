@@ -40,7 +40,6 @@ fix-the-mutation-test-compiles-to-js-once-per-target-project
 fix-an-overload-added-to-a-typed-function-bind-fails
 fix-js-refuses-a-value-catch-bound-in-a-loop-s-body
 fix-js-replies-a-value-catch-s-value-wrapped-in-a-list
-fix-a-coercion-s-interface-is-read-by-another-syntax-at-file-and-class-level
 fix-a-local-function-s-name-rebound-is-unchecked
 an-element-bound-as-element-is-refused
 parking-a-resumed-ticket-can-t-push-its-rebased-branch
