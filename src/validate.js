@@ -4423,6 +4423,11 @@ function collectRefCallsInNode(node, refParamNames, requirements, callSites, fnP
     requirements.get(node.object.name).add(method);
     callSites.push({ paramName: node.object.name, method, args: node.args || [], fnParams, body });
   }
+  // A read of a ref param's published value, or a silent call (\`p.count\`, \`p.ping.\`): a send of
+  // its op as well (notes/a-send-needs-a-shape-2026-12-29.md).
+  if (node.type === 'DotAccessExpr' && node.object?.type === 'Identifier' && refParamNames.has(node.object.name)) {
+    requirements.get(node.object.name).add('@' + node.property.replace(/\.$/, ''));
+  }
   // Recurse into all object values
   for (const val of Object.values(node)) {
     if (Array.isArray(val)) {
@@ -6085,18 +6090,24 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
     bindName(s);
   };
 
+  // ── Ref param validation at construction site ──────────────────
+  // A construction of a class with \`*\` params, wherever it stands (\`b = B(a)\`, \`B(a).f()\`, an arg):
+  // each arg given one has what the param's uses send. A function written here is its own body's.
+  const constructions = (n, out = []) => {
+    if (!n || typeof n !== 'object' || n.type === 'Function') return out;
+    if (Array.isArray(n)) { n.forEach(x => constructions(x, out)); return out; }
+    if (n.type === 'FunctionCallExpr' && n.callee?.type === 'Identifier' && actorRefRequirements?.has(n.callee.name)) out.push(n);
+    for (const [k, v] of Object.entries(n)) if (k !== 'loc' && v && typeof v === 'object') constructions(v, out);
+    return out;
+  };
   for (const s of body) {
     checkRebind(s);
-    // ── Ref param validation at construction site ──────────────────
-    // When b = B(a) and B has * ref params, check that a has the required methods
-    if (s.type === 'Assign' &&
-        s.value?.type === 'FunctionCallExpr' && s.value.callee?.type === 'Identifier' &&
-        actorRefRequirements?.has(s.value.callee.name)) {
-      const targetActor = s.value.callee.name;
+    for (const call of constructions(s)) {
+      const targetActor = call.callee.name;
       const { params, requirements, callSites } = actorRefRequirements.get(targetActor);
       // Resolve positional and named args to their corresponding ref params
-      const positionalArgs = s.value.args.filter(a => a.type !== 'NamedArgsBag');
-      const namedBag = s.value.args.find(a => a.type === 'NamedArgsBag');
+      const positionalArgs = call.args.filter(a => a.type !== 'NamedArgsBag');
+      const namedBag = call.args.find(a => a.type === 'NamedArgsBag');
       const namedFields = namedBag?.fields || {};
       let posIdx = 0;
       for (const p of params) {
@@ -6111,8 +6122,15 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
         }
         if (p.positional) posIdx++;
         if (!argExpr || !requirements.has(p.name)) continue;
-        // Resolve the arg to an actor class
-        const [argActorName = null, ...others] = argExpr.type === 'Identifier' ? receiverClasses(nameTyOf(argExpr), actorByName) : [];
+        // The arg's class, by its type: a name's, a construction's (\`R(Box())\`), any value's.
+        const argTy = argExpr.type === 'Identifier' ? nameTyOf(argExpr) : argExpr.ty;
+        // One of no class known here gives the param's uses nothing to send to
+        // (notes/a-send-needs-a-shape-2026-12-29.md).
+        if (argTy === 'Actor' || argTy === 'Anything') {
+          const shownArg = argExpr.type === 'Identifier' ? `'${argExpr.name}'` : 'the value given';
+          throw new Error(`Cannot call '${[...requirements.get(p.name)][0].replace(/^@/, '')}' on ${shownArg}, given to '${targetActor}' as '${p.name}': it is ${shown(argTy)}, which gives no ops to send. Coerce it to a shape with 'as'`);
+        }
+        const [argActorName = null, ...others] = argTy === undefined ? [] : receiverClasses(argTy, actorByName);
         if (others.length) continue;
         if (!argActorName || !actorMethods.has(argActorName)) continue;
         const availableMethods = actorMethods.get(argActorName);

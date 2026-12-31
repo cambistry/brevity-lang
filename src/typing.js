@@ -1357,7 +1357,22 @@ class Typer {
   }
 
   field(e, ctx) {
-    const recv = this.expr(e.object, ctx);
+    // The receiver as a call's is (\`dotCall\`): as it's claimed in place (\`(a as @Box).n\`), a
+    // shape's class, else its type.
+    const read = this.expr(e.object, ctx);
+    const recv = e.object?.attestedAsEnc ?? this.shapeOf(e.object)?.cls ?? read;
+    // A read of a value of no class known here (an Actor, Anything) that a coercion or a shape
+    // makes a send (\`(a as @Box).count\`, \`x.count\` of \`x = y as {…}\`) is its op's call, with no
+    // args: lowered to one, so every target sends it as it sends a call.
+    const own = withoutNull(read);
+    const shaped = this.shapeOf(e.object);
+    if ((own === 'Actor' || own === 'Anything') && !e.property.endsWith('.') && (e.object?.attestedAsEnc !== undefined || shaped?.constraint || shaped?.coerced)) {
+      e.type = 'DotCallExpr';
+      e.method = e.property;
+      e.args = [];
+      delete e.property;
+      return this.dotCall(e, ctx);
+    }
     // A dependency's sub-service, or an instance's: an actor.
     if (receiverDoc({ object: e }, this.remotes)) return 'Actor';
     if (recv !== undefined && this.docOf(e, withoutNull(recv))?.__services?.[e.property]) return 'Actor';
@@ -1365,6 +1380,15 @@ class Typer {
     // A union of instances: each member's field, their join where every member has one
     // (src/receiver_classes.js: a union's members, null dropped).
     const t = withoutNull(recv);
+    // An actor's published value read is a send (notes/a-send-needs-a-shape-2026-12-29.md), and so
+    // is a silent call (\`a.ping.\`): an actor of no class known here gives neither, nor anything
+    // a silent call, but by a shape or a document (as \`send\`). Anything's field is read in place:
+    // a term's (types/reply_reads).
+    if (t === 'Actor' || t === 'Anything') {
+      const shape = this.shapeOf(e.object);
+      if (shape?.constraint || shape?.coerced) return collapse(this.send(e, t, e.property, [], ctx));
+      if ((t === 'Actor' || e.property.endsWith('.')) && !shape && !this.docOf(e, t)) throw shapeless(e.object, `${e.property.endsWith('.') ? 'call' : 'read'} '${e.property}'`, t);
+    }
     if (isUnion(t) && members(t).every(isInstance)) {
       const ts = members(t).map(m => this.fieldTy(m, e.property));
       return ts.some(x => x === undefined) ? undefined : collapse(joinReplies(ts.map(x => intern([x]))));

@@ -8,6 +8,7 @@ describe('a send to a value coerced to a shape', () => {
     @Box = (n Integer) -> *{
       @who = () -> { return "box" }
       @get = () -> { return n }
+      @count *Integer = 3
     }
     s = actor {
       @get = { return 5 }
@@ -49,6 +50,30 @@ describe('a send to a value coerced to a shape', () => {
       x = y as { get () -> (Integer) }
       return x.get() + 1
     }
+    @readClass = {
+      a Actor = @Box(1)
+      return (a as @Box).count
+    }
+    rd = (a Actor) -> { return (a as @Box).count + 1 }
+    @viaParam = { return rd(@Box(2)) }
+    @heldTyped = {
+      x = pass(@Box(5)) as { count () -> (Integer) }
+      c Integer = x.count
+      return c + 1
+    }
+    K = () -> *{
+      @k = {
+        x = pass(@Box(5)) as { count () -> (Integer) }
+        c Integer = x.count
+        return c + 1
+      }
+    }
+    @inClass = { return K().k() }
+    @readShape = {
+      y = pass(@Box(1))
+      x = y as { count () -> (Integer) }
+      return x.count + 1
+    }
     @inCell = {
       k *Actor = s
       x = k as { get () -> (Integer) }
@@ -79,12 +104,55 @@ describe('a send to a value coerced to a shape', () => {
     );
   });
 
+  it('a read, to a class in place and to an interface, by a param, held typed, in a class', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'readClass', fr: 'c' } },
+      { output: { id: '1', re: 3, ty: 'Integer', to: 'c' } },
+      { input: { id: '2', op: 'readShape', fr: 'c' } },
+      { output: { id: '2', re: 4, ty: 'Integer', to: 'c' } },
+      { input: { id: '3', op: 'viaParam', fr: 'c' } },
+      { output: { id: '3', re: 4, ty: 'Integer', to: 'c' } },
+      { input: { id: '4', op: 'heldTyped', fr: 'c' } },
+      { output: { id: '4', re: 4, ty: 'Integer', to: 'c' } },
+      { input: { id: '5', op: 'inClass', fr: 'c' } },
+      { output: { id: '5', re: 4, ty: 'Integer', to: 'c' } },
+    );
+  });
+
   it('to an interface, of an instance held as anything and a singleton in a cell', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'toInterface', fr: 'c' } },
       { output: { id: '1', re: 6, ty: 'Integer', to: 'c' } },
       { input: { id: '2', op: 'inCell', fr: 'c' } },
       { output: { id: '2', re: 5, ty: 'Integer', to: 'c' } },
+    );
+  });
+});
+
+// A read is its op's call wherever it stands: an operand, in interpolated text. Here the class is
+// the only one passed, so the coerced value is known as an instance of it.
+describe('a coerced read of the one class passed, as an operand and interpolated', () => {
+  const script = `
+    @Box = (n Integer) -> *{
+      @count *Integer = 3
+    }
+    pass = (x Anything) -> x
+    @operand = {
+      x = pass(@Box(5)) as { count () -> (Integer) }
+      return x.count * 10
+    }
+    @interp = {
+      x = pass(@Box(5)) as { count () -> (Integer) }
+      return "n=#{x.count}"
+    }
+  `;
+
+  it('its reply\'s one value', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'operand', fr: 'c' } },
+      { output: { id: '1', re: 30, ty: 'Integer', to: 'c' } },
+      { input: { id: '2', op: 'interp', fr: 'c' } },
+      { output: { id: '2', re: 'n=3', ty: 'Text', to: 'c' } },
     );
   });
 });

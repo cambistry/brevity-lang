@@ -1913,11 +1913,13 @@ ${subRegLines.join('\n')}
       if (held) ONE_TAKEN.add(expr);
       if (held) return `{ let _r = ${classCall(held.t.toLowerCase(), held.cell, JSON.stringify(memberOp(expr.property)), 'json!({})', { method: expr.property })}; BvObject::pack(&_r)${rustOne()} }`;
     }
-    // ...or on a class instance (an instance ref).
+    // ...or on a class instance (an instance ref): the reply's one value, as above, wherever the
+    // read stands.
     if (expr.object?.type === 'Identifier' && spawnedClassOf(expr.object) && spawnedClassOf(expr.object) !== '__self__') {
       const lc = spawnedClassOf(expr.object).toLowerCase();
       const method = JSON.stringify(memberOp(expr.property));
-      return `self.${instDispatchAt(lc, rustSsaResolve(expr.object.name))}${method}, &json!({}), "", "__parent")`;
+      ONE_TAKEN.add(expr);
+      return `{ let _r = self.${instDispatchAt(lc, rustSsaResolve(expr.object.name))}${method}, &json!({}), "", "__parent"); BvObject::pack(&_r)${rustOne()} }`;
     }
     // Slice 5 (Rust target): field access on a typed object. The object
     // is a TypeConstruction directly or a typed local whose runtime value
