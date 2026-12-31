@@ -71,7 +71,30 @@ function walk(node) {
       if (s?.type === 'ImplicitReturn' && s.expr?.type === 'CatchExpr' && s.expr.isVoid) node.body[i] = { ...s, type: 'ExprStatement' };
     });
   }
+  // So too an `if`'s: a branch's line but its last gives its value to no one, a statement, and in
+  // an `if` that stands as a statement its last too, down its chain. A call there is made for what
+  // it does, whatever it replies (`if (c) { Storage.put!(k, t); n <- 1 }`).
+  if (node.type === 'IfBranch' && Array.isArray(node.body)) statements(node.body, false);
+  if (node.type === 'ExprStatement' && node.expr?.type === 'IfExpr' && !node.expr.boolOp) standing(node.expr);
   Object.values(node).forEach(walk);
+}
+
+// A branch's lines made statements: each but its last, or with `all` its last too. An `if`, an
+// exit to a label and a `catch` keep their own form (a target lowers an `if` that returns by it).
+function statements(body, all) {
+  body.forEach((s, i) => {
+    if (s?.type === 'ImplicitReturn' && (all || i < body.length - 1) && !['IfExpr', 'LabelInvoke', 'CatchExpr'].includes(s.expr?.type)) body[i] = { ...s, type: 'ExprStatement' };
+  });
+}
+
+// An `if` that stands as a statement: every line of each branch, and of an `if` that ends one.
+function standing(e) {
+  for (const br of chainOf(e)) {
+    if (!Array.isArray(br.body)) continue;
+    statements(br.body, true);
+    const last = br.body.at(-1);
+    if (last?.type === 'ImplicitReturn' && last.expr?.type === 'IfExpr' && !last.expr.boolOp) standing(last.expr);
+  }
 }
 
 export function lowerBranchOrder(ast) {

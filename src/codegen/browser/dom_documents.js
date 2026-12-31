@@ -106,6 +106,14 @@ export const clockDocument = {
   },
 };
 
+// Markdown, the page's: `html(text)` replies the text's HTML, made safe to set as an element's
+// `inner_html` (scripts, handlers and `javascript:` links taken out).
+export const markdownDocument = {
+  public: {
+    html: [{ args: ['Text'], re: ['Text'], writes: false }],
+  },
+};
+
 export const documentDocument = {
   ':document': {
     public: { $new: [{ re: [':document'], writes: false }] },

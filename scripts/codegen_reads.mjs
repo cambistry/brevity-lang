@@ -289,10 +289,11 @@ function fieldRead(node, parent) {
   return null;
 }
 
+// The codegen's own files: not a library vendored beside it (src/codegen/browser/vendor/).
 export function codegenFiles(dir = join(ROOT, 'src', 'codegen')) {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
     const path = join(dir, e.name);
-    if (e.isDirectory()) return codegenFiles(path);
+    if (e.isDirectory()) return e.name === 'vendor' ? [] : codegenFiles(path);
     return e.name.endsWith('.js') && !e.name.startsWith('jest.') ? [path] : [];
   });
 }

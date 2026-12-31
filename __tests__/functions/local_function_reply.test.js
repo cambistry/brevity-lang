@@ -2,9 +2,11 @@ import { expectBehavior, compileSource } from '../helpers.js';
 
 // A local function's reply, where it's called: a tuple taken apart or forwarded, the empty one, a
 // reply forwarded through two functions, and a fallback's value (`??`) as the function's value, its
-// `return`, a nullable param's and a capture's, each in its typed slot.
+// `return`, a nullable param's and a capture's, each in its typed slot; and a field of its reply,
+// read as such and shown in a text.
 describe("a local function's reply", () => {
   const script = `
+    term Named(name: Text)
     two = () -> { return 1, k: "a" }
     @tuple = { f = () -> (5, 6); x, y = f(); return x + y }
     @empty = { f = () -> (); return ...f() }
@@ -34,6 +36,10 @@ describe("a local function's reply", () => {
     @whole = (n Integer) -> { pick = (m Integer) -> [m, 7][5] ?? 9; return pick(n) }
     @nullable = { pick = (m Integer | null) -> m ?? 4; return pick(null) }
     @captured = (n Integer) -> { xs List[Integer] = [7]; pick = (i Integer) -> xs[i] ?? 0; return pick(0) }
+    @field = (s Text) -> {
+      named = (t Text) : Named -> Named(name: t)
+      return named(s).name, "#{named(s).name}!"
+    }
   `;
 
   it('replies each as it is', async () => {
@@ -54,6 +60,8 @@ describe("a local function's reply", () => {
       { output: { id: '7', re: 4, ty: 'Integer', to: 'c' } },
       { input: { id: '8', op: { captured: 5 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '8', re: 7, ty: 'Integer', to: 'c' } },
+      { input: { id: '9', op: { field: 'a' }, ty: 'Text', fr: 'c' } },
+      { output: { id: '9', re: ['a', 'a!'], ty: ['Text', 'Text'], to: 'c' } },
     );
   });
 });

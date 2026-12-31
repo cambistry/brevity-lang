@@ -47,6 +47,16 @@ sub... Clock.every(seconds: 60, immediate: true), (now Text) -> {
   t Text | null = Storage.get(key)
   return t
 }
+@keepIf! = (key Text, value Text) -> {
+  if (value != "") {
+    Storage.put!(key, value)
+    ticks <- ticks + 1
+  } else {
+    Storage.remove!(key)
+  }
+  t Text | null = Storage.get(key)
+  return t
+}
 @read = (key Text) -> {
   t Text | null = Storage.get(key)
   return t
@@ -67,6 +77,20 @@ describe('browser Storage — get, put! and remove!', () => {
     await page.drain();
     expect(actor.posts).toEqual([
       { id: '1', re: 'a\\\\b', ty: 'Text', fr: '/kept', to: '__connect_/kept' },
+      { id: '2', re: null, ty: 'null', fr: '/kept', to: '__connect_/kept' },
+    ]);
+  });
+
+  // A write in a branch of an `if` that stands as a statement, as in a body.
+  it('keeps and drops in the branches of an if', async () => {
+    const page = await loadPage(html, { sources });
+    const actor = await page.connectActor('/kept');
+    await actor.sendAsync({ id: '1', op: { 'keepIf!': ['k', 'v'] }, ty: ['Text', 'Text'] });
+    await actor.sendAsync({ id: '2', op: { 'keepIf!': ['k', ''] }, ty: ['Text', 'Text'] });
+    await settle(page);
+    await page.drain();
+    expect(actor.posts).toEqual([
+      { id: '1', re: 'v', ty: 'Text', fr: '/kept', to: '__connect_/kept' },
       { id: '2', re: null, ty: 'null', fr: '/kept', to: '__connect_/kept' },
     ]);
   });

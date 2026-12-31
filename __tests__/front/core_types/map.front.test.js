@@ -69,6 +69,25 @@ describe('a Map literal and its functions, typed', () => {
   });
 });
 
+// The file's Map read in a function, as its own value is: typed by its declaration or its literal.
+describe("the file's Map, read in a function", () => {
+  const tree = compileTree(String.raw`
+    named Map[Text, Integer] = { "a" => 1 }
+    bare = { "a" => "x" }
+    @go = (k Text) -> {
+      n = named[k]
+      b = bare[k]
+      return n, b
+    }
+  `);
+  const bind = (fn, name) => functionIn(tree, fn).body.find(st => st.name === name);
+
+  it("m[k] is the key's value, or null", () => {
+    expect(printContract(bind('@go', 'n'))).toBe('n Integer | null');
+    expect(printContract(bind('@go', 'b'))).toBe('b Text | null');
+  });
+});
+
 describe('a Map reply, typed by its literal or its declaration', () => {
   const tree = compileTree(String.raw`
     @lit = () -> { "x" => 1 }

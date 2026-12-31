@@ -4,7 +4,7 @@ import globals from 'globals';
 
 export default [
   {
-    ignores: ['node_modules/**', 'convert_tests*.py', '**/.wire-build/**'],
+    ignores: ['node_modules/**', 'convert_tests*.py', '**/.wire-build/**', 'src/codegen/browser/vendor/**'],
   },
   js.configs.recommended,
   {

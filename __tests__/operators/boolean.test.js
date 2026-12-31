@@ -24,6 +24,8 @@ describe('and, or, not', () => {
       y Boolean = not a or bump!()
       return n
     }
+    @lastHasA = (xs List[Text]) -> { return not List.empty?(xs) and Text.contains(List.last(xs) as Text, "a") }
+    @noneOrFirstHasA = (xs List[Text]) -> { return List.empty?(xs) or Text.contains(List.first(xs) as Text, "a") }
   `;
 
   it('and', async () => {
@@ -84,6 +86,19 @@ describe('and, or, not', () => {
       { output: { id: '1', re: 0, ty: 'Integer', to: 'c' } },
       { input: { id: '2', op: { 'short!': true }, ty: 'Boolean', fr: 'c' } },
       { output: { id: '2', re: 2, ty: 'Integer', to: 'c' } },
+    );
+  });
+
+  it('an `as` in the right operand is read only when the right operand runs', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: { lastHasA: [] }, ty: ['%t', 'List'], fr: 'c' } },
+      { output: { id: '1', re: false, ty: 'Boolean', to: 'c' } },
+      { input: { id: '2', op: { lastHasA: 'xa' }, ty: ['%t', 'List', 'Text'], fr: 'c' } },
+      { output: { id: '2', re: true, ty: 'Boolean', to: 'c' } },
+      { input: { id: '3', op: { noneOrFirstHasA: [] }, ty: ['%t', 'List'], fr: 'c' } },
+      { output: { id: '3', re: true, ty: 'Boolean', to: 'c' } },
+      { input: { id: '4', op: { noneOrFirstHasA: 'xb' }, ty: ['%t', 'List', 'Text'], fr: 'c' } },
+      { output: { id: '4', re: false, ty: 'Boolean', to: 'c' } },
     );
   });
 });

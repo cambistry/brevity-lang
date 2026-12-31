@@ -8,7 +8,7 @@
  * start() — compiles, instantiates, and wires up live actors
  */
 
-import { domDocument, documentDocument, jsDocument, httpDocument, storageDocument, clockDocument } from './dom_documents.js';
+import { domDocument, documentDocument, jsDocument, httpDocument, storageDocument, clockDocument, markdownDocument } from './dom_documents.js';
 import { _bv_text_map, _bv_text_esc, _bv_text_unesc, _bv_re_of, _bv_lone_tag, _bv_arg_tags, _bv_malformed, _bv_plain, _bv_op_tys, _bv_from_wire, _bv_items, _bv_is_list_tag, _bv_list_tag, _bv_list_tags, _bv_list_one, _bv_op_in, _bv_op_out } from '../javascript/runtime/wire.js';
 import { _addr_split as split, _addr_join as join, _addr_quote as quote, _addr_is_relative as isRelative, _addr_resolve as resolve, _addr_map_bracketed as mapBracketed, _addr_unbracket as unbracket, _addr_bad_address as badAddress } from '../wire_tokens.js';
 
@@ -63,7 +63,7 @@ export async function boot(document, { extract, compile, compileOptions = {}, im
 }
 
 // The host's service documents.
-export { domDocument, documentDocument, jsDocument, httpDocument, storageDocument, clockDocument };
+export { domDocument, documentDocument, jsDocument, httpDocument, storageDocument, clockDocument, markdownDocument };
 
 // Accessor type maps — mirror of the HTML document's ops (dom_documents.js). Each
 // accessor name maps to its declared return-type family, used by the
@@ -97,12 +97,13 @@ const TAG_ACCESSORS = {
   td: { colspan: 'integer', rowspan: 'integer', headers: 'text' },
   th: { colspan: 'integer', rowspan: 'integer', headers: 'text', scope: 'text', abbr: 'text' },
   form: { action: 'text', method: 'text', target: 'text', enctype: 'text', autocomplete: 'text', novalidate: 'boolean', name: 'text' },
+  // An input's value and checked are what it holds now, typed or ticked: the DOM's properties.
   input: {
-    type: 'text', name: 'text', value: 'text', placeholder: 'text',
+    type: 'text', name: 'text', value: 'live text', placeholder: 'text',
     required: 'boolean', disabled: 'boolean', readonly: 'boolean',
     min: 'text', max: 'text', step: 'text',
     minlength: 'integer', maxlength: 'integer', pattern: 'text', accept: 'text',
-    multiple: 'boolean', checked: 'boolean', autocomplete: 'text',
+    multiple: 'boolean', checked: 'live boolean', autocomplete: 'text',
     list: 'text', src: 'text', alt: 'text', form: 'text',
     height: 'text', width: 'text', size: 'integer',
   },
@@ -241,6 +242,7 @@ export async function start(document, { extract, compile, compileOptions = {}, f
       { path: 'HTTP', service: httpDocument },
       { path: 'Storage', service: storageDocument },
       { path: 'Clock', service: clockDocument },
+      { path: 'Markdown', service: markdownDocument },
     ],
   };
   const classes = await boot(document, { extract, compile, compileOptions: browserOptions, implicitDI: true, fetch });
@@ -647,6 +649,8 @@ export async function start(document, { extract, compile, compileOptions = {}, f
         else if  (type === 'prefix')          value = el.prefix;
         else if  (type === 'hasattributes')   value = el.hasAttributes();
         else if  (type === 'getattributenames') value = el.getAttributeNames();
+        else if  (type === 'live text')       value = el.value;
+        else if  (type === 'live boolean')    value = el.checked;
         else value = readElementAccessor(el, accessorName, type);
         Promise.resolve().then(() => route({ id: eid, ...hostRe(value), fr: addr, to: efrom }));
       } catch {
@@ -1606,6 +1610,30 @@ export async function start(document, { extract, compile, compileOptions = {}, f
     } catch (e) {
       answer({ ex: { [opName]: e?.name === 'SecurityError' || opName !== 'put!' ? 'blocked' : 'full' } });
     }
+  });
+
+  // Markdown's `html`: the text as HTML, by marked (GitHub's flavour), then made safe by DOMPurify,
+  // so whatever a text holds, set as an element's `inner_html` it runs nothing. Both are vendored
+  // (vendor/README.md) and loaded at the first call, so a page that doesn't use Markdown never
+  // loads them; replies keep their calls' order. A text that isn't one, or a converter that fails
+  // to load, is an `ex`.
+  let markdown = null;
+  const markdownToHtml = () => markdown ??= Promise.all([import('./vendor/marked.esm.js'), import('./vendor/purify.es.mjs')])
+    .then(([{ Marked }, { default: purify }]) => {
+      const marked = new Marked({ gfm: true });
+      return (text) => purify.sanitize(marked.parse(text));
+    });
+  addresses.set('Markdown', msg => {
+    const { id, op, fr: from } = msg;
+    const opName = typeof op === 'string' ? op : (Array.isArray(op) ? op[op.length - 1] : null);
+    const fail = (why) => Promise.resolve().then(() => route({ id, ex: { [opName]: why }, fr: 'Markdown', to: from }));
+    if (opName !== 'html') { if (typeof opName === 'string') fail('unhandled'); return; }
+    const text = extractSingle(argsOf(op, msg.ty), 'text');
+    if (typeof text !== 'string') { fail('no text'); return; }
+    markdownToHtml().then(
+      (toHtml) => route({ id, re: _bv_text_esc(toHtml(text)), ty: 'Text', fr: 'Markdown', to: from }),
+      () => fail('failed'),
+    );
   });
 
   // Clock's `every`, answered as a subscription (`$sub.`) on its id: the time, ISO-8601, after

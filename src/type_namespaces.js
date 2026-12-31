@@ -568,12 +568,20 @@ export function lowerTypeNamespaces(program) {
     }
     for (const s of actor.initBody || []) if (s.type === 'StateAssign') fileContent(s.value, { declared, dependencyNames, dirNames, strip: true });
     const cellTypes = new Map((actor.stateVarDecls || []).filter(d => d.isRef && typeof d.name === 'string').map(d => [d.name, d.typeNameEnc]));
-    const bodies = [...(actor.functions || []).map(f => ({ body: f.body, params: f.params || [] })), { body: actor.initBody, params: [] }, { body: actor.constructorBody, params: [] }];
-    for (const { body, params } of bodies) {
+    // The file's Map and List values (not cells), by type: written, or for one bound untyped, its
+    // value's. An actor the file made is reached by its entries' own path (actorVars, below).
+    const made = new Map((actor.initBody || []).filter(s => s.type === 'StateAssign' && typeof s.name === 'string').map(s => [s.name, s.value]));
+    const fileValues = new Map((actor.stateVarDecls || []).filter(d => !d.isRef && typeof d.name === 'string').map(d => {
+      const t = d.typeNameEnc !== undefined && d.typeNameEnc !== 'Anything' ? d.typeNameEnc : inferType(made.get(d.name), new Map());
+      return [d.name, t];
+    }).filter(([, t]) => isMap(t) || isList(t)));
+    const bodies = [...(actor.functions || []).map(f => ({ body: f.body, params: f.params || [], fn: true })), { body: actor.initBody, params: [] }, { body: actor.constructorBody, params: [] }];
+    for (const { body, params, fn } of bodies) {
       if (!body) continue;
-      // The cells and the typed values this body declares, by name.
+      // The cells and the typed values this body declares, by name; in a function, the file's
+      // values too (a param of the name hides one; no local rebinds one).
       const cells = new Map(cellTypes);
-      const values = new Map(params.filter(p => p?.name).map(p => [p.name, p.typeEnc]));
+      const values = new Map([...(fn ? fileValues : []), ...params.filter(p => p?.name).map(p => [p.name, p.typeEnc])]);
       walk(body, (n) => {
         if (n.type === 'RefDecl' && typeof n.name === 'string') cells.set(n.name, n.typeNameEnc);
         if (declaredBind(n) && typeof n.name === 'string') values.set(n.name, n.typeNameEnc);

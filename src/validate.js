@@ -821,12 +821,21 @@ function hoistArgAs(ast) {
     return { type: 'Identifier', name };
   };
   const ownsBody = (n) => Array.isArray(n.body) || n.type === 'Function';
+  // Whether a value holds an `as` this pass binds, outside a body of its own.
+  const holdsAs = (n) => !!n && typeof n === 'object' && !ownsBody(n)
+    && (n.attestedAsEnc !== undefined || n.typeNameEnc != null || Object.entries(n).some(([k, v]) => k !== 'loc' && holdsAs(v)));
   const hoistList = (list) => {
     for (let i = 0; i < list.length; i++) {
       const pre = [];
       const visit = (n) => {
         if (!n || typeof n !== 'object') return;
         if (Array.isArray(n)) { n.forEach(visit); return; }
+        // A branch of one value, the right side of an \`and\` or an \`or\` (\`ok and f(x as T)\`), runs
+        // only when its side does: made a body of that value, its \`as\` is bound within it.
+        if (n.type === 'IfBranch' && !n.body && holdsAs(n.expr)) {
+          n.body = [{ type: 'ImplicitReturn', expr: n.expr }];
+          delete n.expr;
+        }
         if (ownsBody(n)) { bodies(n); return; }
         // A cell's write through its dot call (\`xs.append!(v as Text)\`, \`m.put!(k, v as Text)\`)
         // takes its args in place, a List's as a Map's.

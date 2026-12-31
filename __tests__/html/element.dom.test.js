@@ -3165,6 +3165,21 @@ describe('HTML.Element accessors — read attribute through Brevity service', ()
       await el.sendAsync({ id: 'q', op: 'value' });
       expect(el.posts[0].re).toBe('5');
     });
+
+    // An input's value and checked are what it holds now: typed or ticked since, not its attribute.
+    it("input.value() and checked() read what's typed and ticked, not the attribute", async () => {
+      const page = await loadPage(html);
+      const el = await setupElement(page, 'input', 'value', '5');
+      await page.evaluate(() => {
+        const box = document.querySelector('input');
+        box.value = 'typed';
+        box.type = 'checkbox';
+        box.checked = true;
+      });
+      await el.sendAsync({ id: 'q', op: 'value' });
+      await el.sendAsync({ id: 'r', op: 'checked' });
+      expect(el.posts.map(m => m.re)).toEqual(['typed', true]);
+    });
   });
 
   // ── Content reads — inner_html / text_content on every element ──────────

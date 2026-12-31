@@ -8,6 +8,8 @@ import { expectBehavior } from '../helpers.js';
 describe('Map functions', () => {
   const script = String.raw`
     c *Map[Text, Integer] = { "b" => 2, "a" => 1 }
+    named Map[Text, Integer] = { "x" => 7 }
+    bare = { "y" => 8 }
     @all = () -> c
     @size = () -> c.size
     @keys = () -> Map.keys(c)
@@ -15,6 +17,7 @@ describe('Map functions', () => {
     @has = (k Text) -> Map.has?(c, k)
     @empty = () -> Map.empty?(c)
     @get = (k Text) -> c[k]
+    @fromFile = (k Text) -> { return named[k], bare[k] }
     @put! = (k Text, v Integer) -> { c.put!(k, v) }
     @remove! = (k Text) -> { c.remove!(k) }
     @with = (k Text, v Integer) -> Map.put(c, k, v)
@@ -55,12 +58,16 @@ describe('Map functions', () => {
     );
   });
 
-  it("m[k]: the key's value, or null", async () => {
+  it("m[k]: the key's value, or null; the file's Map, typed or not, read in a function", async () => {
     await expectBehavior(script,
       { input: { id: '1', op: { get: 'b' }, ty: 'Text', fr: 'c' } },
       { output: { id: '1', re: 2, ty: 'Integer', to: 'c' } },
       { input: { id: '2', op: { get: 'z' }, ty: 'Text', fr: 'c' } },
       { output: { id: '2', re: null, ty: 'null', to: 'c' } },
+      { input: { id: '3', op: { fromFile: 'x' }, ty: 'Text', fr: 'c' } },
+      { output: { id: '3', re: [7, null], ty: ['Integer', 'null'], to: 'c' } },
+      { input: { id: '4', op: { fromFile: 'y' }, ty: 'Text', fr: 'c' } },
+      { output: { id: '4', re: [null, 8], ty: ['null', 'Integer'], to: 'c' } },
     );
   });
 

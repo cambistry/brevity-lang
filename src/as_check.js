@@ -545,6 +545,14 @@ export function lowerAs(ast) {
       out.push(copyBind(s, { value: local(name) }));
       return;
     }
+    // \`el.f <- Svc.f()\`: the call bound first, then the field set from it, as a cell's is.
+    if (s.type === 'ActorFieldSet' && !s.updateOp && awaitsReply(s.value)) {
+      visit(s.value, env);
+      const name = raw(s.fieldName);
+      lowerStatement(assign(name, s.value), env, out);
+      out.push(copyBind(s, { value: local(name) }));
+      return;
+    }
     // \`t Text = open(…)\`: a call replying an actor, bound as a type of another kind: the actor
     // bound first, then asked, as a name holding one is (\`f = open(…)\`, \`t Text = f\`).
     if (declaredBind(s) && asksActor(s.value, typedTy(s))) {
@@ -999,8 +1007,9 @@ export function lowerAs(ast) {
       return;
     }
     // `f().status`: the call's reply comes back in its wire form, so it is read into
-    // the type its function returns before the field is.
-    if (node.type === 'DotAccessExpr' && ownCall(node.object) && typeDecls.has(oneTy(node.object))) {
+    // the type its function returns before the field is. The function an own one, or a value
+    // holding one (a local lambda, a param, a capture) alike.
+    if (node.type === 'DotAccessExpr' && (ownCall(node.object) || fnValueCall(node.object)) && typeDecls.has(oneTy(node.object))) {
       visit(node.object, env);
       const t = oneTy(node.object);
       node.object = asExpr(node.object, t, asDescriptor(t, typeDecls));

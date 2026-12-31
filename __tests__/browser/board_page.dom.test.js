@@ -2,11 +2,12 @@ import fs from 'fs';
 import { loadTestPage as loadPage } from '../../src/codegen/browser/harness.js';
 
 // The Brevity board (site/board/board.bv) keeps a copy of the `kanban` branch, each file by its
-// blob sha, and reads the branch's head once a minute. Here the test page serves a small branch
-// at GitHub's paths (the API's head and tree, and raw files by sha) and the clock is ticked by
-// hand: a first visit reads every file; a commit, heard at the next tick, reads only the files
-// whose sha changed and shows without a reload; a return visit with nothing changed reads the
-// head and no file; a file whose read failed is read again at the next tick. (A read that fails
+// blob sha, and reads the branch's head once a minute at most, however many pages are open. Here
+// the test page serves a small branch at GitHub's paths (the API's head and tree, and raw files by
+// sha) and the clock is ticked by hand, a minute a tick: a first visit reads every file; a commit,
+// heard at the next tick, reads only the files whose sha changed and shows without a reload; a
+// return visit in the same minute reads nothing, and the next minute the head and no file; a
+// file whose read failed is read again at the next tick. (A read that fails
 // ends the reader that met it, as no `catch` takes an `ex` yet: the next tick arranges the
 // columns and reads what's missing.)
 const board = fs.readFileSync(new URL('../../site/board/board.bv', import.meta.url), 'utf8');
@@ -107,17 +108,44 @@ describe('the Brevity board — its copy of the branch', () => {
     ]);
   });
 
-  it('a return visit with nothing changed reads the head and no file', async () => {
+  it('a return visit in the same minute shows the copy and reads nothing; the next minute, the head and no file', async () => {
     const state = { paths: branch('h1', files), reads: [] };
     await settle(await loadPage(page(true), { sources: served(state) }));
     state.reads = [];
     const p = await loadPage(page(false), { sources: served(state) });
     await settle(p);
-    expect(state.reads).toEqual(['head']);
+    expect(state.reads).toEqual([]);
     expect(await shown(p)).toEqual([
       'c-queued: Ticket B (bang late), Ticket A',
       'c-active: ',
       'c-inbox: Ticket C',
+    ]);
+    await p.evaluate(() => globalThis.__bv_tick__(60000));
+    await settle(p);
+    expect(state.reads).toEqual(['head']);
+  });
+
+  // Two pages open: the one that reads the head in a minute keeps it, and the other takes it from
+  // Storage, reading nothing.
+  it('a page beside another takes the head it read, and reads nothing', async () => {
+    const state = { paths: branch('h1', files), reads: [] };
+    const a = await loadPage(page(true), { sources: served(state) });
+    await settle(a);
+    const b = await loadPage(page(false), { sources: served(state) });
+    await settle(b);
+    state.reads = [];
+    Object.assign(state.paths, branch('h2', { ...files, 'tickets/c.md': ['c2', '# Ticket C, renamed\n'] }));
+    await a.evaluate(() => globalThis.__bv_tick__(60000));
+    await settle(a);
+    expect(state.reads.sort()).toEqual(['head', 'tickets/c.md', 'tree']);
+    state.reads = [];
+    await b.evaluate(() => globalThis.__bv_tick__(60000));
+    await settle(b);
+    expect(state.reads).toEqual([]);
+    expect(await shown(b)).toEqual([
+      'c-queued: Ticket B (bang late), Ticket A',
+      'c-active: ',
+      'c-inbox: Ticket C, renamed',
     ]);
   });
 });
@@ -154,7 +182,7 @@ const kept = {
   ...Object.fromEntries(done.map(d => [`tickets/${d}.md`, [`${d}s`, ticket(d.toUpperCase())]])),
 };
 const store = (p, keys) => p.evaluate((keys) => keys.map(k => localStorage.getItem(k)), keys);
-const shade = (p, slugs) => p.evaluate((slugs) => slugs.map(s => [...document.querySelectorAll('a.card')].find(a => a.querySelector('.slug').textContent === s)?.className), slugs);
+const shade = (p, slugs) => p.evaluate((slugs) => slugs.map(s => [...document.querySelectorAll('a.card')].find(a => a.getAttribute('href').endsWith(`/${s}`))?.className), slugs);
 
 describe('the Brevity board — what its copy keeps', () => {
   it('keeps Done above its newest 30, and Nope, by front matter and title, greyed; the rest whole', async () => {
@@ -266,8 +294,79 @@ describe('the Brevity board — when GitHub doesn\'t answer', () => {
     await settle(await loadPage(page(true), { sources }));
     const p = await loadPage(page(false, null, true), { sources });
     await settle(p);
-    for (let i = 0; i < 2; i++) { await p.evaluate(() => globalThis.__bv_tick__(60000)); await settle(p); }
+    // Its own minute it reads nothing; the next it asks, and the ticks after with no answer count.
+    for (let i = 0; i < 3; i++) { await p.evaluate(() => globalThis.__bv_tick__(60000)); await settle(p); }
     expect(await late(p)).toMatch(/may be out of date/);
     expect(await shown(p)).toEqual(['c-queued: Ticket B (bang late), Ticket A', 'c-active: ', 'c-inbox: Ticket C']);
+  });
+});
+
+// A card is a ticket's title and its badges, as the console board marks them: the workstation
+// working on it (its claim's station) or else the one it's assigned to, why it's blocked, a
+// rejection not answered, work on its branch, a parent's children done, a child's mark, the day it
+// was filed. A parent's title is marked for italics. Inbox and Done are newest first, and each
+// column says what it holds. Each ticket's place is kept for the ticket page.
+const marked = {
+  columns: ['c1', 'active WIP\nqueued Queued\ndone Done\n* Inbox\n'],
+  'lists/active': ['w1', 'p\n'],
+  'lists/queued': ['q1', 'k1\n'],
+  'lists/done': ['d1', 'k2\nd3\n'],
+  'claims/p': ['cp', 'station: mini\nsince: 2026-12-31T10:00:00.000Z\n'],
+  'tickets/p.md': ['p1', '---\ncreated: 2026-12-30\nbranch: t/p\nchildren: k1, k2\n---\n# The parent\n'],
+  'tickets/k1.md': ['k11', '---\ncreated: 2026-12-29\nblocked: design\nassigned: studio\n---\n# Kid one\n\n## Rejected\n\nNot yet.\n'],
+  'tickets/k2.md': ['k21', '---\ncreated: 2026-12-28\n---\n# Kid two\n\n## Rejected\n\nNot yet.\n\nAnswered by abc.\n'],
+  'tickets/d3.md': ['d31', '---\ncreated: 2026-12-02\n---\n# Landed last\n'],
+  'tickets/n1.md': ['n11', '---\ncreated: 2026-12-01\n---\n# Older\n'],
+  'tickets/n2.md': ['n21', '---\ncreated: 2026-12-20\n---\n# Newer\n'],
+};
+const badges = (p) => p.evaluate(() => [...document.querySelectorAll('a.card')].map(a =>
+  `${a.getAttribute('href').split('/').pop()}: ${[...a.querySelectorAll('.badge')].map(b => `${b.className.replace('badge ', '')} ${b.textContent}`).join(', ')}`));
+
+describe('the Brevity board — its cards', () => {
+  it('a title and its badges; a parent marked; Inbox and Done newest first; each ticket\'s place kept', async () => {
+    const p = await loadPage(page(true), { sources: served({ paths: branch('h1', marked), reads: [] }) });
+    await settle(p);
+    expect(await shown(p)).toEqual(['c-active: The parent (parent)', 'c-queued: Kid one', 'c-done: Landed last, Kid two', 'c-inbox: Newer, Older']);
+    expect(await p.evaluate(() => [...document.querySelectorAll('.column .about')].map(a => a.textContent))).toEqual([
+      'Being worked on now.', 'Next in line, in the order they\'ll be taken.', 'Landed, newest first.', 'Filed and not yet sorted, newest first.',
+    ]);
+    expect(await badges(p)).toEqual([
+      'p: claim mini, branch ⎇, count 1/2, date 2026-12-30',
+      'k1: assigned studio, blocked design, rejected rejected, child ⤴, date 2026-12-29',
+      'd3: date 2026-12-02',
+      'k2: child ⤴, date 2026-12-28',
+      'n2: date 2026-12-20',
+      'n1: date 2026-12-01',
+    ]);
+    expect(await store(p, ['places'])).toEqual([[
+      'p\tactive\tWIP\tThe parent\tmini\t',
+      'k1\tqueued\tQueued\tKid one\t\tp',
+      'd3\tdone\tDone\tLanded last\t\t',
+      'k2\tdone\tDone\tKid two\t\tp',
+      'n2\tinbox\tInbox\tNewer\t\t',
+      'n1\tinbox\tInbox\tOlder\t\t',
+    ].join('\n')]);
+  });
+
+  // Each word typed is in a card's title or slug, any case; the tabs of the columns on screen are
+  // marked.
+  it('the filter keeps the cards that hold each word; the tabs on screen are marked', async () => {
+    const p = await loadPage(page(true), { sources: served({ paths: branch('h1', marked), reads: [] }) });
+    await settle(p);
+    const type = (text) => p.evaluate((t) => {
+      const box = document.getElementById('filter');
+      box.value = t;
+      box.dispatchEvent(new Event('input'));
+    }, text);
+    await type('KID');
+    await settle(p);
+    expect(await shown(p)).toEqual(['c-active: ', 'c-queued: Kid one', 'c-done: Kid two', 'c-inbox: ']);
+    await type('kid  k2');
+    await settle(p);
+    expect(await shown(p)).toEqual(['c-active: ', 'c-queued: ', 'c-done: Kid two', 'c-inbox: ']);
+    await type('');
+    await settle(p);
+    expect(await shown(p)).toEqual(['c-active: The parent (parent)', 'c-queued: Kid one', 'c-done: Landed last, Kid two', 'c-inbox: Newer, Older']);
+    expect(await p.evaluate(() => document.querySelector('#tabs a[href="#c-active"]').classList.contains('on'))).toBe(true);
   });
 });

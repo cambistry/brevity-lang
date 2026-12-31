@@ -2,7 +2,8 @@ import { compileTree, functionIn, printContract } from '../helpers.js';
 import { show } from '../../../src/type_enc.js';
 
 // A call standing where one value belongs is read as its one value, in its type (an `as`,
-// src/as_check.js): given to a List or Text function, or as a tuple's slot. The function its
+// src/as_check.js): given to a List or Text function, as a tuple's slot, or as what a field is
+// read from. The function its
 // callee names is the actor's own, a local, a capture or a param holding one, alike; a call on an
 // instance left where it's written (a short-circuit's right operand) too. A read of another
 // program's comes as its type's tag (`replyAs`), no `as` of its own.
@@ -36,6 +37,12 @@ describe('a call standing as one value', () => {
       b = false or List.size(k.xs()) == 3
       return b
     }
+    term Named(name: Text)
+    named = (t Text) : Named -> Named(name: t)
+    @field = (t Text) -> {
+      local = (u Text) : Named -> Named(name: u)
+      return named(t).name, local(t).name
+    }
   `);
   const calls = (node, out = [], seen = new Set()) => {
     if (!node || typeof node !== 'object' || seen.has(node)) return out;
@@ -59,6 +66,10 @@ describe('a call standing as one value', () => {
 
   it("on an instance, in a short-circuit's right operand", () => {
     expect(calls(functionIn(tree, '@right').body)).toEqual(['xs() as List[Integer] {"l":"Integer"}']);
+  });
+
+  it("as what a field is read from: an own function's, a local's", () => {
+    expect(calls(functionIn(tree, '@field').body).map(c => c.split(' {')[0])).toEqual(['named() as Named', 'local() as Named']);
   });
 });
 
