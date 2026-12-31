@@ -143,13 +143,14 @@ describe("a call of another program's", () => {
 
 describe("a builtin's call", () => {
   const tree = compileTree(`
-    @go = (t Text) -> {
-      return Integer(3)
+    @go = (b Blob) -> {
+      return Blob(b)
     }
   `);
 
+  // A scalar's constructor is the value it makes (front/core_types/scalar_constructor), no call.
   it('is no message: it has no address', () => {
-    expect(callsIn(functionIn(tree, '@go').body)).toEqual(['Integer(), args tagged "Integer"']);
+    expect(callsIn(functionIn(tree, '@go').body)).toEqual(['Blob(), args tagged "Blob"']);
   });
 });
 

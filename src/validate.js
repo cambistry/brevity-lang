@@ -951,6 +951,49 @@ function decode(p) {
   return p;
 }
 
+// A builtin scalar type's name, called (`Text(n)`, `Decimal(n)`), is a value constructor: it takes
+// what always converts. A value of its own type is itself; a Text of any scalar is the Text its
+// interpolation gives (`"#{n}"`); a Decimal or a Float of an Integer is Math's conversion of it.
+// Any other is refused, naming what converts it: that can fail (`"abc"`) or lose something (`2.75`).
+const SCALAR_CTORS = new Set(['Integer', 'Text', 'Decimal', 'Float', 'Boolean']);
+const TAKES = { Integer: 'an Integer only', Decimal: 'a Decimal or an Integer', Float: 'a Float or an Integer', Boolean: 'a Boolean only' };
+const CONVERTED_BY = { Integer: 'Math.to_integer', Decimal: 'Math.to_decimal', Float: 'Math.to_float' };
+function lowerScalarConstructions(ast) {
+  // What the call is: the node in its place, typed.
+  const made = (n, node, ty) => typed({ ...node, ...(n.loc && { loc: n.loc }) }, ty);
+  const lower = (n) => {
+    const name = n.callee.name;
+    const line = n.loc?.line ? ` (line ${n.loc.line})` : '';
+    const arg = n.args?.length === 1 ? n.args[0] : null;
+    if (!arg || arg.type === 'NamedArgsBag' || arg.type === 'SpreadExpr' || arg.spread) throw new Error(`'${name}(…)' makes a ${name} of one value${line}`);
+    const t = arg.ty;
+    if (t === name) return arg;
+    if (name === 'Text' && t !== undefined && encMembers(t).every(m => SCALAR_CTORS.has(m))) {
+      return made(n, { type: 'InterpolatedString', parts: [{ kind: 'expr', expr: arg }] }, 'Text');
+    }
+    if ((name === 'Decimal' || name === 'Float') && t === 'Integer') {
+      return made(n, { type: 'MathMethodExpr', method: name === 'Decimal' ? 'to_decimal' : 'to_float', args: [arg] }, name);
+    }
+    const given = t === undefined ? 'this value' : shown(t);
+    if (name === 'Text') throw new Error(`'Text(…)' makes a Text of a scalar, and ${given} is none${line}`);
+    const by = CONVERTED_BY[name];
+    throw new Error(`'${name}(…)' makes ${/^[AEIOU]/.test(name) ? 'an' : 'a'} ${name} of ${TAKES[name]}: ${given} may not convert, or may lose something${line}${by ? `. Convert it with '${by}(…)'` : ''}`);
+  };
+  const isCtor = (n) => n?.type === 'FunctionCallExpr' && n.callee?.type === 'Identifier' && !n.callee.binding?.decl && SCALAR_CTORS.has(n.callee.name);
+  // Inner calls first (\`Text(Integer(x))\`), each replaced in its place.
+  const seen = new WeakSet();
+  const walk = (n) => {
+    if (!n || typeof n !== 'object' || seen.has(n)) return;
+    seen.add(n);
+    for (const [k, v] of Object.entries(n)) {
+      if (k === 'loc' || !v || typeof v !== 'object') continue;
+      walk(v);
+      if (isCtor(v)) n[k] = lower(v);
+    }
+  };
+  walk(ast.actors);
+}
+
 // A bind takes one value: one of a tuple written for it is its one positional
 // (notes/tuple-is-no-type-2026-12-23.md). A named value written there is made and abandoned,
 // and several positionals are several values: each is refused. A tuple is held by `...t = …`.
@@ -1721,6 +1764,7 @@ function validateProgram(ast, options = {}) {
   typeFileActorBindings(ast);
   const untyped = typeProgram(ast, remotesParsed, options.remotes);
   retypeFnValues();
+  lowerScalarConstructions(ast);
   refuseTupleSlots(ast);
   spreadTupleArgs(ast);
   checkConditions(ast);
