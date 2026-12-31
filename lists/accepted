@@ -34,3 +34,9 @@ a-file-or-class-name-with-no-star-can-be-written
 fix-a-file-binding-written-in-an-if-block-is-refused
 an-event-handler-can-t-write-a-public-cell
 an-element-bound-as-element-is-refused
+plover-callback-on-rust-times-out-under-the-full-run
+parking-a-resumed-ticket-can-t-push-its-rebased-branch
+fix-a-station-s-name-changes-with-the-network
+the-board-s-escaped-check-reads-its-configured-remote
+the-bv-board-s-print-ends-1-when-it-can-t-read
+the-js-board-keeps-its-column-and-scroll-on-a-refresh
