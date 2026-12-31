@@ -1,5 +1,6 @@
 ---
 created: 2026-12-08
+blocked: design
 ---
 # Fix: a reply isn't inferred through a dependency's call, nor from a lambda's last local
 
