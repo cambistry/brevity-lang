@@ -1,5 +1,6 @@
 ---
 created: 2026-12-17
+commit: https://github.com/cambistry/brevity-lang/commit/c95f6d720187c016c97f3219c63384ee1648d9af
 ---
 # Fix: a chained call on an actor's reply at file level fails at load in the browser
 
