@@ -1,6 +1,5 @@
 erlang-doesn-t-read-a-function-value-s-own-type
 rust-doesn-t-read-a-function-value-s-own-type
 a-rest-param-s-profile-in-a-function-tag
-every-name-and-call-has-its-type-the-rest
 a-value-that-doesn-t-fit-is-refused-as-it-compiles
 a-write-is-allowed-or-refused-alike-wherever-it-is
