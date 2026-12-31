@@ -3,3 +3,4 @@ the-test-harness-ends-and-caches-truly
 a-function-value-reaches-the-function-it-names
 a-dynamic-value-is-read-by-what-it-is
 a-held-actor-is-reached-wherever-it-is-held
+plover-callback-on-rust-times-out-under-the-full-run
