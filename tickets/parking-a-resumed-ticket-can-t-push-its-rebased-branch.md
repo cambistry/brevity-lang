@@ -39,3 +39,22 @@ nothing, was the one to take.
 - `claim-work-offers-a-refresh-ahead-of-resume-and-queued`
 
 Each holds its own history. Title before the merge: _Fix: parking a resumed ticket can't push its rebased branch_.
+
+## Done
+
+On `t/the-ticket-scripts-do-what-work-md-says`, commit 3d22c55c8.
+
+- `kanban/claim.mjs` `park` (behind `block` and `after`): the push is `--force-with-lease`, as
+  `kanban/branch.mjs`'s `pushBranch` is.
+- `work()` in work.md's order: land; resume; the unblock lines (this station's Active tickets that wait),
+  then Queued's top that waits on nothing; a refresh only when there's none of those. The unblock lines its
+  comment named weren't given at all; they are. The comment says the order.
+- Tests, `kanban/__tests__/claim.test.js`:
+  - "a ticket whose branch was rebased since it was pushed is set aside, its branch on origin replaced":
+    parked (`block x paused`), unblocked and claimed again, its commit amended, blocked again. Without the
+    fix it fails: `Command failed: git … push -q -u origin t/x`.
+  - "a ticket in Queued that waits on nothing before a refresh, the refresh once Queued has none".
+  - "no refresh while a ticket is Accepted" keeps its point with Queued empty (it gave `refresh w` with a
+    ticket in Queued, which the order puts first).
+
+Board 350 passed.
