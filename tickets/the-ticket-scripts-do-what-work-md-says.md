@@ -1,6 +1,7 @@
 ---
 created: 2026-12-29
 children: parking-a-resumed-ticket-can-t-push-its-rebased-branch, merge-trouble-isn-t-blocked, fix-a-station-s-name-changes-with-the-network
+branch: t/the-ticket-scripts-do-what-work-md-says
 ---
 # The ticket scripts should do what work.md says
 
