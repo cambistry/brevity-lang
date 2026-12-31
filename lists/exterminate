@@ -6,7 +6,6 @@ fix-a-pointer-cell-to-a-public-class-is-refused-as-a-value
 fix-rust-an-actor-cell-in-a-class-s-function-narrowed-to-its-class-doesn-t-build
 fix-rust-repointing-a-class-s-union-cell-holding-an-actor-then-reading-it-doesn-t-build
 an-actor-literal-is-a-value-anywhere
-the-board-reads-and-shows-what-is-there
 fix-a-ticket-set-to-won-t-do-keeps-its-branch-after-its-branch-is-deleted
 fix-a-remote-actor-bound-again-at-file-level-fails-its-calls
 fix-a-builtin-s-arg-that-is-a-call-given-a-lambda-fails-as-it-runs-on-js-and-erlang
@@ -40,7 +39,6 @@ fix-js-replies-a-value-catch-s-value-wrapped-in-a-list
 fix-a-local-function-s-name-rebound-is-unchecked
 the-reader-takes-an-unreduced-inner-ty
 an-actor-literal-after-an-arrow-in-a-local-function-an-arg-a-return-or-an-if-doesn-t-parse
-the-board-s-escaped-check-reads-its-configured-remote
 a-local-ref-cell-holding-a-lambda-written-calls-the-first-lambda
 an-actor-literal-reads-a-body-s-cell-live
 fix-a-cell-read-before-its-first-set-replies-differently-per-target
