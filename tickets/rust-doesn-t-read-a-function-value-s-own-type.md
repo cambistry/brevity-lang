@@ -116,3 +116,24 @@ typer's naming rule (`fnType`, src/typing.js); rust's address parser is a second
    (`x (Integer) = 4`, `p (Integer)`, `List[(Integer)]`, `(a (Integer | Text))`). It follows
    notes/wire-one-slot-tuple-2026-12-09.md (`(5)` is `5`), but no ticket asked it of source types.
    Asked before the work resumes.
+
+## Blocked (2026-12-31)
+
+The send-back's item 4 is asked before the work resumes: `(T)` reads as `T` (src/wire_types.js) in source
+types too, so `x (Integer) = 4`, `p (Integer)`, `List[(Integer)]` and `(a (Integer | Text))` compile, which
+`main` refuses. notes/wire-one-slot-tuple-2026-12-09.md settles it for wire values (`(5)` is `5`); no ticket
+asked it of a type written in source.
+
+- **A. A one-slot tuple type is its slot, in source as on the wire.** The four forms compile, each as its
+  `T`. One rule for values and types alike, as the note has it for values.
+- **B. Refused in source.** `(T)` written as a type is a parse or type error, as on `main`; the reduction
+  stays where the wire produces it (a reply's `ty`, `*(Integer)`'s spread). The branch keeps it out of
+  source types.
+- **C. A note first.** Undecided, the branch refuses as B, and a design ticket asks for the note.
+
+Lean: B. A one-slot type in source has no use a plain `T` hasn't, and a written `(Integer)` is likelier a
+slip than a choice; the wire rule is about values that arrive, not types a person writes.
+
+Items 1–3 (rust reading `elementsHeld`, an inner actor's function addresses, and a test of `...b` of
+`b *(Integer)`) don't wait on it, but the branch's change to `(T)` is under them, so the work resumes once
+this is settled.
