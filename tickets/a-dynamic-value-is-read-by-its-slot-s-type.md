@@ -306,3 +306,47 @@ At file level (`@own`, `idU(() -> 7)`) all three reply `re: ['Integer']`.
 2. A List literal's elements held by a declared reply's type too (`ret`: the lambda's own `%f`, its
    address unescaped).
 3. Both in `function_value_own_tag.test.js`, every target.
+
+## Done again (2026-12-31)
+
+Fixups of this child's commit on `t/a-dynamic-value-is-read-by-what-it-is` (ae55cba29), and of
+its erlang and rust siblings' (cf39f5823, 76442f132), where the address parse each fixes came in.
+
+1. **A lambda's tag in a class's function, on js and erlang.**
+   - js: each class's `_bvFnTys` held its own class's rows by a bare `#<:own:l>`, but the value is
+     the instance's address (`#<:~K2:1:own:l>`) and is read by the file's reply, not K2's. Every
+     class holds the program's rows, by class and path, and `_bvFnOwnTy` (preambles) reads an
+     address as rust's `bv_fn_own_ty` and erlang's `bv_fn_own_ty_` do.
+   - erlang: a forwarded call's reply (`return K2().own()`, lowered to `...asraw`) was tagged from
+     `forwardFields` with nothing to read, so a `fn` slot fell to its declared tag. The forward's
+     tags read the reply (`genTyBody`, program.js's `'Re'`): one value as itself, several from
+     their pair.
+2. **A List literal under a declared reply.** The reply's `as` wraps the literal (`AsExpr`), so no
+   slot reached it: a List written out under `as T` is held by `T` (`src/slot_tags.js` `slotOf`),
+   a declared reply's among them. `ret` is a List of the lambda's own `%f` on every target, its
+   address unescaped.
+3. **Found probing, fixed:** an instance of a class nested in a class (`#<:~Out:1:~In:1:own:l>`)
+   took the declared tag on all three runtimes, each parsing the first class of the address: each
+   reads the innermost. A forward of a value and a named one (`return ...K3().two()`) took the
+   declared tag on erlang.
+4. Tests: `ownClass`, `lamClass`, `ret`, `nested`, `twoFwd` in `function_value_own_tag.test.js`,
+   every target; front (`values/slot_tags`): a List held by a declared reply's type and an `as`'s.
+
+Each runtime still parses an address into its class and path itself: js's `_bvFnOwnTy`, erlang's
+`bv_fn_own_ty_` and rust's `bv_fn_own_ty`, three copies of one rule; the rows they read are the
+front end's (`fnValueTyRows`). The `replyAs` of a member call's function-typed reply is left: it
+doesn't change a tag here (tried and dropped).
+
+### Probed
+
+| Shape | js | erlang | rust | browser |
+|---|---|---|---|---|
+| `ownClass` | `['%f', { re: ['Integer'] }]` (was `%or`) | the same (was `%or`) | the same | the same |
+| `lamClass` | the same (was `%or`) | the same (was `%or`) | the same | the same |
+| `ret(3)` | `re: '#<:ret:@0:1>'`, a List of the lambda's `%f` (was escaped, Text) | the same (was Text) | the same (was Text) | the same |
+| `nested` (`Out` › `In`) | `['%f', { re: ['Integer'] }]` (was `%or`) | the same (was `%or`) | the same (was `%or`) | the same |
+| `...K3().two()`, `(l, k: 1)` | `[%f Integer, { k: Integer }]` | the same (was `%or`) | the same | — |
+| `...K().pos()` `(l, 2)`, `...K().nm()` `(a: l, k: 1)` | the lambda's own | the same | the same | — |
+| `[() -> 7, 3] as List[Integer \| () -> (Integer)]` | the lambda's own, `Integer` | the same | the same | — |
+| `function_value_own_tag.test.js` | pass | pass | pass | pass |
+| front `values/slot_tags` (33), its new case without the rule | pass; fails | | | |
