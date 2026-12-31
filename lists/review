@@ -8,9 +8,6 @@ a-file-or-class-name-with-no-star-can-be-written
 fix-a-file-binding-written-in-an-if-block-is-refused
 an-event-handler-can-t-write-a-public-cell
 fix-a-read-or-a-silent-call-on-an-actor-compiles-without-a-shape
-fix-a-coercion-s-interface-is-read-by-another-syntax-at-file-and-class-level
-a-grant-reaches-a-callee-known-by-value-or-by-its-document
-a-term-field-typed-a-list-of-a-shape-compiles
 parking-a-resumed-ticket-can-t-push-its-rebased-branch
 merge-trouble-isn-t-blocked
 fix-a-station-s-name-changes-with-the-network
