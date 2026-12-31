@@ -1,5 +1,6 @@
 ---
 created: 2026-12-29
+blocked: design
 ---
 # Fix: rust doesn't read a function value's own type
 
