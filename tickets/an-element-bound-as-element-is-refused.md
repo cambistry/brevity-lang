@@ -1,6 +1,5 @@
 ---
 created: 2026-12-27
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/an-element-bound-as-element-is-refused
 ---
 # Fix: an element bound as `Element` is refused at the page's boot
 
