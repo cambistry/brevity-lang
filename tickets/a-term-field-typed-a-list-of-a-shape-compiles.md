@@ -14,3 +14,21 @@ never checked. A List's element is one value; `List[(…)]` on a param, a cell o
 already refused, "takes elements of 2 values".
 
 Expect: the same refusal for a term's field.
+
+## Done
+
+On `t/a-send-is-checked-against-its-shape`, commit fa40d5aca.
+
+- `src/validate.js` `checkListElements` walks the file's terms (`ast.types`) as well as its actors, and reads a
+  field's type (`paramTypeEnc`) with the other written types.
+- Tests: `front/core_types/list_validation`, a named and a positional field.
+
+### Probed
+
+| Source | Before (71db049c5) | After |
+|---|---|---|
+| `term Q(xs: List[(Integer, Integer)])` | compiles | `'List[(Integer, Integer)]' takes elements of 2 values, and a List's element is one value` |
+| `term Q(List[(Integer, k: Text)])` | compiles | `'List[(Integer, k: Text)]' takes elements of 2 values, …` |
+| `term Q(xs: List[Integer])`, `Q(xs: [1])` | — | compiles |
+
+Front 6010, js 5106 passed.
