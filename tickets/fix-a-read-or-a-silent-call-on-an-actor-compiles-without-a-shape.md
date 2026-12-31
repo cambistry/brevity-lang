@@ -56,3 +56,37 @@ Tests: a `front` test of the refusal; the wrapped tests passing.
 - `fix-a-star-param-isn-t-checked-where-it-s-given`
 
 Each holds its own history. Title before the merge: _Fix: a read or a silent call on an Actor compiles without a shape_.
+
+## Done
+
+On `t/a-send-is-checked-against-its-shape`, commit 874f0eb81.
+
+- `src/typing.js` `field`: the receiver is read as `dotCall`'s is (its in-place claim, a shape's class, its
+  type). On an `Actor`, a read or a silent call with no shape, document or coercion is refused by
+  `shapeless`, as a call is (`Cannot read 'count': …`, `Cannot call 'ping.': …`); on `Anything`, a silent
+  call is. A coerced read is typed by its shape's reply.
+- A field of `Anything` read bare (`a.k`) is left as it is: it's a term's field, and the reply matrix
+  (`front/types/reply_shapes.js`, `types/reply_reads`) reads it by value. Refusing it broke that row in every
+  place.
+- `src/validate.js`, the construction's `*` param check: the arg's class comes from its type, so an inline
+  construction (`R(Box())`) is checked too. An arg typed `Actor` or `Anything` is refused: `Cannot call 'zap'
+  on 'a', given to 'R' as 'inner': it is Actor, which gives no ops to send. Coerce it to a shape with 'as'`.
+- Tests: `front/types/a_send_needs_a_shape` (each refusal, the coerced reads' types) and
+  `types/a_send_needs_a_shape` (the coerced reads, every target).
+
+### Probed
+
+| Source | Before (the ticket's) | After |
+|---|---|---|
+| `@read = (a Actor) -> { return a.n }` | compiles | `Cannot read 'n': 'a' is Actor, …` |
+| `@silent. = (a Actor) -> { a.ping. }` | compiles | `Cannot call 'ping.': 'a' is Actor, …` |
+| `return (a as @Box).n` | — | compiles, `Integer` |
+| `x = a as { n () -> (Integer) }; return x.n` | — | compiles, `Integer` |
+| `r = R(Box())`, Box lacking `zap` | compiles | `'R' requires '@zap' on ref param 'inner', but 'Box' does not have it` |
+| `r = R(a)`, `a Actor` | — | `Cannot call 'zap' on 'a', given to 'R' as 'inner': …` |
+
+Front 5997, js 5103 passed.
+
+The `@`-entry shape literal (`a as { @n () -> (Integer) }`) parses in a class body and not in a function's:
+`Unrecognized interface entry '@ n () -> (Integer)'`, the subject of
+`fix-a-coercion-s-interface-is-read-by-another-syntax-at-file-and-class-level`.
