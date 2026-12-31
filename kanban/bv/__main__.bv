@@ -1599,7 +1599,7 @@ renameKey! = (k Text) -> {
   if k == "enter" {
     from = renaming
     renaming <- ""
-    to Text = Tickets.slug_of(newSlug)
+    to = Tickets.slug_of(newSlug)
     rename!(from, to)
   }
   else if k == "esc" or k == "ctrl-c" { renaming <- "" }
