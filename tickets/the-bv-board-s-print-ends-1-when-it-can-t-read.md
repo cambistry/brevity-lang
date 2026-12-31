@@ -1,5 +1,6 @@
 ---
 created: 2026-12-02
+commit: https://github.com/cambistry/brevity-lang/commit/85df56b201c72ab03ab6ac04056477c689467333
 ---
 # Fix: the bv board's `--print` never ends on a failed read, and crashes on an empty `.kanban`
 
