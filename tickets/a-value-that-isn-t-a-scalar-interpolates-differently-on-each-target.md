@@ -1,5 +1,6 @@
 ---
 created: 2026-12-17
+blocked: design
 ---
 # Fix: a value that isn't a scalar interpolates differently on each target
 
