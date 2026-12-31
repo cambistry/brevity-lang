@@ -1,6 +1,5 @@
 ---
 created: 2026-12-02
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/fix-a-station-s-name-changes-with-the-network
 ---
 # Fix: a station's name changes with the network it's on
 
