@@ -20,3 +20,4 @@ github-frontmatter-should-be-kept-in-wip
 a-held-actor-isn-t-asked-for-the-type-wanted
 two-function-values-share-an-address-or-have-none
 a-body-s-cell-written-by-a-function-it-passes-fails-in-two-places
+a-subscription-to-a-local-closure-is-not-replayed-when-a-cell-it-reads-changes
