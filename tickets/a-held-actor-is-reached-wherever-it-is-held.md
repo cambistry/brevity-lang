@@ -32,3 +32,12 @@ decided in each codegen from the AST shape: js `isSendCode` and `awaitSendValue`
 (src/codegen/javascript/expressions.js), rust `instancePackedReplies`, erlang `packedReplies`. That child's
 Cause put it in the front end (`to`); notes/codegen-decides-nothing-2026-12-22.md. It is lowered to the front
 end, every target reading it, before this parent lands.
+
+Done (2026-12-31), folded into child 5's commit (`an-instance-made-in-a-class-s-handler-and-replied-out-answers-wrongly`):
+the front end marks a member call whose receiver is a member call with an address (src/call_to.js
+`lowerMember`: `to.reply`, contracted on `Address`, its printer and front test in
+`functions/call_to.front.test.js`). js (`awaitSendValue`), erlang (`bv_object_one`) and rust (an instance's
+receiver, a typed bind of the call) read `to.reply` in place of the receiver's AST shape and js's
+`isSendCode`. Each target still takes the one value from its own reply's form: rust's `instancePackedReplies`
+says whether its code gives the reply packed. Across js's whole suite every receiver so marked was a send
+(logged: `childSend` ×2, a dependency's `send` ×1), so js awaits it always.
