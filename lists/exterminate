@@ -1,3 +1,6 @@
+fix-an-element-typed-reply-or-list-of-element-isn-t-taken-as-an-html-element
+fix-a-handler-s-local-function-granted-a-file-cell-from-a-lambda-fails
+fix-a-class-s-own-cell-granted-to-a-function-fails
 fix-a-local-writer-replied-as-a-value-goes-out-with-no-address-on-js-and-erlang
 fix-a-lambda-calling-a-writer-through-a-value-is-tagged-as-writing-nothing
 fix-erlang-a-class-s-function-destructuring-a-file-level-tuple-binding-doesn-t-build
