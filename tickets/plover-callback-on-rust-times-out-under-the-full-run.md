@@ -40,3 +40,32 @@ Expect: it passes in every run, the actor's start no part of the test's time.
 - Its three `n` messages reach `/model/m` while the body waits on `/model/p`'s `folder`. So check for
   a second cause than the actor's start: a race in rust's held messages (`bv_held`) that load
   exposes. Time the spawn and the first reply under load; a race is fixed in rust's wait.
+
+## Done
+
+- **What the first rust send waits on:** a binary new to the system is scanned as it first runs
+  (macOS): ~120 ms idle, seconds under load. Each suite deletes its `.wire-build`, so every actor's
+  binary was copied in anew from the rust cache, and the first send to each paid the scan. Measured
+  on `callback`'s app: 200 ms a send that makes an actor; 3–5 ms with the binaries already run. A
+  kept binary is put in place as a link to its kept entry (wire/kept_builds.mjs `place`), a copy
+  only where it can't be: every root's binary is the one file, already run. A test of it:
+  `__tests__/wire/build/build.test.js`, another root's kept binary the same file as the first's.
+- **The race in rust's wait** (from `rust-opre-body-test-times-out-inside-the-suite`): a rust
+  actor is ready to the host at its body's first wait, so requests reach it while its body runs.
+  Its wait for an actor it makes (`await_new_response_in`, src/codegen/rust/program.js) took any
+  message of the id it awaited, a request too: a request's id is its sender's. The board's
+  `tickets.bv` sends `$new` to Dir with id 2, as `board.bv`'s `$sub` to its `changes` is; when the
+  `$sub` came first, `tickets` was held as nothing, every call on it went to `""` (`:names`,
+  `:[alpha.md]`), and the print never ended: the green board run of 2026-12-30 that hung for 9
+  hours. It takes only a reply, as js's and erlang's waits do. A test of it on every target:
+  `__tests__/classes/body_waits_on_new.test.js`.
+- No test's timeout raised.
+
+### Probed
+
+| Check | Before | After |
+|---|---|---|
+| `callback` app on rust, `.wire-build` removed, `go`, `goArg`, `goHandler` | 393, 198, 196 ms | 5, 2, 2 ms (once each kept entry has run) |
+| a binary's first run: clone / copy / link of a kept one | 116–161 / 117 / — ms | link 6 ms |
+| board print, js, erlang and rust in turn, hosts kept open, 8 CPU-bound processes beside | hung within 2 tries of 36 (`tickets.bv` to `:names`) | 216 runs, none hung |
+| `body_waits_on_new` on rust without the fix | — | fails: `$sub` to `:n` |
