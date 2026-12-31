@@ -1,3 +1,4 @@
+fix-a-used-file-s-term-named-bare-passes-the-type-check-and-fails-untyped
 fix-a-class-s-hole-reading-the-file-s-cell-reads-it-once
 fix-a-hole-in-an-over-lambda-gives-names-both-a-hole-and-a-function
 fix-a-hole-reading-a-param-says-the-param-is-not-defined
