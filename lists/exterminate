@@ -62,7 +62,6 @@ a-bare-method-on-a-text-local-and-prepend-in-an-expression-give-internal-errors
 an-event-handler-can-t-write-a-public-cell
 erlang-a-new-carrying-non-ascii-text-arrives-mangled
 js-a-main-of-only-use-lines-builds-no-actor
-js-text-of-an-integer-compiles-and-throws-at-runtime
 rust-a-text-if-of-a-literal-beside-a-recursive-call-s-concat-doesn-t-build
 a-grouped-value-replied-with-an-operator-after-it-doesn-t-parse
 a-list-spreads-into-tuple-slots
