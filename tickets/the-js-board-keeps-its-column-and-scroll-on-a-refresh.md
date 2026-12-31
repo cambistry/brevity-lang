@@ -1,6 +1,5 @@
 ---
 created: 2026-12-27
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/the-js-board-keeps-its-column-and-scroll-on-a-refresh
 ---
 # Fix: the JS board loses its column and scroll on a refresh
 
