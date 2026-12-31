@@ -1,5 +1,6 @@
 ---
 created: 2026-12-27
+after: a-subscription-to-a-local-closure-is-not-replayed-when-a-cell-it-reads-changes
 ---
 # Fix: a live text refuses `#{ }`; its fixed parts should be read where it's made
 
