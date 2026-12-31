@@ -522,14 +522,16 @@ const commitUrl = (commit) => {
   return `${repo}/commit/${sha}`;
 };
 
-// A ticket's branch, t/<slug>, compared with main on github.com: its work while in Review.
-const branchUrl = (slug) => {
-  const repo = repoUrl();
-  return repo ? `${repo}/compare/main...t/${slug}` : null;
-};
-
 // A ticket's text with \`commit: <url>\` in its front matter, in place of any it held.
 const withCommit = (text, url) => withFront(text, 'commit', url);
+
+// A ticket's text with \`branch: t/<slug>\` in its front matter, its branch on origin, in place
+// of any it held; a \`commit:\` comparing a branch with main goes with it.
+const withBranch = (text, slug) => {
+  const commit = frontOf(text).commit ?? '';
+  const held = commit.includes('/compare/') ? withFront(text, 'commit', null) : text;
+  return withFront(held, 'branch', `t/${slug}`);
+};
 
 // The landing's `commit` noted in each of `slugs`' tickets: its link in the front matter, the
 // newest landing's, and the open rejection answered by it, as `<commit> (<slug>)`
@@ -540,21 +542,23 @@ function noteCommit(slugs, slug, commit, touched) {
     const file = path.join(TICKETS, `${s}.md`);
     if (!fs.existsSync(file)) continue;
     const text = fs.readFileSync(file, 'utf8');
-    const answered = answerRejections(url ? withCommit(text, url) : text, `${commit} (${slug})`);
+    const landed = withFront(url ? withCommit(text, url) : text, 'branch', null);
+    const answered = answerRejections(landed, `${commit} (${slug})`);
     if (answered !== text) { fs.writeFileSync(file, answered); touched.add(`tickets/${s}.md`); }
   }
 }
 
-// The link to `slug`'s branch in the front matter of each of `slugs`' tickets, in place of any
-// it held, until a landing replaces it (noteCommit). Each file it changes is added to `touched`.
+// `slug`'s branch, `branch: t/<slug>`, in the front matter of each of `slugs`' tickets, in place
+// of any it held, when origin has it: until a landing replaces it (noteCommit) or the branch
+// goes. A ticket with no branch of its own (a child, its work on its parent's) gets none. Each
+// file it changes is added to `touched`.
 function noteBranch(slugs, slug, touched) {
-  const url = branchUrl(slug);
-  if (!url) return;
+  if (!hasOrigin() || !git('ls-remote', '--heads', 'origin', `refs/heads/t/${slug}`)) return;
   for (const s of slugs) {
     const file = path.join(TICKETS, `${s}.md`);
     if (!fs.existsSync(file)) continue;
     const text = fs.readFileSync(file, 'utf8');
-    const linked = withCommit(text, url);
+    const linked = withBranch(text, slug);
     if (linked !== text) { fs.writeFileSync(file, linked); touched.add(`tickets/${s}.md`); }
   }
 }
@@ -574,7 +578,7 @@ export function setBlocked(slug, reason, { drop = false } = {}) {
     pull();
     const touched = new Set();
     setFront([slug], 'blocked', reason, touched);
-    if (parked) noteBranch([slug], slug, touched);
+    noteParked(parked, slug, touched);
     if (reason) setAside(slug, touched);
     for (const p of settleChildren()) touched.add(p);
     if (!touched.size) return;
@@ -595,8 +599,9 @@ function setAside(slug, touched) {
 
 // A ticket in WIP's branch, set aside with it, when this station works it in
 // `.worktrees/<slug>`: with commits on it beyond `main`, pushed to origin and the worktree
-// kept (true: its link goes in the ticket); with none, or `drop`, the worktree and branch
-// removed. Uncommitted work in the worktree stops it.
+// kept ('kept': its \`branch:\` goes in the ticket); with none, or `drop`, the worktree and
+// branch removed, here and on origin ('dropped': its \`branch:\` goes). Uncommitted work in the
+// worktree stops it.
 function park(slug, { drop = false } = {}) {
   if (!readList('active').includes(slug)) return false;
   const wt = path.join(CHECKOUT, '.worktrees', slug);
@@ -609,14 +614,51 @@ function park(slug, { drop = false } = {}) {
     if (dirty) throw new Error(`kanban: ${slug}'s worktree has work not committed; commit it (WIP: ${slug}) or discard it first`);
   }
   const ahead = Number(local('rev-list', '--count', `main..${branch}`));
+  const origin = local('remote').split('\n').includes('origin');
   if (ahead > 0 && !drop) {
-    if (local('remote').split('\n').includes('origin')) local('push', '-q', '-u', 'origin', branch);
-    return true;
+    if (origin) local('push', '-q', '-u', 'origin', branch);
+    return 'kept';
   }
   if (fs.existsSync(wt)) local('worktree', 'remove', '--force', wt);
   local('branch', '-q', '-D', branch);
   has('config', '--remove-section', `branch.${branch}`);
-  return false;
+  if (origin && local('ls-remote', '--heads', 'origin', `refs/heads/${branch}`)) local('push', '-q', 'origin', '--delete', branch);
+  return 'dropped';
+}
+
+// The ticket's branch as \`park\` left it, in its front matter: kept, \`branch:\`; dropped, none.
+function noteParked(parked, slug, touched) {
+  if (parked === 'kept') noteBranch([slug], slug, touched);
+  if (parked === 'dropped') setFront([slug], 'branch', null, touched);
+}
+
+// Work on \`slug\` begun on this station: its branch, t/<slug>, in \`.worktrees/<slug>\` of the
+// checkout (as it is; else made from origin's, another station's; else from \`main\`), its
+// \`node_modules\` linked, pushed to origin, and \`branch: t/<slug>\` in its front matter. The
+// worktree's path is returned.
+export function begin(slug) {
+  pull();
+  if (!fs.existsSync(ticketFile(slug))) throw new Error(`kanban: no ticket ${slug}`);
+  const wt = path.join(CHECKOUT, '.worktrees', slug);
+  const branch = `t/${slug}`;
+  const local = (...args) => execFileSync('git', ['-C', CHECKOUT, ...args], { stdio: ['ignore', 'pipe', 'pipe'] }).toString().trim();
+  const has = (...args) => { try { local(...args); return true; } catch { return false; } };
+  const origin = local('remote').split('\n').includes('origin');
+  if (!fs.existsSync(wt)) {
+    const pushed = origin && has('fetch', '-q', 'origin', `+refs/heads/${branch}:refs/remotes/origin/${branch}`);
+    if (has('rev-parse', '--verify', '-q', `refs/heads/${branch}`)) local('worktree', 'add', '-q', wt, branch);
+    else local('worktree', 'add', '-q', '-b', branch, wt, pushed ? `origin/${branch}` : 'main');
+    if (fs.existsSync(path.join(CHECKOUT, 'node_modules'))) fs.symlinkSync('../../node_modules', path.join(wt, 'node_modules'));
+  }
+  if (origin) local('push', '-q', '-u', 'origin', branch);
+  for (let i = 0; i < TRIES; i++) {
+    pull();
+    const touched = new Set();
+    noteBranch([slug], slug, touched);
+    if (!touched.size) return wt;
+    if (commitAndPush(`begin: ${slug}`, [...touched])) return wt;
+  }
+  throw new Error(`kanban: could not push ${slug}'s branch after ${TRIES} tries`);
 }
 
 // A ticket assigned to a station, named in full or by its handle among the stations known (those
@@ -660,7 +702,7 @@ export function setAfter(slug, deps, { drop = false } = {}) {
     const held = afterOf(frontOfSlug(slug));
     const touched = new Set();
     setFront([slug], 'after', [...held, ...deps.filter(d => !held.includes(d))].join(', '), touched);
-    if (parked) noteBranch([slug], slug, touched);
+    noteParked(parked, slug, touched);
     setAside(slug, touched);
     for (const p of settleChildren()) touched.add(p);
     if (!touched.size) return;
@@ -784,7 +826,8 @@ if (MAIN) {
     } else if (cmd === 'claim' && slug) {
       const r = claim(slug);
       if (!r.ok) { console.error(r.waits ? `kanban: ${slug} ${r.waits}` : r.assigned ? `kanban: ${slug} is assigned to ${r.assigned}` : `kanban: ${slug} is claimed by ${r.by}`); process.exit(2); }
-    } else if (cmd === 'touch' && slug) touch(slug);
+    } else if (cmd === 'begin' && slug) console.log(begin(slug));
+    else if (cmd === 'touch' && slug) touch(slug);
     else if (cmd === 'release' && slug) release(slug);
     else if (cmd === 'block' && slug) setBlocked(slug, rest.find(a => !a.startsWith('--')) ?? 'design', { drop: rest.includes('--drop') });
     else if (cmd === 'unblock' && slug) setBlocked(slug, null);
@@ -805,7 +848,7 @@ if (MAIN) {
         if (c) console.log(`${s}  ${c.station}${c.agent ? ' (agent)' : ''}${c.work ? ` to ${c.work}` : ''}  since ${c.since}  last ${c.last}`);
       }
     } else {
-      console.error('usage: claim.mjs next | claim <slug> | land <slug> | refresh <slug> | work | touch <slug> | release <slug> | block <slug> [design|paused] [--drop] | unblock <slug> | after <slug> <dep>… [--drop] | assign <slug> <station>|- | review <slug> [--commit <c>] [--answers <slug>…] | landed <slug> --commit <c> [--answers <slug>…] | children <slug> <child>… | accepted | list');
+      console.error('usage: claim.mjs next | claim <slug> | begin <slug> | land <slug> | refresh <slug> | work | touch <slug> | release <slug> | block <slug> [design|paused] [--drop] | unblock <slug> | after <slug> <dep>… [--drop] | assign <slug> <station>|- | review <slug> [--commit <c>] [--answers <slug>…] | landed <slug> --commit <c> [--answers <slug>…] | children <slug> <child>… | accepted | list');
       process.exit(64);
     }
   } catch (e) {

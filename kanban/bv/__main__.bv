@@ -38,13 +38,14 @@ the keys are doing.
 width *Integer = 80
 height *Integer = 24
 board *List[Board::Column] = []
-\ Each ticket shown so far, by its slug, and its title ("" when it has no file), date, commit,
+\ Each ticket shown so far, by its slug, and its title ("" when it has no file), date, commit, branch,
 \ why it's blocked, what it waits on, the station it's assigned to and its children at the same
 \ place: the tickets in the columns' windows as each is read (Tickets.shown).
 slugs *List[Text] = []
 titles *List[Text] = []
 createds *List[Text] = []
 commits *List[Text] = []
+branchNames *List[Text] = []
 blockeds *List[Text] = []
 afters *List[Text] = []
 assigneds *List[Text] = []
@@ -502,9 +503,28 @@ createdOf = (slug Text) -> {
   i = List.index_of(slugs, slug)
   if (i < 0) "" else List.at(createds, i) as Text
 }
-commitOf = (slug Text) -> {
+\ A ticket's work on github.com: its branch compared with main while it has one on origin, else
+\ its landing commit's page; "" for neither, or a branch outside a repository on github.com.
+linkOf = (slug Text) -> {
   i = List.index_of(slugs, slug)
-  if (i < 0) "" else List.at(commits, i) as Text
+  branch Text = if (i < 0) "" else List.at(branchNames, i) as Text
+  commit Text = if (i < 0) "" else List.at(commits, i) as Text
+  if (branch == "") commit else if (repo == "") "" else "#{repo}/compare/main...#{branch}"
+}
+
+------------------------------------------------------------------------
+The repository's page on github.com, its owner and repository those of
+the checkout's `origin` as configured (as kanban/claim.mjs reads it);
+"" when origin isn't on github.com.
+------------------------------------------------------------------------
+repo *Text = ""
+repoOf! = () : Text -> {
+  :code, :out, :err = Git.run!(dir: "#{folder}/..", args: ["config", "--get", "remote.origin.url"])
+  c Integer = code
+  url Text = Text.trim(out)
+  path Text = Text.after(url, /github\.com[:\/]/)
+  bare Text = Text.trim_end(Text.before("#{path}\n", /(\.git)?\/?\n/))
+  if (c == 0 and path != "" and bare != "") "https://github.com/#{bare}" else ""
 }
 
 ------------------------------------------------------------------------
@@ -916,8 +936,8 @@ keysLine = () -> {
   } else if filter != "" {
     dim(fit("filter \"#{filter}\"  / change  esc clear  arrows move  space grab  enter view  e edit  d delete  q quit", width))
   } else {
-    \ `g` only for a ticket with a commit to open.
-    hub = if (commitOf(selected) == "") "" else "g github  "
+    \ `g` only for a ticket with work to open.
+    hub = if (linkOf(selected) == "") "" else "g github  "
     dim(fit("arrows move  space grab  m move to  j jump to  enter view  / filter  f #{if (split) "full" else "split"}  e edit  s rename  d delete  b block  a assign  z after  x children  u under  p parent  c/C copy slug/title  #{hub}n new  r reload  q quit", width))
   }
 }
@@ -1004,7 +1024,7 @@ paintPeek! = {
     if (at < count) List.at(lines, at) as Text else fit("", width)
   }
   more = if (count > space) "#{peekTop + 1}-#{Math.min(count, peekTop + space)}/#{count}  " else ""
-  hub = if (commitOf(peeking) == "") "" else "g github  "
+  hub = if (linkOf(peeking) == "") "" else "g github  "
   ci = List.index_of(claimSlugs, peeking)
   claim = if (ci < 0) "" else "  ·  #{List.at(claimLines, ci)}#{stateLine(peeking)}"
   fronted List[Text] = List.map(front) (l Text) -> { "\u{1b}[2m#{fit(" #{l}", width)}\u{1b}[0m" }
@@ -1910,12 +1930,12 @@ copied! = (text Text, what Text) : Text -> {
 }
 
 ------------------------------------------------------------------------
-`g`: a ticket's work on github.com, in the browser: its branch in Review,
-its commit once landed. A ticket with no link in its front matter does
-nothing.
+`g`: a ticket's work on github.com, in the browser: its branch while it
+has one on origin, its commit once landed (linkOf). A ticket with
+neither in its front matter does nothing.
 ------------------------------------------------------------------------
 openCommit! = (slug Text) -> {
-  url = commitOf(slug)
+  url = linkOf(slug)
   if url != "" {
     :code, :err = Process.run!(command: "open '#{url}'", input: "")
     c Integer = code
@@ -2305,7 +2325,7 @@ refresh! = {
 
 ------------------------------------------------------------------------
 The tickets the board shows, as the model read them: each one's title,
-date and commit held by its slug; while there's a filter, its matches.
+date, commit and branch held by its slug; while there's a filter, its matches.
 ------------------------------------------------------------------------
 held! = (ts List[Tickets::Ticket]) -> {
   k *Integer = 0
@@ -2317,6 +2337,7 @@ held! = (ts List[Tickets::Ticket]) -> {
       titles <- List.append(titles, t.title)
       createds <- List.append(createds, t.created)
       commits <- List.append(commits, t.commit)
+      branchNames <- List.append(branchNames, t.branch)
       blockeds <- List.append(blockeds, t.blocked)
       afters <- List.append(afters, t.after)
       assigneds <- List.append(assigneds, t.assigned)
@@ -2326,6 +2347,7 @@ held! = (ts List[Tickets::Ticket]) -> {
       titles <- List.concat(List.append(List.take(titles, i), t.title), List.from(titles, i + 1))
       createds <- List.concat(List.append(List.take(createds, i), t.created), List.from(createds, i + 1))
       commits <- List.concat(List.append(List.take(commits, i), t.commit), List.from(commits, i + 1))
+      branchNames <- List.concat(List.append(List.take(branchNames, i), t.branch), List.from(branchNames, i + 1))
       blockeds <- List.concat(List.append(List.take(blockeds, i), t.blocked), List.from(blockeds, i + 1))
       afters <- List.concat(List.append(List.take(afters, i), t.after), List.from(afters, i + 1))
       assigneds <- List.concat(List.append(List.take(assigneds, i), t.assigned), List.from(assigneds, i + 1))
@@ -2406,6 +2428,7 @@ The board on the terminal, kept current.
 ------------------------------------------------------------------------
 begin! = {
   title Text = titled!
+  repo <- repoOf!
   Terminal.enter(title: title)...
   thisStation = Station.name
   me <- thisStation

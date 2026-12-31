@@ -13,9 +13,9 @@ is: read `.claude/commands/work.md` first. Its procedure holds throughout, but f
 - The parent's branch, `t/<parent>`, in `.worktrees/<parent>`, holds every child's work: one commit
   a child, in the order the parent lists them (its `## Order`, else `children:`). A child has no
   branch and no worktree of its own.
-- Only the parent links the branch, in its `commit:`. A child's front matter gets no `commit:`.
-- The worktree comes as work.md's Starting a ticket makes it, with the parent's slug: from
-  `origin/t/<parent>` when it's there (then `git rebase main`), else from `main`.
+- Only the parent names the branch, in its `branch:`. A child's front matter gets none.
+- The worktree comes as work.md's Starting a ticket makes it, with the parent's slug:
+  `node kanban/claim.mjs begin <parent>` (then `git rebase main` in it, for a branch from origin).
 
 ## Each child, in order
 
@@ -37,9 +37,8 @@ is: read `.claude/commands/work.md` first. Its procedure holds throughout, but f
    ```
    The first rebases `t/<parent>` on `main`, tests the whole branch (the test choice is work.md's:
    the full suite for compiler work) and pushes it; red or a conflict, nothing is pushed, and it's
-   fixed in the worktree and run again. The second moves the child to Review and drops its claim,
-   and writes a `commit:` linking `t/<child>`, which doesn't exist: take that line out of the
-   child's front matter in `.kanban`, and commit and push it (`ticket: <child>`).
+   fixed in the worktree and run again. The second moves the child to Review and drops its claim;
+   with no `t/<child>` on origin, it names no branch in the child.
 6. On to the next child, on the same branch, with the earlier ones beneath it.
 
 Parking a child: as work.md's Parking, its work committed on `t/<parent>` as `WIP: <child>` and

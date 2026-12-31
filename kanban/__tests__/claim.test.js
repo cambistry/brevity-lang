@@ -247,6 +247,42 @@ describe('a claim\'s life', () => {
     expect(onOrigin('t/x')).toBe('');
   });
 
+  // Begun (\`begin\`), the branch is on origin and named in the ticket from the start.
+  it('begun, a ticket has its branch made from main, pushed and named in its front matter', () => {
+    run('alpha', 'claim', 'x');
+    git(station('alpha'), 'branch', '-f', 'main', 'HEAD');
+    const r = run('alpha', 'begin', 'x');
+    expect(r.status).toBe(0);
+    const wt = path.join(station('alpha'), '.worktrees', 'x');
+    expect(r.stdout).toBe(`${wt}\n`);
+    expect(git(wt, 'rev-parse', '--abbrev-ref', 'HEAD')).toBe('t/x');
+    expect(onOrigin('t/x')).toContain('refs/heads/t/x');
+    git(station('beta'), 'pull', '-q', '--rebase', 'origin', 'kanban');
+    expect(lines('beta', 'tickets/x.md')).toEqual(['---', 'created: 2026-12-01', 'branch: t/x', '---', '# x']);
+    expect(run('alpha', 'begin', 'x').status).toBe(0);
+  });
+
+  it("begun on another station, a ticket's branch is origin's", () => {
+    run('alpha', 'claim', 'x');
+    worktreeOf('alpha', 'x', 1);
+    run('alpha', 'begin', 'x');
+    const tip = git(path.join(station('alpha'), '.worktrees', 'x'), 'rev-parse', 'HEAD');
+    git(station('beta'), 'pull', '-q', '--rebase', 'origin', 'kanban');
+    git(station('beta'), 'branch', '-f', 'main', 'HEAD');
+    expect(run('beta', 'begin', 'x').status).toBe(0);
+    expect(git(path.join(station('beta'), '.worktrees', 'x'), 'rev-parse', 'HEAD')).toBe(tip);
+  });
+
+  it('a ticket begun and set aside with no work loses its branch on origin too, and its name', () => {
+    run('alpha', 'claim', 'x');
+    git(station('alpha'), 'branch', '-f', 'main', 'HEAD');
+    run('alpha', 'begin', 'x');
+    expect(run('alpha', 'block', 'x').status).toBe(0);
+    expect(onOrigin('t/x')).toBe('');
+    git(station('beta'), 'pull', '-q', '--rebase', 'origin', 'kanban');
+    expect(lines('beta', 'tickets/x.md')).toEqual(['---', 'created: 2026-12-01', 'blocked: design', '---', '# x']);
+  });
+
   it('a ticket set aside with work on its branch has it pushed, its worktree kept; --drop removes it anyway', () => {
     run('alpha', 'claim', 'x');
     const wt = worktreeOf('alpha', 'x', 2);
@@ -534,8 +570,8 @@ describe('review answers rejections', () => {
   });
 });
 
-// A ticket in Review takes its branch's page on github.com in its front matter, and a landed one
-// its commit's, the repository origin's (kanban/README.md); a later landing's replaces it. Here
+// A ticket in Review takes its branch in its front matter, and a landed one its commit's page on
+// github.com, the repository origin's (kanban/README.md); a later landing's replaces it. Here
 // beta's origin is a github.com URL git reads as the bare origin.
 describe('review links the work', () => {
   const sha = () => git(station('beta'), 'rev-parse', 'HEAD');
@@ -570,14 +606,41 @@ describe('review links the work', () => {
     expect(ticketOn('alpha', 'z')).toBe('---\ncommit: https://github.com/o/r/commit/abc1234\n---\n# z\n');
   });
 
-  // Not landed: its work is on its branch, t/<slug>, until a landing replaces the link.
-  it('without a commit, links the branch, for the ticket and each it answers', () => {
+  // Not landed: its work is on its branch, t/<slug>, on origin, until a landing replaces it.
+  const pushBranch = (slug) => git(station('alpha'), 'push', '-q', 'origin', `kanban:refs/heads/t/${slug}`);
+
+  it('without a commit, names the branch, for the ticket and each it answers', () => {
+    pushBranch('x');
     expect(run('beta', 'review', 'x', '--answers', 'y').status).toBe(0);
-    expect(ticketOn('alpha', 'x')).toBe('---\ncreated: 2026-12-01\ncommit: https://github.com/o/r/compare/main...t/x\n---\n# x\n');
-    expect(ticketOn('alpha', 'y')).toBe('---\ncreated: 2026-12-01\ncommit: https://github.com/o/r/compare/main...t/x\n---\n# y\n');
+    expect(ticketOn('alpha', 'x')).toBe('---\ncreated: 2026-12-01\nbranch: t/x\n---\n# x\n');
+    expect(ticketOn('alpha', 'y')).toBe('---\ncreated: 2026-12-01\nbranch: t/x\n---\n# y\n');
   });
 
-  it("a landing's link replaces the branch's", () => {
+  it("a branch's page in a commit goes as the branch is named", () => {
+    const a = station('alpha');
+    fs.writeFileSync(path.join(a, 'tickets', 'x.md'), '---\ncommit: https://github.com/o/r/compare/main...t/x\n---\n# x\n');
+    git(a, 'commit', '-qam', 'x linked');
+    git(a, 'push', '-q', 'origin', 'kanban');
+    pushBranch('x');
+    run('beta', 'review', 'x');
+    expect(ticketOn('alpha', 'x')).toBe('---\nbranch: t/x\n---\n# x\n');
+  });
+
+  // A rejected ticket reopened keeps its landing commit beside its branch.
+  it("a landing commit stays beside the branch", () => {
+    run('beta', 'review', 'x', '--commit', 'abc1234');
+    pushBranch('x');
+    run('beta', 'review', 'x');
+    expect(ticketOn('alpha', 'x')).toBe('---\ncreated: 2026-12-01\ncommit: https://github.com/o/r/commit/abc1234\nbranch: t/x\n---\n# x\n');
+  });
+
+  it('a ticket with no branch on origin, a child on its parent\'s, names none', () => {
+    run('beta', 'review', 'x');
+    expect(ticketOn('alpha', 'x')).toBe('---\ncreated: 2026-12-01\n---\n# x\n');
+  });
+
+  it("a landing's link replaces the branch", () => {
+    pushBranch('x');
     run('beta', 'review', 'x');
     run('beta', 'landed', 'x', '--commit', 'abc1234');
     expect(ticketOn('alpha', 'x')).toBe('---\ncreated: 2026-12-01\ncommit: https://github.com/o/r/commit/abc1234\n---\n# x\n');

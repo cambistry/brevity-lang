@@ -17,7 +17,7 @@ mkdirSync(join(root, '.kanban', 'lists'), { recursive: true });
 writeFileSync(join(root, '.kanban', 'columns'), '');
 cpSync(join(bv, '..', 'station.mjs'), join(root, 'kanban', 'station.mjs'));
 cpSync(bv, app, { recursive: true, filter: (src) => !/__tests__|\.wire-build|\.scratch/.test(src) });
-writeFileSync(join(tickets, 'alpha.md'), '---\ncreated: 2026-11-30\nstatus: review\ncommit: https://github.com/o/r/commit/a1\n---\n# Alpha\n\nThe first.\n');
+writeFileSync(join(tickets, 'alpha.md'), '---\ncreated: 2026-11-30\nstatus: review\ncommit: https://github.com/o/r/commit/a1\nbranch: t/alpha\n---\n# Alpha\n\nThe first.\n');
 writeFileSync(join(tickets, 'beta.md'), 'C# notes come first\n\n# Beta\n');
 
 const pushed = [];
@@ -47,9 +47,9 @@ describe('the board\'s tickets', () => {
     expect(await tickets_('1', ['alpha', 'beta', 'nope'])).toEqual({
       id: '1',
       re: [
-        { slug: 'alpha', title: 'Alpha', created: '2026-11-30', rejected: false, commit: 'https://github.com/o/r/commit/a1', blocked: '', after: '', assigned: '', parent: false, children: '' },
-        { slug: 'beta', title: 'Beta', created: '', rejected: false, commit: '', blocked: '', after: '', assigned: '', parent: false, children: '' },
-        { slug: 'nope', title: '', created: '', rejected: false, commit: '', blocked: '', after: '', assigned: '', parent: false, children: '' },
+        { slug: 'alpha', title: 'Alpha', created: '2026-11-30', rejected: false, commit: 'https://github.com/o/r/commit/a1', branch: 't/alpha', blocked: '', after: '', assigned: '', parent: false, children: '' },
+        { slug: 'beta', title: 'Beta', created: '', rejected: false, commit: '', branch: '', blocked: '', after: '', assigned: '', parent: false, children: '' },
+        { slug: 'nope', title: '', created: '', rejected: false, commit: '', branch: '', blocked: '', after: '', assigned: '', parent: false, children: '' },
       ],
       ty: ['%t', 'List', [':Ticket', ':Ticket', ':Ticket']],
       to: 'c',
@@ -74,7 +74,7 @@ describe('the board\'s tickets', () => {
       .toEqual({ id: '2', re: '#<:>', ty: '*', to: 'c' });
     expect(await host.send(main, { id: 'S', op: '$sub', to: './model/tickets:shown', fr: 'c' })).toEqual({
       id: 'S',
-      re: { slug: 'beta', title: 'Beta', created: '', rejected: false, commit: '', blocked: '', after: '', assigned: '', parent: false, children: '' },
+      re: { slug: 'beta', title: 'Beta', created: '', rejected: false, commit: '', branch: '', blocked: '', after: '', assigned: '', parent: false, children: '' },
       ty: ['%t', 'List', ':Ticket'],
       to: 'c',
       fr: ':shown',
@@ -86,7 +86,7 @@ describe('the board\'s tickets', () => {
     await until(async () => pulled('S').length > 0);
     expect(pulled('S')).toEqual([{
       id: 'S',
-      re: { slug: 'beta', title: 'Beta, seen', created: '', rejected: false, commit: '', blocked: '', after: '', assigned: '', parent: false, children: '' },
+      re: { slug: 'beta', title: 'Beta, seen', created: '', rejected: false, commit: '', branch: '', blocked: '', after: '', assigned: '', parent: false, children: '' },
       ty: ['%t', 'List', ':Ticket'],
       to: 'c',
       fr: ':shown',
@@ -94,7 +94,7 @@ describe('the board\'s tickets', () => {
     writeFileSync(join(tickets, 'alpha.md'), alpha);
     writeFileSync(join(tickets, 'beta.md'), beta);
     await until(async () => pulled('S').length > 1);
-    expect(pulled('S').at(-1).re).toEqual({ slug: 'beta', title: 'Beta', created: '', rejected: false, commit: '', blocked: '', after: '', assigned: '', parent: false, children: '' });
+    expect(pulled('S').at(-1).re).toEqual({ slug: 'beta', title: 'Beta', created: '', rejected: false, commit: '', branch: '', blocked: '', after: '', assigned: '', parent: false, children: '' });
   });
 
   it('under a filter, shows every card\'s ticket whose slug or title holds each word', async () => {
@@ -114,7 +114,7 @@ describe('the board\'s tickets', () => {
   it('set_body writes the body and keeps the front matter as it is written', async () => {
     expect(await host.send(main, { id: '1', op: { 'set_body!': ['alpha', '# Alpha\n\nEdited.\n'] }, ty: ['Text', 'Text'], to: './model/tickets', fr: 'c' }))
       .toEqual({ id: '1', re: '#<:>', ty: '*', to: 'c' });
-    expect(readFileSync(join(tickets, 'alpha.md'), 'utf8')).toBe('---\ncreated: 2026-11-30\nstatus: review\ncommit: https://github.com/o/r/commit/a1\n---\n# Alpha\n\nEdited.\n');
+    expect(readFileSync(join(tickets, 'alpha.md'), 'utf8')).toBe('---\ncreated: 2026-11-30\nstatus: review\ncommit: https://github.com/o/r/commit/a1\nbranch: t/alpha\n---\n# Alpha\n\nEdited.\n');
   });
 
   it('create writes a new ticket\'s file, and refuses a slug that has one', async () => {
@@ -163,7 +163,7 @@ describe('the board\'s tickets', () => {
     await until(async () => (await unfiled('n')).re.includes('epsilon'));
     expect(await unfiled('2')).toEqual({ id: '2', re: ['epsilon', 'gamma', 'alpha', 'beta', 'delta'], ty: texts(['epsilon', 'gamma', 'alpha', 'beta', 'delta']), to: 'c' });
     expect(await tickets_('3', ['epsilon'])).toEqual({
-      id: '3', re: { slug: 'epsilon', title: 'Epsilon', created: '2026-12-04', rejected: false, commit: '', blocked: '', after: '', assigned: '', parent: false, children: '' }, ty: ['%t', 'List', ':Ticket'], to: 'c',
+      id: '3', re: { slug: 'epsilon', title: 'Epsilon', created: '2026-12-04', rejected: false, commit: '', branch: '', blocked: '', after: '', assigned: '', parent: false, children: '' }, ty: ['%t', 'List', ':Ticket'], to: 'c',
     });
     rmSync(join(tickets, 'epsilon.md'));
     await until(async () => !(await unfiled('n')).re.includes('epsilon'));

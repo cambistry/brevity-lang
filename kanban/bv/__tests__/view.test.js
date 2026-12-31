@@ -28,6 +28,10 @@ writeFileSync(join(tickets, 'alpha.md'), '# Alpha is a ticket with quite a long 
 writeFileSync(join(tickets, 'beta.md'), '# Beta\n\nOne.\nTwo.\nThree.\nFour.\nFive.\nSix.\n');
 writeFileSync(join(tickets, 'delta.md'), '---\ncommit: https://github.com/o/r/commit/d1e2\n---\n# Delta\n');
 
+// The checkout's origin, on github.com, as git's environment config gives it (the board reads
+// it for a ticket's branch's page).
+Object.assign(process.env, { GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'remote.origin.url', GIT_CONFIG_VALUE_0: 'git@github.com:o/r.git' });
+
 const written = [];
 const stdin = Object.assign(new EventEmitter(), { isTTY: true, setRawMode() {}, resume() {}, pause() {}, setEncoding() {} });
 const stdout = Object.assign(new EventEmitter(), { columns: 90, rows: 9, write: (s) => { written.push(s); return true; } });
@@ -600,7 +604,7 @@ describe('the board\'s view', () => {
     expect(readdirSync(tickets).sort()).toEqual(['alpha.md', 'beta.md', 'delta.md']);
   });
 
-  it('g opens the commit in its front matter, in the list and in the peek, whose keys name it then; a ticket with none does nothing', async () => {
+  it('g opens the branch or commit in its front matter, in the list and in the peek, whose keys name it then; a ticket with none does nothing', async () => {
     ran.length = 0;
     stdout.columns = 220;
     stdout.emit('resize');
@@ -610,6 +614,14 @@ describe('the board\'s view', () => {
     expect((await key('\x1b[B'))[8]).toContain('c/C copy slug/title  g github  n new');
     await key('g');
     expect(ran).toEqual([{ command: "open 'https://github.com/o/r/commit/d1e2'", input: '' }]);
+    // While it has a branch on origin, the branch compared with main, before its landing commit.
+    writeFileSync(join(tickets, 'delta.md'), '---\ncommit: https://github.com/o/r/commit/d1e2\nbranch: t/delta\n---\n# Delta\n');
+    expect((await key('r'))[7]).toBe('Delta  (delta)');
+    await key('g');
+    expect(ran.at(-1)).toEqual({ command: "open 'https://github.com/o/r/compare/main...t/delta'", input: '' });
+    writeFileSync(join(tickets, 'delta.md'), '---\ncommit: https://github.com/o/r/commit/d1e2\n---\n# Delta\n');
+    await key('r');
+    ran.splice(1);
     expect((await key('\r'))[8]).toBe('arrows scroll  hjkl ticket  e edit  d delete  u under  p parent  g github  enter/esc back  fn-click to select');
     await key('g');
     expect(ran.length).toBe(2);

@@ -45,7 +45,7 @@ variant, take only the lines of its steps (read the board for a step `work` didn
 Then, per ticket: claimed > done and green > self-reviewed > readied with `kanban/review.mjs` >
 the next. One ticket at a time, never two in one tree.
 
-- A ticket in Review already on `main` (no `t/<slug>` on origin, a `commit:` in its front matter)
+- A ticket in Review already on `main` (no `t/<slug>` on origin, a landing `commit:` in its front matter)
   needs nothing: it waits for acceptance, and once accepted `claim.mjs accepted` moves it to Done.
 - A rejected ticket (the `rejected` list) is taken up after the active ticket, before any new
   Queued one ([Rejected](#rejected)).
@@ -78,14 +78,12 @@ move on, and a separate worktree keeps ticket work out of the tree other session
    never left in WIP unclaimed: a claim is its ticket's being in WIP. The one exception is a parent
    (`children:` in its front matter, kanban/README.md): never claimed, it follows its children
    into WIP and out to Done, and `next` and `work` pass it by.
-2. **The worktree,** from the main checkout. A ticket set aside with its work pushed (a
-   `t/<slug>` on origin, linked in its `commit:`) resumes on that branch:
-   `git worktree add .worktrees/<slug> -b t/<slug> origin/t/<slug>`, then
-   `git rebase main` in it. Otherwise:
-   ```
-   git worktree add .worktrees/<slug> -b t/<slug> main
-   ln -s ../../node_modules .worktrees/<slug>/node_modules
-   ```
+2. **The worktree,** from the main checkout: `node kanban/claim.mjs begin <slug>`
+   (standing-authorized). It makes `.worktrees/<slug>` on `t/<slug>` (from `main`; for a ticket
+   set aside with its work pushed, from `origin/t/<slug>`), links `node_modules`, pushes the
+   branch to origin and names it in the ticket's `branch:`, so the board's `g` opens it from the
+   start; it prints the worktree's path. A branch taken from origin is rebased on `main` in it
+   (`git rebase main`).
    - Its builds are every checkout's, in the main checkout's `.cache/` (src/build_root.js), found
      from any worktree: the rust cache, keyed by a hash of the generated Rust, and the test
      workers' cargo and erlang workspaces, which the machine's test lock keeps to one run.
@@ -132,8 +130,8 @@ won't land before it's reached.
 4. `node kanban/claim.mjs block <slug>` for a question (`paused` after it for a pause),
    `after <slug> <dep>…` for tickets it waits on. It goes to the top of Queued, its claim
    released, its assignment kept. Its branch, with commits beyond `main`, is pushed to origin
-   (standing-authorized), linked in its `commit:`; then its worktree goes (WIP only, above). With none, the
-   worktree and branch are removed. `--drop` removes them even with commits, for work not worth
+   (standing-authorized), named in its `branch:`; then its worktree goes (WIP only, above). With none, the
+   worktree and branch are removed, here and on origin, and its `branch:` goes. `--drop` removes them even with commits, for work not worth
    keeping. Then on in the work order.
 
 **Merge trouble is never "blocked"** (2026-12-08): a rebase conflict, a red suite after a rebase,
@@ -235,7 +233,8 @@ sends straight to `main` on a green `review.mjs` run (2026-12-09) lands with `--
 - It takes the branch as origin has it, brings `main` up, rebases the branch locally and runs the
   suite on it, always once. Red, nothing lands. Green, it squashes onto the merge base with the
   slug appended to `kanban/landed`, fast-forwards `main`, pushes `main`, removes the branch (here
-  and on origin) and the worktree, writes the landing commit's link in the ticket and moves it to
+  and on origin) and the worktree, writes the landing commit's link in the ticket in place of its
+  `branch:` and moves it to
   Done. A push refused because another station landed first goes round again by itself.
 - The landing claim drops every station's refresh claims.
 - A conflict or a red run keeps the landing claim: settle it and land again at once, the slot
