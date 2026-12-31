@@ -3,7 +3,6 @@ a-dynamic-value-is-read-by-what-it-is
 a-held-actor-is-reached-wherever-it-is-held
 every-name-and-call-has-its-type-the-rest
 a-value-that-doesn-t-fit-is-refused-as-it-compiles
-plover-callback-on-rust-times-out-under-the-full-run
 the-test-harness-ends-and-caches-truly
 a-file-or-class-name-with-no-star-can-be-written
 a-write-is-allowed-or-refused-alike-wherever-it-is

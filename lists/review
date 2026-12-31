@@ -9,3 +9,4 @@ a-destructure-of-an-optional-shape-field-drops-the-reply-s-ty
 a-local-named-function-s-type-settles-its-writes
 a-tuple-bound-to-a-union-name-is-refused-only-as-it-runs
 js-text-of-an-integer-compiles-and-throws-at-runtime
+plover-callback-on-rust-times-out-under-the-full-run
