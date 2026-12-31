@@ -5103,8 +5103,8 @@ function checkListElements(ast) {
   const walk = (node, held) => {
     if (!node || typeof node !== 'object') return;
     if (Array.isArray(node)) { node.forEach(n => walk(n, held)); return; }
-    // A type written (one inferred is its value's, refused where that's made).
-    for (const k of ['typeEnc', 'typeNameEnc', 'returnTypeEnc']) {
+    // A type written (one inferred is its value's, refused where that's made), a term's field's too.
+    for (const k of ['typeEnc', 'typeNameEnc', 'returnTypeEnc', 'paramTypeEnc']) {
       const sh = node.type === 'Assign' && !node.declared && k === 'typeNameEnc' ? null : shapeOf(node[k]);
       if (sh) refuse(`'List[${show(sh)}]' takes elements of`, count(sh));
     }
@@ -5141,6 +5141,7 @@ function checkListElements(ast) {
     for (const [k, v] of Object.entries(node)) if (k !== 'loc' && v && typeof v === 'object') walk(v, held);
   };
   walk(ast.actors, new Map());
+  walk(ast.types, new Map());
 }
 
 // A Tuple's names are unique (notes/object-model-2026-12-02.md): a construction or a reply

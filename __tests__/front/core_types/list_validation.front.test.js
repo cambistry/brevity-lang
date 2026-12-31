@@ -148,6 +148,15 @@ describe('a List of tuples', () => {
     `)).toThrow("'List[(Integer, k: Text)]' takes elements of 2 values, and a List's element is one value");
   });
 
+  it("a term's field typed a List of a shape is refused, named or positional", () => {
+    expect(() => compileTree(`
+      term Q(xs: List[(Integer, Integer)])
+    `)).toThrow("'List[(Integer, Integer)]' takes elements of 2 values, and a List's element is one value");
+    expect(() => compileTree(`
+      term Q(List[(Integer, k: Text)])
+    `)).toThrow("'List[(Integer, k: Text)]' takes elements of 2 values, and a List's element is one value");
+  });
+
   // A List function builds its List of what its function gives: a tuple there is refused too.
   it('a List function whose function gives a tuple written out is refused', () => {
     expect(() => compileTree(`
