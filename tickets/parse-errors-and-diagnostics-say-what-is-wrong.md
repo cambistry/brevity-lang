@@ -1,6 +1,7 @@
 ---
 created: 2026-12-29
 children: a-grouped-value-replied-with-an-operator-after-it-doesn-t-parse, a-bare-method-on-a-text-local-and-prepend-in-an-expression-give-internal-errors
+branch: t/parse-errors-and-diagnostics-say-what-is-wrong
 ---
 # Parse errors and diagnostics should say what is wrong
 
