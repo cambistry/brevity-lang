@@ -1,5 +1,6 @@
 ---
 created: 2026-12-07
+blocked: design
 ---
 # Fix: a non-collection value spreads into a tuple; a List should spread into its slots
 
