@@ -2,3 +2,4 @@ the-test-harness-ends-and-caches-truly
 a-function-value-reaches-the-function-it-names
 a-dynamic-value-is-read-by-what-it-is
 a-held-actor-is-reached-wherever-it-is-held
+rust-cache-expires-by-last-use
