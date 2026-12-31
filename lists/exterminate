@@ -6,7 +6,6 @@ fix-a-pointer-cell-to-a-public-class-is-refused-as-a-value
 fix-rust-an-actor-cell-in-a-class-s-function-narrowed-to-its-class-doesn-t-build
 fix-rust-repointing-a-class-s-union-cell-holding-an-actor-then-reading-it-doesn-t-build
 an-actor-literal-is-a-value-anywhere
-parse-errors-and-diagnostics-say-what-is-wrong
 the-page-takes-its-elements-and-live-texts
 the-board-reads-and-shows-what-is-there
 fix-a-ticket-set-to-won-t-do-keeps-its-branch-after-its-branch-is-deleted
@@ -57,5 +56,4 @@ a-bare-method-on-a-text-local-and-prepend-in-an-expression-give-internal-errors
 erlang-a-new-carrying-non-ascii-text-arrives-mangled
 js-a-main-of-only-use-lines-builds-no-actor
 rust-a-text-if-of-a-literal-beside-a-recursive-call-s-concat-doesn-t-build
-a-grouped-value-replied-with-an-operator-after-it-doesn-t-parse
 the-bv-board-s-print-ends-1-when-it-can-t-read
