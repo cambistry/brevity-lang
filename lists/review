@@ -20,3 +20,4 @@ fix-a-station-s-name-changes-with-the-network
 a-literal-arg-to-an-overloaded-function-picks-its-clause-differently-per-target
 a-subscription-to-a-local-closure-is-not-replayed-when-a-cell-it-reads-changes
 a-grouped-value-replied-with-an-operator-after-it-doesn-t-parse
+a-bare-method-on-a-text-local-and-prepend-in-an-expression-give-internal-errors
