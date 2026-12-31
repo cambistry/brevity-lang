@@ -125,7 +125,7 @@ integrate! = (n Integer) : Text -> {
   if n > 0 { Lists.replay! }
   Lists.release!
   if why != "" { return "order conflicts with #{remote}; resolve in the board" }
-  if left != "" { return "origin's kept, this edit in git stash #{Text.take(after, 7)}: #{left}" }
+  if left != "" { return "#{remote}'s kept, this edit in git stash #{Text.take(after, 7)}: #{left}" }
   "moved"
 }
 
@@ -256,16 +256,16 @@ kept! = {
 
 ------------------------------------------------------------------------
 Where a ticket's slug has gone beyond `kanban`, which keeps a rename
-from reaching it: "a branch" (`t/<slug>`, here or on origin), "landed"
-(a line of `kanban/landed` on `main`, here or on origin), or "" for
+from reaching it: "a branch" (`t/<slug>`, here or on its remote), "landed"
+(a line of `kanban/landed` on `main`, here or on its remote), or "" for
 neither.
 ------------------------------------------------------------------------
 @escaped! = (slug Text) : Text -> {
   here Integer = code!(["rev-parse", "--verify", "-q", "refs/heads/t/#{slug}"])
-  there Integer = code!(["rev-parse", "--verify", "-q", "refs/remotes/origin/t/#{slug}"])
+  there Integer = code!(["rev-parse", "--verify", "-q", "refs/remotes/#{remote}/t/#{slug}"])
   if here == 0 or there == 0 { return "a branch" }
   mine = out!(["show", "refs/heads/main:kanban/landed"])
-  theirs = out!(["show", "refs/remotes/origin/main:kanban/landed"])
+  theirs = out!(["show", "refs/remotes/#{remote}/main:kanban/landed"])
   landed List[Text] = List.map(Text.lines("#{mine}\n#{theirs}")) (l Text) -> { Text.trim(l) }
   if (List.contains(landed, slug)) "landed" else ""
 }

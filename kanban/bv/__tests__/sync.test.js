@@ -292,6 +292,31 @@ describe('the board\'s sync', () => {
     git(kanban, 'update-ref', '-d', 'refs/heads/main');
   });
 
+  it('a slug gone beyond kanban on the remote its .config.yml names, which origin hasn\'t', async () => {
+    const [main] = host.roots;
+    const escaped = async (slug) => (await host.send(main, { id: '1', op: { 'escaped!': slug }, ty: 'Text', to: './model/sync', fr: 'c' })).re;
+    git(kanban, 'remote', 'add', 'hub', origin);
+    writeFileSync(join(kanban, '.config.yml'), 'remote: hub\n');
+    try {
+      intervals[0].fn();
+      // The poll's fetch of hub's main and t/*, the sync's last, done before they're set here.
+      await until(() => { try { git(kanban, 'rev-parse', '-q', '--verify', 'refs/remotes/hub/main'); return true; } catch { return false; } });
+      // Eta's branch and theta's landing are hub's alone, as last fetched.
+      git(kanban, 'update-ref', 'refs/remotes/hub/t/eta', git(kanban, 'rev-parse', 'HEAD'));
+      const blob = execFileSync('git', ['hash-object', '-w', '--stdin'], { cwd: kanban, input: 'theta\n' }).toString().trim();
+      const inner = execFileSync('git', ['mktree'], { cwd: kanban, input: `100644 blob ${blob}\tlanded\n` }).toString().trim();
+      const tree = execFileSync('git', ['mktree'], { cwd: kanban, input: `040000 tree ${inner}\tkanban\n` }).toString().trim();
+      git(kanban, 'update-ref', 'refs/remotes/hub/main', git(kanban, 'commit-tree', tree, '-m', 'main'));
+      expect(await escaped('eta')).toBe('a branch');
+      expect(await escaped('theta')).toBe('landed');
+    } finally {
+      git(kanban, 'update-ref', '-d', 'refs/remotes/hub/t/eta');
+      git(kanban, 'update-ref', '-d', 'refs/remotes/hub/main');
+      rmSync(join(kanban, '.config.yml'));
+      git(kanban, 'remote', 'remove', 'hub');
+    }
+  });
+
   it('syncs with the remote and branch its .config.yml names, and says a line of any other shape, or another key', async () => {
     git(kanban, 'remote', 'add', 'hub', origin);
     writeFileSync(join(kanban, '.config.yml'), '# where it syncs\nremote: hub   # the clone\'s other name\n\nbranch: "kanban"\n');

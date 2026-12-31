@@ -1,6 +1,6 @@
 import { EventEmitter } from 'events';
-import { execFileSync } from 'child_process';
-import { cpSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'fs';
+import { execFileSync, spawnSync } from 'child_process';
+import { chmodSync, cpSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import { basename, dirname, join } from 'path';
 import { fileURLToPath } from 'url';
@@ -87,6 +87,25 @@ describe('the board starting', () => {
     hosts.push(host);
     await until(() => seen.exits.length > 0);
     expect(seen).toEqual({ out: '', err: `board: no board at ${join(root, 'nowhere')}\n`, exits: [1] });
+  }, SLOW);
+
+  it('ends 1 when its .kanban holds no columns, lists or tickets', async () => {
+    const root = rootWith({ link: true });
+    for (const f of ['columns', 'lists/inbox', 'tickets/alpha.md']) rmSync(join(root, '.kanban', f));
+    const { seen, host } = run(root, { tty: false, args: [join(root, '.kanban'), '--print'] });
+    hosts.push(host);
+    await until(() => seen.exits.length > 0);
+    expect(seen).toEqual({ out: '', err: `board: no board at ${join(root, '.kanban')}\n`, exits: [1] });
+  }, SLOW);
+
+  // A read that fails is the process's crash (wire/wire.mjs): on stderr, and it ends 1, printing
+  // nothing.
+  it('--print ends 1 when a read fails, naming it', () => {
+    const root = rootWith({ link: true });
+    chmodSync(join(root, '.kanban', 'lists', 'inbox'), 0o000);
+    const r = spawnSync(process.execPath, [join(bv, '..', '..', 'wire', 'wire.mjs'), 'run', 'kanban/bv', join(root, '.kanban'), '--print'], { cwd: root, encoding: 'utf8', timeout: 25000 });
+    chmodSync(join(root, '.kanban', 'lists', 'inbox'), 0o644);
+    expect([r.status, r.stdout, r.stderr.includes(`EACCES: permission denied, open '${join(root, '.kanban', 'lists', 'inbox')}'`)]).toEqual([1, '', true]);
   }, SLOW);
 
   it('ends 1 with the setup to run when the board is no worktree', async () => {

@@ -28,21 +28,32 @@ const parseHash = () => {
 
 // ---- Loading ----
 
+// Each column's scroll, by its status, kept for the tab's session: a reload puts it back.
+const SCROLLS = 'board-js:scroll';
+const scrolls = () => { try { return JSON.parse(sessionStorage.getItem(SCROLLS)) ?? {}; } catch { return {}; } };
+let loading = false;
+
 async function load() {
+  // Where it is, read before "Loading…" empties the row and its scroll goes back to the start.
+  const { status, slug } = parseHash();
+  loading = true;
   panes.replaceChildren(el('p', { className: 'status', textContent: 'Loading…' }));
   try {
     snap = await snapshot();
     [columns, claimed] = await Promise.all([board(snap), claims(snap)]);
   } catch (err) {
     panes.replaceChildren(el('p', { className: 'status', textContent: `Couldn't read the board: ${err.message}` }));
+    loading = false;
     return;
   }
   statusOf = new Map(columns.flatMap(c => c.cards.map(s => [s, c.status])));
   render();
-  const { status, slug } = parseHash();
+  const kept = scrolls();
+  panes.querySelectorAll('.column').forEach((pane, i) => { pane.scrollTop = kept[columns[i].status] ?? 0; });
   // The ticket opens first, so placing the board under it leaves its address as it is.
   if (slug) openTicket(slug);
   show(Math.max(0, columns.findIndex(c => c.status === status)), false);
+  loading = false;
 }
 
 // ---- The board ----
@@ -161,9 +172,18 @@ function mark(i) {
 }
 
 panes.addEventListener('scroll', () => {
+  if (loading) return;
   const i = Math.round(panes.scrollLeft / panes.clientWidth);
   if (i !== current && columns[i]) { current = i; mark(i); }
 }, { passive: true });
+
+// A column scrolled: kept (a column's scroll doesn't bubble, so it's heard on its way down).
+panes.addEventListener('scroll', (e) => {
+  if (loading || !e.target.classList?.contains('column')) return;
+  const i = [...panes.children].indexOf(e.target);
+  if (!columns[i]) return;
+  try { sessionStorage.setItem(SCROLLS, JSON.stringify({ ...scrolls(), [columns[i].status]: e.target.scrollTop })); } catch { /* storage refused: nothing kept */ }
+}, { passive: true, capture: true });
 
 addEventListener('resize', () => panes.scrollTo({ left: current * panes.clientWidth, behavior: 'instant' }));
 
