@@ -1,5 +1,6 @@
 ---
 created: 2026-12-29
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-file-or-class-name-with-no-star-can-be-written
 ---
 # Fix: a file's or a class's name with no `*` can be written with `<-`
 
