@@ -1,5 +1,6 @@
 ---
 created: 2026-12-30
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/github-frontmatter-should-be-kept-in-wip
 ---
 # github frontmatter should appear whenever there is an origin branch
 
