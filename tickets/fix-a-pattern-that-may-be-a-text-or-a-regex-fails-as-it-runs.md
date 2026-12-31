@@ -116,3 +116,15 @@ Before readying again (a fixup of this child's commit on `t/a-dynamic-value-is-r
 2. A literal or a name needs no binding; only an arg that may run something (a call) is bound.
 3. Tests: `@order!` above in `__tests__/core_types/regex_patterns.test.js`, every target, replying
    `[true, 'first check ']`; the bound args in the `front` test's lowered shape.
+
+## Done again (2026-12-30)
+
+- Each arg written before the pattern that may run something (any but a literal or a name) is bound
+  to a name of its own, in order, ahead of the `if`; the call and the `if` are a block
+  (`BlockExpr`) in their place, each call taking the name (src/regex_patterns.js). An arg after the
+  pattern (`replace`'s replacement) runs after the condition, as written. A block that is a whole
+  reply lowers to the function's own statements, the bind ahead of the reply.
+- Tests: `@order!` in `__tests__/core_types/regex_patterns.test.js`, `[true, 'first check ']` on js,
+  erlang, rust and browser; the front test's lowered shape, both calls reading the one name, bound
+  after the call to `f` and ahead of the reply.
+- A fixup of this child's commit on `t/a-dynamic-value-is-read-by-what-it-is` (46f6e8e82).
