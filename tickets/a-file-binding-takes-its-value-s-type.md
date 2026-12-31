@@ -54,3 +54,25 @@ file-level bind's type isn't carried to its destructure.
 - `a-file-level-tuple-of-function-values-destructured-leaves-its-names-untyped`
 
 Each holds its own history. Title before the merge: _Fix: a file binding doesn't take its value's type_.
+
+## Done (2026-12-30)
+
+On `t/every-name-and-call-has-its-type-the-rest` (2b57a8b00), a test only: `main` 748ed2e87 types
+a file binding given no type by its value already (src/typing.js, the cell's value's type; landed
+in 45ea535e2, `The compiler refuses what doesn't fit`), and both shapes here pass on every target
+without a change to `src`.
+
+`__tests__/types/file_binding_type.test.js`: `List.at(plain, i) ?? "?"` replied as Text, a later
+binding (`words = List.size(plain)`) read as an Integer, and `a, b = pairFile` destructured and
+called.
+
+### Probed
+
+On `main` 748ed2e87, with no `src` change:
+
+| Shape | js | erlang | rust | browser |
+|---|---|---|---|---|
+| `at(1)`, `at(5)` | `{ r: 'b' }`, `{ r: '?' }`, `ty: { r: 'Text' }` | the same | the same | the same |
+| `count` (a later binding) | `2`, Integer | the same | the same | the same |
+| `pair(3)` (the merged ticket's refusal) | `10` | the same | the same | the same |
+| `plain`'s lowered type at `List.at` | `List[Text]` | | | |
