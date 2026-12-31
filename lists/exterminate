@@ -1,5 +1,6 @@
 a-send-is-checked-against-its-shape
 the-ticket-scripts-do-what-work-md-says
+the-targets-agree
 fix-a-ticket-set-to-won-t-do-keeps-its-branch-after-its-branch-is-deleted
 fix-a-remote-actor-bound-again-at-file-level-fails-its-calls
 fix-a-builtin-s-arg-that-is-a-call-given-a-lambda-fails-as-it-runs-on-js-and-erlang
@@ -29,7 +30,6 @@ fix-an-enclosing-class-s-function-as-a-value-has-no-address-on-erlang-and-rust
 fix-the-mutation-test-compiles-to-js-once-per-target-project
 fix-an-overload-added-to-a-typed-function-bind-fails
 fix-js-refuses-a-value-catch-bound-in-a-loop-s-body
-the-targets-agree
 a-subscription-and-a-relay-reach-their-subscriber
 an-actor-literal-is-a-value-anywhere
 parse-errors-and-diagnostics-say-what-is-wrong
