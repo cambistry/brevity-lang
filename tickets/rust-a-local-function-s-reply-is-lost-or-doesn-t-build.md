@@ -1,5 +1,6 @@
 ---
 created: 2026-12-29
+commit: https://github.com/cambistry/brevity-lang/commit/e204a32feda89d00c497d4051085d0b5a8fe31c3
 ---
 # Fix: rust loses a local function's reply, or doesn't build it
 
