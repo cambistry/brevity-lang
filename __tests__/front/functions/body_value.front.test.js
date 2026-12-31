@@ -62,7 +62,7 @@ describe("a body's last line as its value", () => {
   });
 
   it('a lambda ending on a value keeps its reply', () => {
-    expect(local('@lambdas.', 'h').ty).toEqual(['%f', { re: ['Integer'] }]);
+    expect(local('@lambdas.', 'h').ty).toEqual(['%f', { re: ['Integer'], writes: false }]);
   });
 });
 
@@ -306,7 +306,7 @@ describe("a lone if written last that returns", () => {
   it("replies its return's value or '()': a function's, and a lambda's", () => {
     expect(printContract(functionIn(tree, '@one'))).toBe('@one replies null, (Boolean) -> (Integer) | (), as a value (Boolean) -> (Integer) | ()');
     const lambda = functionIn(tree, '@go').body.find(s => s.value?.type === 'Function').value;
-    expect(lambda.ty).toEqual(['%f', { args: ['Boolean'], re: ['%or', 'Integer', []] }]);
+    expect(lambda.ty).toEqual(['%f', { args: ['Boolean'], re: ['%or', 'Integer', []], writes: false }]);
     expect(lambda.body.at(-1)).toEqual(expect.objectContaining({ type: 'Return', fields: [] }));
   });
 
@@ -341,7 +341,7 @@ describe("an else-if chain with no final else, written last", () => {
   it("replies its returns' values or '()': a function's, and a lambda's", () => {
     expect(printContract(functionIn(tree, '@one'))).toBe('@one replies null, (Boolean) -> (Integer) | (), as a value (Boolean) -> (Integer) | (), replays on n');
     const lambda = functionIn(tree, '@go').body.find(s => s.value?.type === 'Function').value;
-    expect(lambda.ty).toEqual(['%f', { args: ['Boolean'], re: ['%or', 'Integer', []] }]);
+    expect(lambda.ty).toEqual(['%f', { args: ['Boolean'], re: ['%or', 'Integer', []], writes: false }]);
     expect(lambda.body.at(-1)).toEqual(expect.objectContaining({ type: 'Return', fields: [] }));
   });
 
@@ -358,7 +358,7 @@ describe("a lambda given where a reply is wanted", () => {
     expect(() => compileTree(`
       f = (k () -> (Integer)) -> { return k() }
       @go = { return f(() -> {}) }
-    `)).toThrow("'f()' positional arg 1: '() ~> ()' is not assignable to '() -> (Integer)'");
+    `)).toThrow("'f()' positional arg 1: '() -> ()' is not assignable to '() -> (Integer)'");
   });
 
   it('replying another type is refused; one of the type is not', () => {

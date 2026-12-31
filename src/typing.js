@@ -87,7 +87,11 @@ const TICK = intern(fnOf([{ re: [] }]));
 // `remotes`: the dependencies' documents, by dependency name (src/validate.js remotesParsed);
 // `supplied`: every document the compile is given (`options.remotes`), for a class one names bare.
 // An anonymous function's tag, given whether its body writes (src/effects.js, as it walks it).
+// Each anonymous function's writes, as effects found them before typing (src/validate.js): its
+// type is settled as the typer makes it, so every type built of it is.
+const claims = new WeakMap();
 export function lambdaClaim(fn, writes) {
+  claims.set(fn, writes);
   const t = fn.ty;
   if (!Array.isArray(t) || t[0] !== '%f' || t.length !== 2 || boundNames.has(fn)) return;
   // A silent one, by its body or its slot (\`returnType\`), replies nothing at all.
@@ -315,7 +319,7 @@ class Typer {
     const name = fnName(fn);
     // A silent one (src/type_infer.js isSilentFn) replies nothing at all: no \`re\`, and it writes.
     if (isSilentFn(fn, name)) return intern(fnOf([{ ...(args.length ? { args } : {}), writes: true }]));
-    const writes = typeof name === 'string' ? { writes: /[!.]$/.test(name) } : {};
+    const writes = typeof name === 'string' ? { writes: /[!.]$/.test(name) } : claims.has(fn) ? { writes: claims.get(fn) } : {};
     return intern(fnOf([{ ...(args.length ? { args } : {}), re, ...writes }]));
   }
 
@@ -479,6 +483,8 @@ class Typer {
     this.indexedRef(s, ctx);
     switch (s.type) {
       case 'Assign': case 'StateAssign':
+        // A local function's name says whether it writes, as a declared one's does (fnType).
+        if (s.type === 'Assign' && s.value?.type === 'Function' && typeof s.name === 'string') boundNames.set(s.value, s.name);
         if (s.value?.type === 'Function') this.lambda(s.value, ctx);
         else this.expr(s.value, ctx);
         return;

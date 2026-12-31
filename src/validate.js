@@ -1710,6 +1710,9 @@ function validateProgram(ast, options = {}) {
   markElementTypes(ast, remotesParsed);
   // A file binding of an actor, typed by it, as the typer reads it.
   typeFileActorBindings(ast);
+  // Each lambda's writes, settled before its type is (src/typing.js lambdaClaim): what effects
+  // refuses is refused where it runs, below.
+  try { checkEffects(ast, remotesParsed, { claimsOnly: true }); } catch { /* refused below, in its place */ }
   const untyped = typeProgram(ast, remotesParsed, options.remotes);
   retypeFnValues();
   refuseTupleSlots(ast);

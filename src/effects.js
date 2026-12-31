@@ -94,7 +94,9 @@ function settleWritingSlot(fn, type, calleeLabel) {
   }
 }
 
-export function checkEffects(ast, remotesParsed = {}) {
+// \`claimsOnly\`: a walk before typing, for each lambda's writes (lambdaClaim) alone: it warns of nothing.
+export function checkEffects(ast, remotesParsed = {}, { claimsOnly = false } = {}) {
+  const warnOf = claimsOnly ? () => {} : warn;
   const typesAt = new Map([...buildTypeTable(ast).values()].map(e => [e.key, e]));
   const typeAt = (t) => typesAt.get(t);
   const classes = classesByName(ast);
@@ -621,7 +623,7 @@ export function checkEffects(ast, remotesParsed = {}) {
       }
       // ...but a warning: its name rests on nothing it does itself.
       if (!why && might && isSuffixed(fn.name) && !inherits.has(fn.name)) {
-        warn(`'${fn.name}' writes nothing itself: its '${fn.name.slice(-1)}' rests only on a call through '~>', which might not write`, firstLine(fn.body));
+        warnOf(`'${fn.name}' writes nothing itself: its '${fn.name.slice(-1)}' rests only on a call through '~>', which might not write`, firstLine(fn.body));
       }
       // A `!` that returns its receiver's class but not the receiver: a chain on it
       // (\`n.add_child!(a).add_child!(b)\`) acts on what it returns.
@@ -637,7 +639,7 @@ export function checkEffects(ast, remotesParsed = {}) {
             : e?.type === 'FunctionCallExpr' ? [e.callee?.name] : [];
           if (!clss.some(own)) return;
           const shown = actor.name.replace(/^@/, '').replace(/__pub$/, '');
-          warn(`'${fn.name}' returns a ${shown} that isn't its receiver, so a chain on it acts on the one it returns: return self, or give it a name that says it returns another (as 'new_child!' would)`, r.loc?.line);
+          warnOf(`'${fn.name}' returns a ${shown} that isn't its receiver, so a chain on it acts on the one it returns: return self, or give it a name that says it returns another (as 'new_child!' would)`, r.loc?.line);
         });
       }
     }
