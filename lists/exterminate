@@ -5,7 +5,6 @@ fix-a-starred-name-beside-a-named-item-in-a-destructure-fails
 fix-a-pointer-cell-to-a-public-class-is-refused-as-a-value
 fix-rust-an-actor-cell-in-a-class-s-function-narrowed-to-its-class-doesn-t-build
 fix-rust-repointing-a-class-s-union-cell-holding-an-actor-then-reading-it-doesn-t-build
-the-ticket-scripts-do-what-work-md-says
 the-targets-agree
 a-subscription-and-a-relay-reach-their-subscriber
 an-actor-literal-is-a-value-anywhere
@@ -44,7 +43,6 @@ fix-js-refuses-a-value-catch-bound-in-a-loop-s-body
 fix-js-replies-a-value-catch-s-value-wrapped-in-a-list
 fix-a-local-function-s-name-rebound-is-unchecked
 an-element-bound-as-element-is-refused
-parking-a-resumed-ticket-can-t-push-its-rebased-branch
 the-reader-takes-an-unreduced-inner-ty
 an-actor-literal-after-an-arrow-in-a-local-function-an-arg-a-return-or-an-if-doesn-t-parse
 the-board-s-escaped-check-reads-its-configured-remote
