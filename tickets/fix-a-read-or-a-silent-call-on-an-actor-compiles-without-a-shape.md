@@ -1,5 +1,6 @@
 ---
 created: 2026-12-29
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/fix-a-read-or-a-silent-call-on-an-actor-compiles-without-a-shape
 ---
 # Fix: a read, a silent call, or a `*` param's send compiles without a shape
 

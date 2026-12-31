@@ -5,5 +5,4 @@ every-name-and-call-has-its-type-the-rest
 a-value-that-doesn-t-fit-is-refused-as-it-compiles
 the-test-harness-ends-and-caches-truly
 a-write-is-allowed-or-refused-alike-wherever-it-is
-fix-a-read-or-a-silent-call-on-an-actor-compiles-without-a-shape
 a-send-is-checked-against-its-shape
