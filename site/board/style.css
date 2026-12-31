@@ -100,3 +100,19 @@ body { display: flex; flex-direction: column; height: 100dvh; overflow: hidden; 
 #ticket-body .body { white-space: pre-wrap; font-size: 14.5px; }
 #ticket-body .front .f { display: contents; }
 #ticket-body .front strong { font-weight: 500; }
+
+/* What the page is, above the tabs. */
+#about { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; padding: 10px 14px 0;
+  font-size: 13.5px; color: var(--dim); }
+#about h1 { margin: 0; font-size: 17px; color: var(--ink); }
+#about a { color: var(--accent); }
+#loading { margin: 40px 16px; text-align: center; color: var(--dim); }
+body:has(.column) #loading { display: none; }
+
+/* On a wide screen the columns stand side by side, as many as fit. */
+@media (min-width: 700px) {
+  #columns { scroll-snap-type: x proximity; scroll-padding: 0 8px; scrollbar-width: thin; gap: 8px; padding: 0 8px; }
+  #columns::-webkit-scrollbar { display: revert; }
+  .column { width: 340px; padding: 10px 6px 16px; scroll-snap-stop: normal; }
+  #ticket > header, #ticket-body .head, #ticket-body .md { padding-inline: max(16px, 50vw - 380px); }
+}

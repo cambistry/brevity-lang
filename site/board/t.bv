@@ -5,7 +5,7 @@ beneath, and back to the column it was opened from (`t.html#status/slug`).
 use document
 use HTTP
 use :eval = JS
-use :header, :a, :span, :article, :section, :div, :strong, :h1, :p = HTML
+use :header, :a, :span, :article, :section, :div, :strong, :h1, :p, :code = HTML
 
 hash = () : Text -> eval("decodeURIComponent(location.hash.slice(1))")
 
@@ -25,5 +25,8 @@ title Text = if (titled) Text.after(heading, "# ") else slug
 prose Text = if (titled) Text.trim(List.join(List.from(lines, 1), "\n")) else Text.trim(rest)
 fields List[Text] = List.filter(front) (l Text) -> { not Text.starts_with(l, "title:") }
 
+\ A title's parts, its `code` as code, as the board's cards have it.
+marked = (t Text) -> over(Text.split(t, "`")) (part Text, i Integer) -> if (i % 2 == 1) <code>#{part}</code> else <span>#{part}</span>
+
 body = document.body()
-body.append!(<section id="ticket"><header><a id="back" href="./#c-#{status}"><span class="chev">‹</span><span>#{status}</span></a><a id="ticket-source" href="https://github.com/cambistry/brevity-lang/blob/kanban/tickets/#{slug}.md">source</a></header><article id="ticket-body"><div class="head"><h1>#{title}</h1><div class="front">{ over(fields) (l Text) -> <div class="f"><strong>#{Text.before(l, ":")}</strong><span>#{Text.trim(Text.after(l, ":"))}</span></div> }</div></div><div class="md"><p class="body">#{prose}</p></div></article></section>)
+body.append!(<section id="ticket"><header><a id="back" href="./#c-#{status}"><span class="chev">‹</span><span>#{status}</span></a><a id="ticket-source" href="https://github.com/cambistry/brevity-lang/blob/kanban/tickets/#{slug}.md">source</a></header><article id="ticket-body"><div class="head"><h1>{ marked(title) }</h1><div class="front">{ over(fields) (l Text) -> <div class="f"><strong>#{Text.before(l, ":")}</strong><span>#{Text.trim(Text.after(l, ":"))}</span></div> }</div></div><div class="md"><p class="body">#{prose}</p></div></article></section>)

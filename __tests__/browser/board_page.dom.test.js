@@ -193,3 +193,52 @@ describe('the Brevity board — what its copy keeps', () => {
     expect(await shade(p, ['d2', 'd3', 'a'])).toEqual(['card short', 'card ', 'card ']);
   });
 });
+
+// What a visitor sees as the copy comes in: the tickets being worked first, a title's `code` as
+// code, and a column whose cards a commit leaves alone the same element, where it was scrolled to.
+const visited = {
+  columns: ['c1', '* Inbox\nqueued Queued\nactive WIP\n'],
+  'lists/queued': ['q1', 'z\n'],
+  'lists/active': ['w1', 'y\n'],
+  ...Object.fromEntries(['a', 'b', 'c'].map(n => [`tickets/${n}.md`, [`t${n}`, `# Ticket ${n}\n`]])),
+  'tickets/y.md': ['y1', '# Fix: `over` takes a `Text`\n'],
+  'tickets/z.md': ['z1', '# Ticket z\n'],
+};
+
+describe('the Brevity board — as it comes in', () => {
+  it('reads the tickets being worked, then those next in line, before the rest', async () => {
+    const state = { paths: branch('h1', visited), reads: [] };
+    await settle(await loadPage(page(true), { sources: served(state) }));
+    const tickets = state.reads.filter(r => r.startsWith('tickets/'));
+    expect(tickets.slice(0, 2).sort()).toEqual(['tickets/y.md', 'tickets/z.md']);
+    expect(tickets.length).toBe(5);
+  });
+
+  it('shows a title\'s `code` as code', async () => {
+    const p = await loadPage(page(true), { sources: served({ paths: branch('h1', visited), reads: [] }) });
+    await settle(p);
+    expect(await p.evaluate(() => [...document.querySelectorAll('#c-active .title code')].map(c => c.textContent))).toEqual(['over', 'Text']);
+    expect(await shown(p)).toEqual(['c-inbox: Ticket a, Ticket b, Ticket c', 'c-queued: Ticket z', 'c-active: Fix: over takes a Text']);
+  });
+
+  it('a commit leaves a column whose cards it doesn\'t change as it is, and changes the others in place', async () => {
+    const state = { paths: branch('h1', visited), reads: [] };
+    const p = await loadPage(page(true), { sources: served(state) });
+    await settle(p);
+    await p.evaluate(() => { globalThis.held = [document.querySelector('#c-inbox a.card'), document.getElementById('c-queued')]; });
+    Object.assign(state.paths, branch('h2', { ...visited, 'tickets/z.md': ['z2', '# Ticket z, renamed\n'] }));
+    await p.evaluate(() => globalThis.__bv_tick__(60000));
+    await settle(p);
+    expect(await p.evaluate(() => [document.querySelector('#c-inbox a.card') === globalThis.held[0], document.getElementById('c-queued') === globalThis.held[1]])).toEqual([true, true]);
+    expect(await shown(p)).toEqual(['c-inbox: Ticket a, Ticket b, Ticket c', 'c-queued: Ticket z, renamed', 'c-active: Fix: over takes a Text']);
+  });
+
+  it('a list whose read failed is read again at the next tick, and then the tickets', async () => {
+    const state = { paths: branch('h1', visited), reads: [] };
+    const p = await loadPage(page(true, '/lists/active'), { sources: served(state) });
+    await settle(p);
+    await p.evaluate(() => globalThis.__bv_tick__(60000));
+    await settle(p);
+    expect(await shown(p)).toEqual(['c-inbox: Ticket a, Ticket b, Ticket c', 'c-queued: Ticket z', 'c-active: Fix: over takes a Text']);
+  });
+});

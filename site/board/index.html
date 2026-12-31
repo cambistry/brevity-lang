@@ -3,10 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Brevity board (in Brevity)</title>
+<title>Brevity task board</title>
+<meta name="description" content="The live task board for Brevity, an actor language. The page is written in Brevity.">
+<link rel="icon" href="data:,">
 <link rel="stylesheet" href="style.css">
 <script type="module" src="../src/codegen/browser/brevity.js"></script>
 <script type="text/brevity" src="board.bv"></script>
 </head>
-<body></body>
+<body>
+<!-- Shown while the compiler loads and the first columns are read (style.css hides it then). -->
+<p id="loading">Loading the board…</p>
+</body>
 </html>
