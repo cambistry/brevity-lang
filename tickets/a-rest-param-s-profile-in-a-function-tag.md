@@ -79,3 +79,24 @@ The Done section's claim that the document is the same form (`sigTy`) doesn't ho
 interface.
 
 1. The service document's `else` signature carries `['%many', 'Anything']`, with a `front` test.
+
+## Done again (2026-12-31)
+
+A fixup of this child's commit on `t/a-dynamic-value-is-read-by-what-it-is` (211ca6616).
+
+1. **The service document's `else` signature carries the run.** `shapeParam` (src/service_shape.js) writes a
+   rest param as `['%many', 'Anything']`, positional, as the function's own type has it (`REST`,
+   src/fn_forms.js fnSignatureForm), so `extract`'s interface and the tag agree. Front test in
+   `function_types.front.test.js`: `@over = (0 -> "zero", else -> "n")`'s document.
+2. **The js project's mutation test** (`__tests__/syntax/mutation.test.js`, seed 1) drew, with this branch's
+   tests in its corpus, a mutant `main` holds too: a trailing comma deleted from a clause list
+   (list_separators.front.test.js's `sign`), the same tree. Inserting a trailing comma was an accepted
+   equivalence and deleting one wasn't; it is now ("a trailing comma is optional").
+
+### Probed
+
+| What | Result |
+|---|---|
+| `extract('@over = (0 -> "zero", else -> "n")').interface.service.public.over` | `[{ args: ['Integer'], re: ['Text'], writes: false }, { args: [['%many', 'Anything']], re: ['Text'], writes: false }]` (`args: ['Anything']` before) |
+| mutation test on `main` ff750b37c / on the branch before / after | passes / one unaccepted (the comma) / passes |
+| front, js project | 6035 passed; js 5136 + the mutation test |
