@@ -6,3 +6,4 @@ a-value-that-doesn-t-fit-is-refused-as-it-compiles
 the-test-harness-ends-and-caches-truly
 a-write-is-allowed-or-refused-alike-wherever-it-is
 a-send-is-checked-against-its-shape
+a-term-field-typed-a-list-of-a-shape-compiles
