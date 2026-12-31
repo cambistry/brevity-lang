@@ -38,3 +38,21 @@ The same fault for a List. Kept from it:
 - A `List[Integer | Float]` of `1, 4e0`: erlang `"[1,4.0]"`, rust `"[1,4e+0]"`, neither its elements'
   own Text (`1`, `4.0e+0`).
 - If a List has a rendering, decide whether it is each element's own Text.
+
+## Blocked (2026-12-31)
+
+The Expect leaves to the user whether a List, a term and a value through `Anything` in `"#{…}"` are compile
+errors or have one rendering; the tests "for each" wait on it. The Blob half (a union with Blob refused as
+`Blob` is, the error naming `p.data as Text`) is settled and doesn't need it, but it's one child, readied once.
+
+- **A. Refused.** A List, a term or an `Anything` in `"#{…}"` is a compile error, as a Blob is: Text from a
+  value that isn't a scalar is a conversion written (`Text.join`, a function of the term's). An `Anything`
+  holding one at run time fails there, on every target alike.
+- **B. One rendering, on every target.** A List as its literal, each element by its own Text (`[1, 4.0e+0]`,
+  the folded ticket's question settled as "its elements' own Text"); a term as its construction
+  (`P(x: 1, y: 2)`); an `Anything` by what it holds, a Blob in it failing as a Blob does.
+- **C. Split.** Do the Blob half now, and file the rendering choice as its own ticket in To Do.
+
+Lean: C, then B. The Blob half is ready to do; and notes/tuple-is-the-supertype-of-terms-2026-12-19.md
+(open question 4, "equality and interpolation of a `Tuple` … as terms have them") reads as though a term
+interpolates. B's forms are the ones a person would write to build the value again.
