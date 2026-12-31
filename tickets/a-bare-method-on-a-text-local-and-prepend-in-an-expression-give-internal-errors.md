@@ -77,3 +77,37 @@ Found in the correct-code-documentation pass.
 - `compile-errors-still-send-dependencies-to-the-header`
 
 Each holds its own history. Title before the merge: _Fix: a bare method on a Text local, and `>>` in an expression, give internal errors_.
+
+## Done
+
+On `t/parse-errors-and-diagnostics-say-what-is-wrong`, commit edf374d6c.
+
+- `t.upper` on a Text: "'t.upper': a Text has no field 'upper' (line 3)". The typer's untyped
+  record holds its node; validate's last report names a dot read's missing field when its object
+  is typed, and takes a line from the node's parts. A List's `xs.size` is a form and is untouched,
+  so the check is there, not on "a built-in value".
+- `1 + (0 >> xs)`: "'0 >> xs' prepends to a cell, as a statement of its own: it gives no value
+  (line 3)", from `src/prepends.js`, before typing. A statement onto no cell (`0 >> ys`) was
+  refused already, as a value nothing uses; a chain onto a cell still desugars.
+- The signature mismatch names the cell's line: `AST.refDecl` is located at its name's token
+  (the nearest that starts a line), and `check`/`checkValue` append it. On `main` the message had
+  no line at all (it moved to validate). A tuple bound to a cell gains its line too
+  (`one_value_places`).
+- `use Remote = "Remote"` with no type: "declare its interface with 'use … as { … }'";
+  `x Foo::Bar = 1`: "'Foo' in 'Foo::Bar' isn't a 'use' name"; two headers: "A file has one
+  header: its params, in a single '( params ) -> *{ body }'" (the parser's stale DI comment
+  goes).
+- Tests (front): `operators/prepend`, `core_types/list_validation`, `functions/higher_order_cells`,
+  `classes/dependency_injection`, `core_types/one_value_places`.
+
+### Probed
+
+| What | Result |
+|---|---|
+| the new and changed front tests without the src change | 8 fail |
+| front project | 6000 passed |
+| js project | 5102 passed |
+| two file headers (`(n Integer) -> *{…}` twice) | refused earlier, by the body rule: the header message wasn't reached |
+
+Not done: "what else reaches 'No type for this …'" beyond a dot read; other untyped kinds keep
+the generic message.
