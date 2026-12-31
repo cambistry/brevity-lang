@@ -8,3 +8,4 @@ a-list-spreads-into-tuple-slots
 erlang-doesn-t-read-a-function-value-s-own-type
 rust-doesn-t-read-a-function-value-s-own-type
 a-rest-param-s-profile-in-a-function-tag
+an-actor-literal-is-a-value-anywhere
