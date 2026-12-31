@@ -51,7 +51,6 @@ fix-an-overload-added-to-a-typed-function-bind-fails
 fix-js-refuses-a-value-catch-bound-in-a-loop-s-body
 fix-js-replies-a-value-catch-s-value-wrapped-in-a-list
 fix-a-local-function-s-name-rebound-is-unchecked
-the-reader-takes-an-unreduced-inner-ty
 an-actor-literal-after-an-arrow-in-a-local-function-an-arg-a-return-or-an-if-doesn-t-parse
 a-local-ref-cell-holding-a-lambda-written-calls-the-first-lambda
 an-actor-literal-reads-a-body-s-cell-live
