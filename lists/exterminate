@@ -1,3 +1,4 @@
+an-actor-literal-is-a-value-anywhere
 fix-a-ref-param-of-a-list-is-documented-without-its-ref
 fix-value-is-read-as-a-type
 fix-a-function-value-a-nested-class-hands-out-to-its-enclosing-class-can-t-be-called
@@ -5,7 +6,6 @@ fix-a-starred-name-beside-a-named-item-in-a-destructure-fails
 fix-a-pointer-cell-to-a-public-class-is-refused-as-a-value
 fix-rust-an-actor-cell-in-a-class-s-function-narrowed-to-its-class-doesn-t-build
 fix-rust-repointing-a-class-s-union-cell-holding-an-actor-then-reading-it-doesn-t-build
-an-actor-literal-is-a-value-anywhere
 fix-a-ticket-set-to-won-t-do-keeps-its-branch-after-its-branch-is-deleted
 fix-a-remote-actor-bound-again-at-file-level-fails-its-calls
 fix-a-builtin-s-arg-that-is-a-call-given-a-lambda-fails-as-it-runs-on-js-and-erlang
