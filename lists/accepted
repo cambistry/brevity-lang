@@ -1,7 +1,6 @@
 a-class-can-t-use-the-file-s-function-as-a-value
 a-call-through-a-function-param-reaches-another-name-than-the-param-s
 an-anything-replied-through-a-function-stays-an-anything
-erlang-a-call-on-or-in-an-instance-fails-in-three-places
 rust-a-call-on-a-replied-actor-or-a-writer-s-self-fails
 an-instance-made-in-a-class-s-handler-and-replied-out-answers-wrongly
 fix-a-self-slot-in-a-reply-is-typed-actor-not-its-class
