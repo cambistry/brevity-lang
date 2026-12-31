@@ -13,3 +13,4 @@ an-event-handler-can-t-write-a-public-cell
 fix-a-read-or-a-silent-call-on-an-actor-compiles-without-a-shape
 fix-a-coercion-s-interface-is-read-by-another-syntax-at-file-and-class-level
 a-grant-reaches-a-callee-known-by-value-or-by-its-document
+a-term-field-typed-a-list-of-a-shape-compiles

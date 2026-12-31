@@ -1,5 +1,6 @@
 ---
 created: 2026-12-20
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-term-field-typed-a-list-of-a-shape-compiles
 ---
 # Fix: a term field typed a List of a shape compiles
 
