@@ -1,6 +1,5 @@
 ---
 created: 2026-12-07
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-destructure-of-an-optional-shape-field-drops-the-reply-s-ty
 ---
 # Fix: a destructure of an optional shape field drops the reply's ty
 
