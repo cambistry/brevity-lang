@@ -272,3 +272,37 @@ The open question the review left (a `Function` slot's value tagged `'Function'`
 | `own` | `['%f', { re: ['Integer'] }]` (was the slot's `%or`) | the same | the same | the same |
 | `nar` | `['%f', { args: ['Anything'], re: ['Integer'] }]` (was the slot's args) | the same | the same | the same |
 | front 6008, js 5111, cam/functions/list/lambda/union tests 15284 off js | pass | pass | pass | pass |
+
+## Sent back from review (2026-12-31)
+
+Reviewed at aced0b1be. Right at file level, and a List of Anything in a class's function and a lambda;
+a lambda's tag in a class's function, and a List literal filling a declared reply, are not.
+
+```brevity
+idU = (f () -> (Integer | Text)) -> f
+K2 = () -> *{
+  @own = { l = () -> 7; return idU(&l) }
+  @lam = { return idU(() -> 7) }
+}
+@ownClass = { return K2().own() }
+@lamClass = { return K2().lam() }
+@ret = (n Integer) : List[Anything] -> [(x Integer) -> x * n]
+```
+
+```
+→ { id: '2', op: 'ownClass', fr: 'c' }
+js, erlang  ← { id: '2', re: '#<:~K2:1:own:l>', ty: ['%f', { re: [['%or', 'Integer', 'Text']], writes: false }], to: 'c' }
+rust        ← { id: '2', re: '#<:~K2:1:own:l>', ty: ['%f', { re: ['Integer'], writes: false }], to: 'c' }
+→ { id: '3', op: 'lamClass', fr: 'c' }
+js, erlang  ← { id: '3', re: '#<:~K2:2:lam:@0>', ty: ['%f', { re: [['%or', 'Integer', 'Text']], writes: false }], to: 'c' }
+rust        ← { id: '3', re: '#<:~K2:2:lam:@0>', ty: ['%f', { re: ['Integer'], writes: false }], to: 'c' }
+→ { id: '1', op: { ret: 3 }, ty: 'Integer', fr: 'c' }
+every target, main too  ← { id: '1', re: '\\#<:ret:@0:1>', ty: ['%t', 'List', 'Text'], to: 'c' }
+```
+
+At file level (`@own`, `idU(() -> 7)`) all three reply `re: ['Integer']`.
+
+1. A lambda's own tag in a class's function on js and erlang, `ownClass` and `lamClass` as rust has them.
+2. A List literal's elements held by a declared reply's type too (`ret`: the lambda's own `%f`, its
+   address unescaped).
+3. Both in `function_value_own_tag.test.js`, every target.

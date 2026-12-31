@@ -68,3 +68,51 @@ On `main` 748ed2e87, no `src` change:
 | `sums([1, 2, 3])` | `[1, 3, 6]`, a List of Integer | the same | the same | the same |
 | `counts([5, 5])` | `[2, 2]`, a List of Integer | the same | the same | the same |
 | the board with `to = Tickets.slug_of(newSlug)` | builds (js) | | | |
+
+## Sent back from review (2026-12-31)
+
+Reviewed at 56eae2244. The in-file replies are right; the ticket's own case, a dependency's caller, isn't:
+the document a dependency hands its callers (`extract(source).interface.service`, read after compile, as
+`wire/host.mjs` builds it) types a reply inferred through the file's own function `Anything`, on `main`
+and the branch alike. The caller compiles only because an `Anything` bind is accepted: `to` is
+`Anything`, not Text.
+
+```brevity
+slugify = (t Text) -> Text.lower(t)
+@slug_of = (title Text) -> slugify(title)
+@low = (title Text) -> Text.lower(title)
+@sizes = (ts List[Text]) -> List.map(ts) (t Text) -> {
+  n = Text.size(t)
+  n
+}
+```
+
+Its document:
+
+```
+slug_of: [{ args: ['Text'], re: ['Anything'], writes: false }]     expect re: ['Text']
+low:     [{ args: ['Text'], re: ['Text'], writes: false }]
+sizes:   [{ args: [['%t','List',['Text']]], re: ['Anything'], writes: false }]     expect re: [['%t','List','Integer']]
+```
+
+A caller given it:
+
+```brevity
+use Tickets = "T"
+@go = (s Text) -> {
+  to = Tickets.slug_of(s)
+  return :to
+}
+```
+
+types `go`'s reply `{ to: 'Anything' }` (its document); as it runs the tag is the value's (`ty: { to: 'Text' }`).
+
+The test's three cases are all in one file, so none crosses a dependency; and the board's
+`to = Tickets.slug_of(newSlug)` now holds an `Anything` where it held a Text.
+
+1. A file's document types each public function's reply as the typer infers it: through a call to
+   the file's own function (`slug_of`: `re: ['Text']`), and through a map whose lambda ends in a
+   local (`sizes`: a List of Integer).
+2. `to = Tickets.slug_of(newSlug)` in the board types `to` a Text.
+3. A runtime test with a dependency, the caller compiled against the dependency's own compiled
+   document, every target, `go` replying with its document's `re: [{ to: 'Text' }]`.

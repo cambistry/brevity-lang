@@ -71,3 +71,51 @@ Board 354 passed.
   WIP, so none in WIP is stale-flagged. "Waiting on you" is the red `design` tag, as before.
 - `--print` (`view/print.bv`) doesn't show `↑`/`✗`.
 - kulakanban's copy of `kanban/` isn't updated.
+
+## Sent back from review (2026-12-31)
+
+Reviewed at 3ef206a10. The scripts' half is right; the board's conflict mark never shows on git 2.46.0, and
+two board tests fail there.
+
+`@conflicts!` (kanban/bv/model/sync.bv) runs `merge-tree --write-tree --quiet`; `--quiet` isn't an
+option of git 2.46.0's merge-tree, which exits 129, so no card is ever `✗`:
+
+    $ git --version
+    git version 2.46.0
+    $ git merge-tree --write-tree --quiet main t/alpha      (f.txt changed on both sides)
+    error: unknown option `quiet'
+    exit 129
+
+`npm run test:board` on the branch, this station (git 2.46.0):
+
+    ✕ a branch's state is computed from git: `↑` when origin hasn't all of it, a red `✗` when it conflicts with origin's main
+        - "«- Beta ⎇   …   »   ✓ Alpha ⎇✗"
+        + "«- Beta ⎇   …   »   ✓ Alpha ⎇"
+    ✕ a slug gone beyond kanban, which a rename can't follow: …
+        fatal: a branch named 't/alpha' already exists
+    Tests: 2 failed, 356 passed, 358 total
+
+The second failure follows from the first: its cleanup (t/alpha deleted, main put back) doesn't run once
+an expect fails.
+
+Also: with a commit on main here that origin hasn't (a note committed, not yet pushed), `bringUp` is false
+and `land` says "has uncommitted edits the landing touches"; main here has diverged from origin's, which is
+what it should say.
+
+    mainBase → fac47db, bringUp → false
+    ## main...origin/main [ahead 1, behind 1]
+
+Not settled, the user's to confirm: the ticket asked that the conflicted files go to an agent in the
+worktree; the script leaves the rebase in progress for the agent that ran it ("Not done").
+
+Before readying again (a fixup of this child's commit on `t/the-ticket-scripts-do-what-work-md-says`):
+1. The trial merge works on git 2.46: no `--quiet` (its output is captured anyway); exit 1 is a conflict,
+   any other non-zero a failure the sync says, never read as clean.
+2. The branch-state test's cleanup in a `finally`, as `the-board-s-escaped-check-reads-its-configured-remote`'s
+   is, so a failure doesn't take the next test down.
+3. `land` says main here has diverged from origin's when it has, and names the edits only when they are what
+   stopped the fast-forward.
+4. Run `npm run test:board` on git 2.46.0 (this station) or say the version it needs in kanban/README.md.
+
+When accepted: file `the-bv-board-s-print-shows-a-branch-s-state` (`--print` shows `↑` and `✗`) at the top of
+To Do.

@@ -111,3 +111,31 @@ On `t/parse-errors-and-diagnostics-say-what-is-wrong`, commit edf374d6c.
 
 Not done: "what else reaches 'No type for this …'" beyond a dot read; other untyped kinds keep
 the generic message.
+
+## Sent back from review (2026-12-31)
+
+Reviewed at edf374d6c. The prepend, the signature's line, the `use` and header messages are right; a
+field read is refused saying so only where a typed bind holds it, and "what else reaches 'No type for
+this …'" (the Expect) wasn't done: an index of a scalar still reaches it.
+
+```brevity
+@go = {
+  t Text = "a"
+  return t.upper
+}
+```
+
+| Shape | main | branch |
+|---|---|---|
+| `r Text = t.upper` | No type for this DotAccessExpr | `'t.upper': a Text has no field 'upper' (line 3)` |
+| `return t.upper` | `A reply's value has no type: nothing gives one. Write it: 'v T = …', then reply v` | the same |
+| `r = t.upper.lower` | `'r' needs a type: nothing gives its value one. Write it: 'r T = …'` | the same |
+| `r Text = t[0]` (`t Text`) | No type for this IndexExpr | `No type for this IndexExpr (line 3)` |
+| `r Integer = n[0]`, `r Boolean = b[0]` | No type for this IndexExpr | the same, with its line |
+| `p[0]` on a term, `k[0]` on an instance | `'p[…]': 'P' has no '@[…]'` | the same |
+
+1. A read of a field the value hasn't is refused naming it wherever it stands: a reply, an untyped
+   bind, an arg, not only a typed bind. That refusal comes before the "needs a type" checks.
+2. An index of a value with no `[]` (a Text, an Integer, a Boolean) is refused saying so, as a term's is.
+3. Look again for what else reaches "No type for this …", and name each found, refused or filed.
+4. A front test of each.

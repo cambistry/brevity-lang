@@ -93,3 +93,64 @@ Front 5997, js 5103 passed.
 The `@`-entry shape literal (`a as { @n () -> (Integer) }`) parses in a class body and not in a function's:
 `Unrecognized interface entry '@ n () -> (Integer)'`, the subject of
 `fix-a-coercion-s-interface-is-read-by-another-syntax-at-file-and-class-level`.
+
+## Sent back from review (2026-12-31)
+
+Reviewed at c6e8de363. The refusals hold everywhere (handler, class function, lambda, local, cell;
+bound `R(Box())`, `R(b)`, file level, a silent `inner.zap...`). A regression on rust, and the
+coerced forms the ticket allows fail.
+
+```brevity
+@Box = (n Integer) -> *{
+  @count *Integer = 3
+}
+pass = (x Anything) -> x
+@viaShape = {
+  x = pass(@Box(5)) as { count () -> (Integer) }
+  c Integer = x.count
+  return c + 1
+}
+rd = (a Actor) -> { return (a as @Box).count + 1 }
+@viaParam = { return rd(@Box(2)) }
+K = () -> *{
+  @k = {
+    x = pass(@Box(5)) as { count () -> (Integer) }
+    c Integer = x.count
+    return c + 1
+  }
+}
+@inClass = { return K().k() }
+```
+
+| Sent | main | branch |
+|---|---|---|
+| `viaShape` | 4 every target | js, erlang 4; rust `ex: "'c': the destructure got 0 values for 1"` |
+| `viaParam` | refused (`requires a type annotation`) | js `ex: error`; erlang, rust don't build (`Unsupported DotAccessExpr on Identifier`) |
+| `inClass` | `ex: error` every target | the same (js reads `x__1.count`, a property) |
+
+Unchecked, compiling on main and the branch:
+
+```brevity
+Box = () -> *{ @who = { return "b" } }
+R = (inner *) -> *{
+  @p = { return inner.zap() }
+  @q = { return inner.k }
+}
+@chained = { return R(Box()).p() }
+@chainedActor = (a Actor) -> { return R(a).p() }
+@read = {
+  r = R(Box())
+  return r.q()
+}
+```
+
+`r = R(Box())` and `r = R(a)` are refused; the chained constructions aren't; nor is `inner.k`,
+a read Box doesn't answer.
+
+1. Rust: a coerced read held in a typed local replies 4 (the field-read change in
+   src/codegen/rust/expressions.js takes the reply's value twice).
+2. `(a as @Box).count` on a param `a Actor` replies 4 on every target.
+3. A coerced read in a class's function sends it, on every target: `inClass` replies 4.
+4. The `*` param check covers a construction wherever it stands, chained included, and a read
+   the param's uses make (`inner.k`).
+5. Each in `types/a_send_needs_a_shape` (every target) and its front test.

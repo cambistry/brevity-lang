@@ -97,3 +97,32 @@ On `t/the-targets-agree`, commit f34411e9d.
 | `held(top)`, rust, browser | — | `"box"` |
 
 js 5104 passed with the change.
+
+## Sent back from review (2026-12-31)
+
+Reviewed at f34411e9d. A literal arg and the actor clause are right everywhere (file, a class's
+function, a local overload, a lambda, `-2`); a non-literal arg still runs a different clause on rust.
+
+```brevity
+first = (x Decimal) -> "decimal"
+first << (x Integer) -> "integer"
+@var = (n Integer) -> first(n)
+@nested = { return first(List.size([1, 2])) }
+```
+
+```
+→ { id: '5', op: { var: 2 }, ty: 'Integer', fr: 'c' }
+js, erlang  ← { id: '5', re: 'integer', ty: 'Text', to: 'c' }
+rust        ← { id: '5', re: 'decimal', ty: 'Text', to: 'c' }              (main the same)
+→ { id: '8', op: 'nested', fr: 'c' }
+js, erlang  ← { id: '8', re: 'integer', ty: 'Text', to: 'c' }
+rust        ← { id: '8', re: 'decimal', ty: 'Text', to: 'c' }              (main the same)
+```
+
+An Integer value isn't a Decimal (`d = (x Decimal) -> …; d(n)` is refused, every target), so by the
+Decision the Integer clause is the one. `firstSure` finds it, but only a literal is written into the tree;
+rust's matcher lets an Integer into the Decimal clause.
+
+1. The clause `firstSure` chose is the call's in the lowered tree, read by every target (no target's own
+   matcher deciding a call the compiler settled): `var(2)` and `nested` reply "integer" on rust.
+2. Both in `overload_literal.test.js`, every target.
