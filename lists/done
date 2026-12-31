@@ -1,3 +1,4 @@
+fix-a-pipe-s-condition-clause-beside-a-send-to-an-instance-fails-as-it-runs
 a-chained-call-on-an-actor-s-reply-at-file-level-fails-at-load-in-the-browser
 fix-a-self-slot-in-a-reply-is-typed-actor-not-its-class
 an-instance-made-in-a-class-s-handler-and-replied-out-answers-wrongly

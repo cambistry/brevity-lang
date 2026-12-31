@@ -1,5 +1,6 @@
 ---
 created: 2026-12-29
+commit: https://github.com/cambistry/brevity-lang/commit/c95f6d720187c016c97f3219c63384ee1648d9af
 ---
 # Fix: a pipe's condition clause beside a clause sending to an instance fails as it runs
 
