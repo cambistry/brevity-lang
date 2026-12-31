@@ -27,3 +27,6 @@ a-grouped-value-replied-with-an-operator-after-it-doesn-t-parse
 fix-a-coercion-s-interface-is-read-by-another-syntax-at-file-and-class-level
 a-grant-reaches-a-callee-known-by-value-or-by-its-document
 a-term-field-typed-a-list-of-a-shape-compiles
+a-file-binding-takes-its-value-s-type
+a-destructure-of-an-optional-shape-field-drops-the-reply-s-ty
+a-local-named-function-s-type-settles-its-writes
