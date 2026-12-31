@@ -1,5 +1,6 @@
 ---
 created: 2026-12-13
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/js-text-of-an-integer-compiles-and-throws-at-runtime
 ---
 # Fix: `Text(n)` of an Integer isn't converted, and fails in a body on js
 
