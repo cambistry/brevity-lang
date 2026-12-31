@@ -1,6 +1,5 @@
 ---
 created: 2026-12-12
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/the-reader-takes-an-unreduced-inner-ty
 ---
 # Fix: the reader takes an unreduced `[T]` inside a `ty`
 
@@ -81,3 +80,40 @@ rust. Red: the dom project, the browser host's reader of `children` (closure_chi
 reactive_element, onclick, style, attributes, xml_text_interpolation: 32 tests). Next: the
 browser host's `$new` reader takes a lone child and a List tag; then the erlang and rust readers'
 walk, and a test per reader of the three rows, `re` too.
+
+## Done (2026-12-31)
+
+On `t/the-targets-agree` (07d97b9b9), the two `WIP:` commits of `t/the-reader-takes-an-unreduced-inner-ty`
+brought over, finished, and folded into one. That branch can go once this lands.
+
+- **Every reader walks the tag:** js (`_bv_inner_unreduced`, in `_bv_malformed` and in the pending reply's
+  check, which looked at the top only), so the browser and the wire host, which read through it; erlang
+  (`bv_inner_unreduced_`, in `bv_bad_args_` and `bv_bad_wire_`); rust (`bv_inner_unreduced`, in `bv_bad_args`
+  and `bv_bracketed_one`, every reply site's). A List tag's element, a tuple's entry and a named slot's, an
+  op's and a reply's. A `%f` form's lists aren't read, nor a Tuple held as one.
+- **`children` a List** (the Decision): `listTag` in `src/codegen/dom_new_ty.js`. A text-only element's
+  (`style`, `textarea`; notes/element-content-by-type-2026-12-27.md, after this ticket was set aside) stays
+  one Text, its slot's type. Node slots (`__tests__/xml/node_slots.test.js`, also newer) move to the
+  decided form.
+- **The browser host** read a List child of `children` (a node slot of a run-time List, `t.bv`'s
+  `<p>{ inline(…) }</p>`) as the runtime's cons cell, drawn `[object Object]`: `listsOf` turns each element
+  that's a List into an array by its tag (`arraysOf`).
+- **The js writer** tagged a List with the type's one-entry form (`['%t', 'List', [T]]`) wherever every
+  element's own tag was the element type, and an empty List (js's `null`) so too; an inside read of a
+  cell (`_own.tag()`, `_cell.tag()`) sent the cell's type as is. The new check refused the program's own
+  replies (`self/peer_list`). `_bv_own_tags` gives the value's own tags, by position, an empty List's none,
+  and both reads go through it.
+- **The ticket's rows, in today's wire form:** `__tests__/core_types/unreduced_inner_tag.test.js`, a
+  request's List element, tuple entry and named slot, and a reply's List element and tuple entry, on js,
+  erlang, rust and browser; the wire host's in `__tests__/wire/http/http.test.js`.
+
+### Probed
+
+| What | Result |
+|---|---|
+| `op: { count: 7 }`, `ty: ['%t', 'List', 'Integer']` / `['%t', 'List', ['Integer']]` / `['Integer']` | `re: 1` / `bad_op` / `bad_op`, every target |
+| `op: { two: [1, 7] }`, `ty: ['Integer', ['%t', 'List', ['Integer']]]`; `{ named: { xs: 7 } }`, `ty: { xs: ['%t', 'List', ['Integer']] }` | `bad_op`, every target |
+| reply `re: 7, ty: ['%t', 'List', ['Integer']]` | the waiting call fails, every target (js read it as an Integer before) |
+| erlang and rust without their reader change | the new test's 6 cases fail |
+| `t.bv`'s `$new` for a paragraph, before the host fix | `children: [{ head: 'one two', tail: [] }]` read, `<p>[object Object]</p>` drawn |
+| front, js, erlang + rust, dom | 6026; 5137; 10274; 788 |
