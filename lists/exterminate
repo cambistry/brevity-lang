@@ -58,7 +58,6 @@ a-live-text-s-fixed-parts-are-read-where-it-s-made
 merge-trouble-isn-t-blocked
 a-tuple-bound-to-a-union-name-is-refused-only-as-it-runs
 the-js-board-keeps-its-column-and-scroll-on-a-refresh
-a-local-named-function-s-type-settles-its-writes
 a-term-field-typed-a-list-of-a-shape-compiles
 a-bare-method-on-a-text-local-and-prepend-in-an-expression-give-internal-errors
 an-event-handler-can-t-write-a-public-cell
