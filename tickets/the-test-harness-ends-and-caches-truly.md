@@ -1,6 +1,7 @@
 ---
 created: 2026-12-29
 children: the-board-s-tests-hang-when-the-board-fails-to-build, plover-callback-on-rust-times-out-under-the-full-run, rust-cache-expires-by-last-use, a-cloned-rust-workspace-caches-the-clone-s-old-binary-as-new-code-s
+commit: https://github.com/cambistry/brevity-lang/commit/f6864ddbd5944c7d2c65eaea5b8c8518cf973505
 ---
 # The test harness should end its runs and cache truly
 
