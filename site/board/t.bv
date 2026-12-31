@@ -4,29 +4,236 @@ beneath, and back to the column it was opened from (`t.html#status/slug`).
 ========================================================================
 use document
 use HTTP
+use Clock
 use :eval = JS
-use :header, :a, :span, :article, :section, :div, :strong, :h1, :p, :code = HTML
+use :Element, :header, :a, :span, :article, :section, :div, :strong, :em, :code, :h1, :h2, :h3, :h4, :p, :ul, :ol, :li, :pre, :blockquote, :hr, :table, :thead, :tbody, :tr, :th, :td = HTML
 
 hash = () : Text -> eval("decodeURIComponent(location.hash.slice(1))")
 
-place Text = hash()
-status Text = Text.before(place, "/")
-slug Text = Text.after(place, "/")
-text Text = HTTP.get("https://raw.githubusercontent.com/cambistry/brevity-lang/kanban/tickets/#{slug}.md")
+repoUrl = "https://github.com/cambistry/brevity-lang"
+place List[Text] = Text.split(hash(), "/")
+status Text = List.first(place) ?? ""
+slug Text = List.at(place, 1) ?? ""
+
+------------------------------------------------------------------------
+The Markdown tickets use, as elements: headings, paragraphs, lists, code,
+tables and quotes, and in a line `code`, **strong** and *em*. Each is made
+as an element with text in it, so anything else in a ticket, HTML
+included, shows as the characters it is.
+------------------------------------------------------------------------
+\ A line's text split by a mark: every other part, from the second, is within a pair of them.
+\ With an odd one, the last is text.
+within = (t Text, mark Text) : List[Text] -> {
+  parts List[Text] = Text.split(t, mark)
+  n = List.size(parts)
+  if (n % 2 == 1) return parts
+  tail Text = List.join(List.from(parts, n - 2), mark)
+  return List.append(List.take(parts, n - 2), tail)
+}
+
+term Span(text: Text, code: Boolean)
+\ Code first, since the marks in it are its own: "``" around code with a "`" in it, then "`".
+spansOf = (t Text) : List[Span] -> List.flatten(over(within(t, "``")) (outer Text, i Integer) -> {
+  if (i % 2 == 1) [Span(text: Text.trim(outer), code: true)] else over(within(outer, "`")) (inner Text, j Integer) -> Span(text: inner, code: j % 2 == 1)
+})
+
+\ `*em*` or `_em_`: a phrase between two marks, by itself. Any other `*` or `_` is text, as in
+\ `*Integer` or `a_name`, so the text is split where such a phrase starts.
+phrase = (t Text) -> Text.starts_with(t, /(?:[*][^ *](?:[^*]*[^ *])?[*]|_[^ _](?:[^_]*[^ _])?_)(?![A-Za-z0-9_*])/)
+emphasized = (t Text) : List[Text | Element] -> {
+  made *List[Text | Element] = []
+  over(Text.split(t, /(?<![^ (])(?=(?:[*][^ *](?:[^*]*[^ *])?[*]|_[^ _](?:[^_]*[^ _])?_)(?![A-Za-z0-9_*]))/)) (part Text) -> {
+    if (phrase(part)) {
+      mark = Text.first(part)
+      made <- List.append(List.append(made, <em>#{Text.before(Text.from(part, 1), mark)}</em>), Text.after(Text.from(part, 1), mark))
+    } else { made <- List.append(made, part) }
+  }
+  return made
+}
+
+\ A line's nodes. A strong run may hold code, so whether the text is strong is kept from span to span.
+inline = (t Text) : List[Text | Element] -> {
+  spans List[Span] = spansOf(t)
+  marks = List.size(Text.split(List.join(over(List.filter(spans) (s Span) -> { not s.code }) (s Span) -> s.text, ""), "**"))
+  heavy *Boolean = false
+  made *List[Text | Element] = []
+  over(spans) (s Span) -> {
+    if (s.code) {
+      made <- List.append(made, if (heavy) <strong><code>#{s.text}</code></strong> else <code>#{s.text}</code>)
+    } else {
+      runs List[Text] = if (marks % 2 == 1) Text.split(s.text, "**") else [s.text]
+      over(runs) (run Text, i Integer) -> {
+        if (i > 0) { heavy <- not heavy }
+        if (heavy) { made <- List.append(made, <strong>#{run}</strong>) } else { made <- List.concat(made, emphasized(run)) }
+      }
+    }
+  }
+  return made
+}
+
+indentOf = (l Text) -> Text.size(l) - Text.size(Text.trim_start(l))
+\ A line less its first `n` columns, as far as they're blank.
+outdent = (l Text, n Integer) -> if (indentOf(l) < n) Text.trim_start(l) else Text.from(l, n)
+ordered = (l Text) -> Text.starts_with(Text.trim_start(l), /[0-9]+[.)] /)
+isItem = (l Text) -> ordered(l) or Text.starts_with(Text.trim_start(l), /[-*] /)
+
+\ An ordered item's number.
+numberOf = (l Text) : Integer -> reduce(0, Text.split(Text.before(Text.trim_start(l), /[.)]/), "")) (n Integer, d Text) -> n * 10 + Text.index_of("0123456789", d)
+
+\ What block a line starts.
+kindOf = (l Text) : Text -> {
+  t = Text.trim(l)
+  if (t == "") return ""
+  if (Text.starts_with(t, "```")) return "fence"
+  if (isItem(l)) return "list"
+  if (indentOf(l) >= 4) return "code"
+  if (Text.starts_with(t, /[#]+ /)) return "heading"
+  if (Text.starts_with(t, "|")) return "table"
+  if (Text.starts_with(t, ">")) return "quote"
+  if (t == "---" or t == "***") return "rule"
+  return "text"
+}
+
+\ Whether a block goes on with a line, the one before it given.
+goesOn = (kind Text, first Text, before Text, l Text) : Boolean -> {
+  k = kindOf(l)
+  \ A wrapped line may start with a number: only a first item ends a paragraph.
+  if (kind == "text") return k == "text" or k == "code" or (ordered(l) and not Text.starts_with(Text.trim_start(l), /1[.)] /))
+  if (kind == "code") return k == "code" or k == ""
+  if (kind == "list") {
+    if (k == "" or indentOf(l) > indentOf(first)) return true
+    if (k == "list") return ordered(l) == ordered(first)
+    return k == "text" and Text.trim(before) != ""
+  }
+  return k == kind and (kind == "table" or kind == "quote")
+}
+
+\ How many of the lines are the first's block.
+spanOf = (kind Text, ls List[Text]) : Integer -> {
+  first Text = List.first(ls) as Text
+  n = List.size(ls)
+  i *Integer = 1
+  if (kind == "fence") {
+    repeat while i < n and not Text.starts_with(Text.trim(List.at(ls, i) ?? ""), "```") { i <- i + 1 }
+    return i + 1
+  }
+  repeat while i < n and goesOn(kind, first, List.at(ls, i - 1) ?? "", List.at(ls, i) ?? "") { i <- i + 1 }
+  return i
+}
+
+\ A list's items, each its lines, less its mark and what it's indented by.
+itemsOf = (ls List[Text]) : List[List[Text]] -> {
+  edge = indentOf(List.first(ls) as Text)
+  items *List[List[Text]] = []
+  item *List[Text] = []
+  width *Integer = 0
+  over(ls) (l Text) -> {
+    if (isItem(l) and indentOf(l) <= edge) {
+      if (not List.empty?(item)) { items <- List.append(items, item) }
+      said Text = Text.after(Text.trim_start(l), " ")
+      width <- Text.size(l) - Text.size(said)
+      item <- [said]
+    } else { item <- List.append(item, outdent(l, width)) }
+  }
+  return List.append(items, item)
+}
+
+\ A table row's cells; `\|` is a `|` in one.
+cellsOf = (l Text) : List[Text] -> {
+  t = Text.replace(Text.trim(l), "\\|", "\u{1}")
+  inner = if (Text.ends_with(t, "|")) Text.slice(t, 1, Text.size(t) - 1) else Text.from(t, 1)
+  return over(Text.split(inner, "|")) (c Text) -> Text.trim(Text.replace(c, "\u{1}", "|"))
+}
+isRuler = (l Text) -> Text.contains(l, "-") and Text.trim(Text.replace(Text.replace(Text.replace(l, "|", ""), "-", ""), ":", "")) == ""
+
+tableOf = (ls List[Text]) : Element -> {
+  headed = List.size(ls) > 1 and isRuler(List.at(ls, 1) ?? "")
+  rows List[Text] = if (headed) List.from(ls, 2) else ls
+  heads List[Text] = if (headed) List.take(ls, 1) else []
+  return <table><thead>{ over(heads) (l Text) -> <tr>{ over(cellsOf(l)) (c Text) -> <th>{ inline(c) }</th> }</tr> }</thead><tbody>{ over(rows) (l Text) -> <tr>{ over(cellsOf(l)) (c Text) -> <td>{ inline(c) }</td> }</tr> }</tbody></table>
+}
+
+headingOf = (l Text) : Element -> {
+  mark = Text.before(l, " ")
+  said = Text.trim(Text.after(l, " "))
+  if (mark == "#" or mark == "##") return <h2>{ inline(said) }</h2>
+  if (mark == "###") return <h3>{ inline(said) }</h3>
+  return <h4>{ inline(said) }</h4>
+}
+
+itemOf = (ls List[Text]) : Element -> {
+  kids List[Element] = blocksOf(ls)
+  return <li>{ kids }</li>
+}
+codeOf = (ls List[Text]) : Element -> <pre><code>#{List.join(ls, "\n")}</code></pre>
+
+blockOf = (kind Text, ls List[Text]) : Element -> {
+  first Text = List.first(ls) as Text
+  if (kind == "heading") return headingOf(Text.trim(first))
+  if (kind == "rule") return <hr></hr>
+  if (kind == "table") return tableOf(ls)
+  if (kind == "quote") {
+    quoted List[Element] = blocksOf(over(ls) (l Text) -> Text.trim_start(Text.after(l, ">")))
+    return <blockquote>{ quoted }</blockquote>
+  }
+  if (kind == "code") return codeOf(over(ls) (l Text) -> outdent(l, 4))
+  if (kind == "fence") {
+    closed = List.size(ls) > 1 and Text.starts_with(Text.trim(List.last(ls) as Text), "```")
+    n = if (closed) List.size(ls) - 1 else List.size(ls)
+    return codeOf(over(List.slice(ls, 1, n)) (l Text) -> outdent(l, indentOf(first)))
+  }
+  if (kind == "list") {
+    items List[List[Text]] = itemsOf(ls)
+    if (ordered(first)) return <ol start="#{numberOf(first)}">{ over(items) (item List[Text]) -> itemOf(item) }</ol>
+    return <ul>{ over(items) (item List[Text]) -> itemOf(item) }</ul>
+  }
+  return <p>{ inline(List.join(over(ls) (l Text) -> Text.trim(l), " ")) }</p>
+}
+
+blocksOf = (lines List[Text]) : List[Element] -> {
+  left *List[Text] = lines
+  made *List[Element] = []
+  repeat while not List.empty?(left) {
+    kind = kindOf(List.first(left) as Text)
+    n = if (kind == "") 1 else spanOf(kind, left)
+    ls List[Text] = List.take(left, n)
+    left <- List.from(left, n)
+    if (kind != "") { made <- List.append(made, blockOf(kind, ls)) }
+  }
+  return made
+}
+
+------------------------------------------------------------------------
+The page: the ticket, read now and, until it's in, each minute. GitHub may
+not answer (it limits what one network reads in an hour), and a read that
+fails says nothing, so after 10 seconds without it the page says so.
+------------------------------------------------------------------------
+text *Text = ""
+waited *Integer = 0
+
+\ A field's value: a commit's or a comparison's address on this repo is a link.
+fieldOf = (v Text) -> if (Text.starts_with(v, "#{repoUrl}/")) <span><a href="#{v}">#{Text.after(v, "#{repoUrl}/")}</a></span> else <span>#{v}</span>
+
+waiting = (ticks Integer) : Element -> <article id="ticket-body"><p class="status">#{if (ticks < 2) "Loading the ticket…" else "GitHub hasn't sent this ticket. It may have been renamed, or GitHub may be limiting reads from this network. The page tries again every minute."}</p></article>
 
 \ The front matter is the lines between the first two `---`; the rest is the body.
-parts List[Text] = Text.split(text, "---\n")
-front List[Text] = if (List.size(parts) >= 3) List.filter(Text.split(List.at(parts, 1) as Text, "\n")) (l Text) -> { Text.contains(l, ":") } else []
-rest Text = if (List.size(parts) >= 3) List.join(List.from(parts, 2), "---\n") else text
-lines List[Text] = Text.split(Text.trim(rest), "\n")
-heading = List.first(lines) ?? ""
-titled = Text.starts_with(heading, "# ")
-title Text = if (titled) Text.after(heading, "# ") else slug
-prose Text = if (titled) Text.trim(List.join(List.from(lines, 1), "\n")) else Text.trim(rest)
-fields List[Text] = List.filter(front) (l Text) -> { not Text.starts_with(l, "title:") }
-
-\ A title's parts, its `code` as code, as the board's cards have it.
-marked = (t Text) -> over(Text.split(t, "`")) (part Text, i Integer) -> if (i % 2 == 1) <code>#{part}</code> else <span>#{part}</span>
+ticketOf = (t Text) : Element -> {
+  parts List[Text] = Text.split(t, "---\n")
+  fronted = Text.starts_with(t, "---\n") and List.size(parts) >= 3
+  front List[Text] = if (fronted) List.filter(Text.split(List.at(parts, 1) as Text, "\n")) (l Text) -> { Text.contains(l, ":") } else []
+  rest Text = if (fronted) List.join(List.from(parts, 2), "---\n") else t
+  lines List[Text] = Text.split(Text.trim(rest), "\n")
+  heading = List.first(lines) ?? ""
+  titled = Text.starts_with(heading, "# ")
+  title Text = if (titled) Text.after(heading, "# ") else slug
+  prose List[Text] = if (titled) List.from(lines, 1) else lines
+  fields List[Text] = List.filter(front) (l Text) -> { not Text.starts_with(l, "title:") }
+  return <article id="ticket-body"><div class="head"><h1>{ inline(title) }</h1><div class="front">{ over(fields) (l Text) -> <div class="f"><strong>#{Text.before(l, ":")}</strong>{ fieldOf(Text.trim(Text.after(l, ":"))) }</div> }</div></div><div class="md">{ blocksOf(prose) }</div></article>
+}
 
 body = document.body()
-body.append!(<section id="ticket"><header><a id="back" href="./#c-#{status}"><span class="chev">‹</span><span>#{status}</span></a><a id="ticket-source" href="https://github.com/cambistry/brevity-lang/blob/kanban/tickets/#{slug}.md">source</a></header><article id="ticket-body"><div class="head"><h1>{ marked(title) }</h1><div class="front">{ over(fields) (l Text) -> <div class="f"><strong>#{Text.before(l, ":")}</strong><span>#{Text.trim(Text.after(l, ":"))}</span></div> }</div></div><div class="md"><p class="body">#{prose}</p></div></article></section>)
+body.append!(<section id="ticket"><header><a id="back" href="./#c-#{status}"><span class="chev">‹</span><span>#{status}</span></a><a id="ticket-source" href="#{repoUrl}/blob/kanban/tickets/#{slug}.md">source</a></header>{ if (text == "") waiting(waited) else ticketOf(text) }</section>)
+
+read! = () -> { text <- HTTP.get("https://raw.githubusercontent.com/cambistry/brevity-lang/kanban/tickets/#{slug}.md") }
+sub... Clock.every(seconds: 60, immediate: true), (now Text) -> { if (text == "") { read! } }
+sub... Clock.every(seconds: 5), (now Text) -> { if (text == "") { waited <- waited + 1 } }

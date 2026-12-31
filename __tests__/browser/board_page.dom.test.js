@@ -11,12 +11,13 @@ import { loadTestPage as loadPage } from '../../src/codegen/browser/harness.js';
 // columns and reads what's missing.)
 const board = fs.readFileSync(new URL('../../site/board/board.bv', import.meta.url), 'utf8');
 
-const page = (fresh, failing = null) => `
+const page = (fresh, failing = null, refused = false) => `
   <html>
   <head>
     <script>
       ${fresh ? 'localStorage.clear();' : ''}
       ${failing ? `const F = window.fetch; let fails = 1; window.fetch = (u, o) => String(u).endsWith('${failing}') && fails-- > 0 ? Promise.reject(new TypeError('offline')) : F(u, o);` : ''}
+      ${refused ? `const G = window.fetch; let refusing = true; globalThis.__bv_answer__ = () => { refusing = false; }; window.fetch = (u, o) => refusing && String(u).includes('github') ? Promise.reject(new TypeError('refused')) : G(u, o);` : ''}
       const clock = { now: Date.UTC(2026, 11, 27, 12, 0, 0), fns: [] };
       globalThis.__bv_timers__ = {
         setInterval: (f, ms) => clock.fns.push(f),
@@ -240,5 +241,33 @@ describe('the Brevity board — as it comes in', () => {
     await p.evaluate(() => globalThis.__bv_tick__(60000));
     await settle(p);
     expect(await shown(p)).toEqual(['c-inbox: Ticket a, Ticket b, Ticket c', 'c-queued: Ticket z', 'c-active: Fix: over takes a Text']);
+  });
+});
+
+// GitHub limits what one network reads in an hour, and a read it refuses says nothing: the page
+// says so after two ticks with no answer, and the board shows once there's one.
+describe('the Brevity board — when GitHub doesn\'t answer', () => {
+  const late = (p) => p.evaluate(() => document.getElementById('late').textContent);
+
+  it('says so on a first visit, and shows the board once the head is read', async () => {
+    const p = await loadPage(page(true, null, true), { sources: served({ paths: branch('h1', files), reads: [] }) });
+    await settle(p);
+    expect(await late(p)).toBe('');
+    for (let i = 0; i < 2; i++) { await p.evaluate(() => globalThis.__bv_tick__(60000)); await settle(p); }
+    expect(await late(p)).toMatch(/^GitHub hasn't answered yet/);
+    await p.evaluate(() => { globalThis.__bv_answer__(); globalThis.__bv_tick__(60000); });
+    await settle(p);
+    expect(await late(p)).toBe('');
+    expect(await shown(p)).toEqual(['c-queued: Ticket B (bang late), Ticket A', 'c-active: ', 'c-inbox: Ticket C']);
+  });
+
+  it('on a return visit, shows the copy it kept and says it may be out of date', async () => {
+    const sources = served({ paths: branch('h1', files), reads: [] });
+    await settle(await loadPage(page(true), { sources }));
+    const p = await loadPage(page(false, null, true), { sources });
+    await settle(p);
+    for (let i = 0; i < 2; i++) { await p.evaluate(() => globalThis.__bv_tick__(60000)); await settle(p); }
+    expect(await late(p)).toMatch(/may be out of date/);
+    expect(await shown(p)).toEqual(['c-queued: Ticket B (bang late), Ticket A', 'c-active: ', 'c-inbox: Ticket C']);
   });
 });

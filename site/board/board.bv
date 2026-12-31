@@ -297,6 +297,7 @@ take! = (h Text) -> {
     texts <- Map.remove(texts, s)
     Storage.remove!(s)
   }
+  answered!
   head <- h
   blobs <- files
   shas <- {}
@@ -305,10 +306,23 @@ take! = (h Text) -> {
   sync!
 }
 
+\ Whether GitHub is being asked for the head, or its tree, and hasn't answered; and for how many
+\ ticks of 5 seconds there has been no answer, or no board. A read that fails (GitHub limits what
+\ one network reads in an hour) says nothing, so the page says it after two.
+asking *Boolean = false
+waited *Integer = 0
+wait! = () -> { waited <- if (asking or List.empty?(panes)) waited + 1 else 0 }
+answered! = () -> {
+  asking <- false
+  waited <- 0
+}
+
 \ The head, and when it has moved, the new one taken; else, when a read
 \ failed and the readers are done, the files still missing read again.
 poll! = () -> {
+  asking <- true
   h Text = headOf(HTTP.get(headUrl))
+  if (h == head) { answered! }
   if (h != head) { take!(h) } else if (left > 0 and List.empty?(queue)) { sync! }
 }
 
@@ -317,8 +331,14 @@ The page, then the copy: as Storage has it, then the branch's head read
 now and each minute after.
 ------------------------------------------------------------------------
 repoUrl = "https://github.com/#{repo}"
+notice = (ticks Integer, bare Boolean) : Text -> {
+  if (ticks < 2) return ""
+  if (bare) return "GitHub hasn't answered yet. It may be limiting reads from this network, which it counts by the hour. The page tries again every minute."
+  return "GitHub isn't answering, so this may be out of date. The page tries again every minute."
+}
 body = document.body()
 body.append!(<header id="bar"><div id="about"><h1>Brevity task board</h1><div>The work on <a href="#{repoUrl}">Brevity</a>, an actor language, live from GitHub. This page is <a href="#{repoUrl}/blob/main/site/board/board.bv">written in Brevity</a>. <span id="reading">{{ if (left > 0) "Reading #{left} files…" else "" }}</span></div></div><nav id="tabs">{ over(panes) (each Pane) -> each.tab() }</nav></header>)
+body.append!(<div id="late">{{ notice(waited, List.empty?(panes)) }}</div>)
 body.append!(<main id="columns">{ over(panes) (each Pane) -> each.column() }</main>)
 
 \ The column the address names, or WIP, shown once it's there.
@@ -331,3 +351,4 @@ head <- if (storedHead == null) "" else storedHead as Text
 blobs <- if (storedBlobs == null) [] else List.filter(Text.split(storedBlobs as Text, "\n")) (l Text) -> { l != "" }
 if (head != "") { sync! }
 sub... Clock.every(seconds: 60, immediate: true), (now Text) -> { poll! }
+sub... Clock.every(seconds: 5), (now Text) -> { wait! }

@@ -97,7 +97,6 @@ body { display: flex; flex-direction: column; height: 100dvh; overflow: hidden; 
   border-radius: 999px; white-space: nowrap; }
 #tabs a .n { font-size: 12px; margin-left: 4px; opacity: .8; }
 .card .slug { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--dim); }
-#ticket-body .body { white-space: pre-wrap; font-size: 14.5px; }
 #ticket-body .front .f { display: contents; }
 #ticket-body .front strong { font-weight: 500; }
 
@@ -106,8 +105,12 @@ body { display: flex; flex-direction: column; height: 100dvh; overflow: hidden; 
   font-size: 13.5px; color: var(--dim); }
 #about h1 { margin: 0; font-size: 17px; color: var(--ink); }
 #about a { color: var(--accent); }
-#loading { margin: 40px 16px; text-align: center; color: var(--dim); }
-body:has(.column) #loading { display: none; }
+/* The page's own words, in place of the board or a ticket or above it. A page's script adds to its
+   body after what the HTML has there, so the bar is put first here. */
+#bar { order: -1; }
+#loading, #late { margin: 40px 16px; text-align: center; color: var(--dim); }
+body:has(.column, #ticket, #late:not(:empty)) #loading, #late:empty { display: none; }
+body:has(.column) #late { flex: none; margin: 8px 16px 0; font-size: 14px; }
 
 /* On a wide screen the columns stand side by side, as many as fit. */
 @media (min-width: 700px) {
@@ -116,3 +119,15 @@ body:has(.column) #loading { display: none; }
   .column { width: 340px; padding: 10px 6px 16px; scroll-snap-stop: normal; }
   #ticket > header, #ticket-body .head, #ticket-body .md { padding-inline: max(16px, 50vw - 380px); }
 }
+
+/* A ticket's text. */
+#ticket-body .md { font-size: 15px; }
+#ticket-body .md > :first-child { margin-top: 12px; }
+#ticket-body p, #ticket-body ul, #ticket-body ol { margin: 0 0 10px; }
+#ticket-body ul, #ticket-body ol { padding-left: 24px; }
+#ticket-body li { margin-bottom: 4px; }
+#ticket-body li > p { margin-bottom: 4px; }
+#ticket-body h4 { font-size: 15px; margin: 14px 0 4px; }
+#ticket-body hr { border: 0; border-top: 1px solid var(--line); margin: 18px 0; }
+#ticket-body table { margin-bottom: 12px; }
+#ticket-body pre { margin: 0 0 12px; }
