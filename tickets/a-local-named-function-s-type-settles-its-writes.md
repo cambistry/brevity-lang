@@ -1,5 +1,6 @@
 ---
 created: 2026-12-23
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-local-named-function-s-type-settles-its-writes
 ---
 # Fix: a local named function's type, and an instance's lambda replied out, leave `writes` unsettled
 
