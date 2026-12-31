@@ -1,5 +1,6 @@
 ---
 created: 2026-12-10
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-literal-arg-to-an-overloaded-function-picks-its-clause-differently-per-target
 ---
 # Fix: an overload's clause is picked differently per target, and a Text clause beside an actor type's fails
 
