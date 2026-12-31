@@ -1,5 +1,6 @@
 ---
 created: 2026-12-29
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/two-function-values-share-an-address-or-have-none
 ---
 # Fix: two function values share an address, or one has none
 
