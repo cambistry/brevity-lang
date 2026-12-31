@@ -176,3 +176,35 @@ rust `program.js` `capSites`: `lambdaArmRows(…, perConstruction ∪ constructe
 3. Type rust's `bv_cap_kept` read as its slot is.
 4. Lower the `capSites` set into the front end: one mark, read by each target.
 5. The three shapes in `closures_per_construction.test.js`, every target.
+
+## Done again (2026-12-30)
+
+A fixup of this child's commit on `t/a-function-value-reaches-the-function-it-names` (40acbc37b),
+the branch rebased on `main` 748ed2e87.
+
+1. **A class's clauses read their construction, on erlang and rust.** Erlang holds the run note
+   around every overload group whose value is a construction, the file's and a class's alike
+   (`capRun`, src/codegen/erlang/program.js), the one held before put back after, and a capture's
+   read takes it there (`bv_cap_kept_(get(bv_cap_run_), …)`, no `CapRun_` variable). Rust takes the
+   note at a class's clause body's start, as the file's does (`genRustChildPublicFnCode`).
+2. **A lambda in a clause reads it too** (erlang), the read taking the held note as the lambda runs
+   in the clause.
+3. **Rust types the read as a Value** where a slot takes one: a List's element (`rustAsValue`) and
+   `givesValue` both know a `fromConstruction` read for what it is.
+4. **Decided once.** The front end marks each function answered only at a construction's own path
+   (`construction`, src/captures.js: a closure each of whose constructions is its own, and an
+   overload clause whose value is a construction), contracted on `Function` and `FunctionDecl`;
+   `constructionRows` (src/codegen/send_scopes.js) reads it, and js, erlang and rust take their
+   sites from it in place of their three unions.
+5. Tests: `classLater` and `nest` in `closures_per_construction.test.js`'s overload describe, every
+   target; `front`: the mark on each clause and closure (`overload_constructions`, `captures`,
+   `fn_arms`, `guard_order`, the contract).
+
+### Probed
+
+| Case | js | erlang | rust | browser |
+|---|---|---|---|---|
+| `classKeep!`, then `classLater` | `[11, 21]` | `[11, 21]` | `[11, 21]` | `[11, 21]` |
+| `nest(2)`: `ap(&g, 1)`, `g("a")` (the `[n]` clause) | `[3, 2]` | the same | the same | the same |
+| `closures_per_construction` whole (10) | pass | pass | pass | pass |
+| closure, lambda, overload and clause tests (716 off js) | | pass | pass | pass |
