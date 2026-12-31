@@ -1,3 +1,4 @@
+fix-a-self-slot-in-a-reply-is-typed-actor-not-its-class
 an-instance-made-in-a-class-s-handler-and-replied-out-answers-wrongly
 rust-a-call-on-a-replied-actor-or-a-writer-s-self-fails
 erlang-a-call-on-or-in-an-instance-fails-in-three-places
