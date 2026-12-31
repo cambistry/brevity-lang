@@ -2,3 +2,4 @@ a-function-value-reaches-the-function-it-names
 a-dynamic-value-is-read-by-what-it-is
 a-held-actor-is-reached-wherever-it-is-held
 every-name-and-call-has-its-type-the-rest
+a-dependency-s-function-replying-a-call-has-no-inferred-reply
