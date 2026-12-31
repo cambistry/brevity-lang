@@ -56,3 +56,23 @@ the place to start. Then on every target, a test beside `__tests__/cam/use_names
 - `a-second-sub-of-one-id-to-and-sender-by-a-use-name-orphans-the-first`
 
 Each holds its own history. Title before the merge: _Fix: a relayed request's reply is held while the file waits on its own call_.
+
+## Blocked
+
+The held reply needs no decision; a repeated `$sub` does, and the notes leave it open
+(notes/peers-and-types-2026-12-07.md lists "the re-sent `$sub` after a link heals: the same id …
+or a new one" as open). A direct `$sub` repeated under one id, `to` and sender is registered twice
+on rust (`cell_subs` pushes it again, no match on the key); the others are unprobed.
+
+Options for a second `$sub` of one id, `to` and sender, direct or relayed alike:
+
+- **A. It replaces the first** (my lean): the earlier is ended (a relay sends its `$unsub`) and
+  the second answers, with its first value. A re-send after a link heals is then harmless: the
+  subscriber holds one subscription per id, as it holds one reply per id for a call.
+- **B. It's refused:** an error reply under that id; the first stays. A heal's re-send must then
+  `$unsub` first, or pick a new id.
+- **C. Both stay open; one `$unsub` ends both.** Each write answers twice under one id, which a
+  subscriber can't tell apart.
+
+With A or B decided, the fix and its test (beside `__tests__/cam/use_names.test.js`, every
+target) cover both the held reply and the repeated `$sub`.
