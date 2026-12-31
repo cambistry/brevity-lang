@@ -1,3 +1,5 @@
+fix-a-comparison-of-an-integer-and-a-text-compiles
+fix-a-list-function-given-a-value-that-isn-t-a-list-is-typed-anything
 fix-a-text-or-element-reply-in-a-child-slot-hangs-the-page
 fix-an-element-typed-reply-or-list-of-element-isn-t-taken-as-an-html-element
 fix-a-handler-s-local-function-granted-a-file-cell-from-a-lambda-fails
