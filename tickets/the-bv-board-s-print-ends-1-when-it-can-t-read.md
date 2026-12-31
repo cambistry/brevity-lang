@@ -39,3 +39,28 @@ a crash.
 - `the-board-crashes-printing-a-kanban-with-no-lists`
 
 Each holds its own history. Title before the merge: _Fix: the bv board's `--print` never ends when it can't read the board_.
+
+## Done
+
+On `t/the-board-reads-and-shows-what-is-there`, commit 5b7383e05. Tests only: both problems are gone on
+`main` (748ed2e87).
+
+- A failed read: the host's read throws, which is the process's crash (`wire/wire.mjs`, decided
+  in notes/board-faults-2026-12-02.md): logged, on stderr, and it ends 1, printing nothing.
+- An empty `.kanban` (no columns, its `lists/` and `tickets/` empty): `aBoard` finds no board,
+  "board: no board at …", and it ends 1, which the ticket allows; no crash.
+- Tests (`kanban/bv/__tests__/start.test.js`): the empty `.kanban` through the harness; the
+  failed read (`lists/inbox` unreadable) by spawning `wire run kanban/bv … --print`, since the
+  crash path is `wire.mjs`'s, outside `start`.
+
+### Probed
+
+| What | Result |
+|---|---|
+| real `wire run kanban/bv <board> --print`, `lists/inbox` mode 000 | exit 1, `EACCES … lists/inbox` on stderr |
+| the same through the test harness (`process.on` a stub) | the read's exception escapes to jest: why the test spawns |
+| `--print` on a blank columns file, a list naming a missing ticket, an empty ticket, a one-word column, a ticket's front matter of one bare word | each ends 0: no actor faults |
+| `start.test.js` | 10 passed |
+
+Not found: an actor's fault (an `ex` reply) during `--print`, which is what would still hang;
+none of the shapes above makes one.
