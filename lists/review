@@ -1,3 +1,4 @@
+the-test-harness-ends-and-caches-truly
 the-board-s-tests-hang-when-the-board-fails-to-build
 plover-callback-on-rust-times-out-under-the-full-run
 rust-cache-expires-by-last-use
