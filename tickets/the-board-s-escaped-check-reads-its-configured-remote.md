@@ -1,5 +1,6 @@
 ---
 created: 2026-12-16
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/the-board-s-escaped-check-reads-its-configured-remote
 ---
 # Fix: the board's escaped check should read its configured remote
 
