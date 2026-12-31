@@ -52,7 +52,7 @@ import {
   genTyBody,
   mayHoldBuiltActor,
 } from './statements.js';
-import { replaysOn } from '../ref_captures.js';
+import { replaysAfter } from '../ref_captures.js';
 
 // ── Conditional return chain builder ────────────────────────────────────────
 
@@ -686,6 +686,8 @@ ${fnName}({SubOp_, Target_}, Message, Payload, Id, From) when SubOp_ =:= <<"$sub
     %% $subs (bv_eval_sub_). Asked again while it ran, its first reply is the latest.
     SubKey_ = {Target_, Id, SubFrom_},
     put({bv_sub_disp_, SubKey_}, fun ${fnName}/5),
+    %% A closure's construction, as its address named it (bv_cap_arm_): each replay runs it so.
+    case get(bv_cap_at_) of undefined -> ok; SubCap_ -> put({bv_sub_cap_, SubKey_}, SubCap_) end,
     %% \`$sub.\` is \`$sub\` with nothing back now: evaluated for what it reads, its value unsent.
     case {SubOp_, bv_first_answer_(SubKey_, fun() -> ${answer} end)} of
         {<<"$sub.">>, {ok, _, _}} -> {ok, null, null};
@@ -1147,31 +1149,9 @@ function genChildHandleOp(ctx, actor, lambdaFrom = ctx.lambdaHandlers.length) {
   const childPublicFns = actor.functions.filter(f => _isPublicFn(f));
   const childPrivateFns = actor.functions.filter(f => f.type === 'FunctionDecl' && f.name && !_isPublicFn(f));
 
-  // Ref-captured-by for this child's non-silent @/# fns (same as main actor).
-  const silentFnNames = new Set();
-  for (const fn of [...childPublicFns, ...childPrivateFns]) {
-    if (!fn.name) continue;
-    const hasReply = fn.body.some(s => s.type === 'Reply');
-    const hasImplicit = fn.body.some(s => s.type === 'ImplicitReturn');
-    const hasSilent = fn.body.some(s => s.type === 'SilentTerminator');
-    if (fn.name.endsWith('.') || (hasSilent && !hasReply && !hasImplicit)) silentFnNames.add(fn.name);
-  }
+  // What a write to each cell replays (src/captures.js lowerReplays).
   const savedRefCapturedBy = ctx._refCapturedBy;
-  const refCapturedBy = new Map();
-  for (const fn of [...childPublicFns, ...childPrivateFns]) {
-    if (!fn.name) continue;
-    const isPub = fn.name.startsWith('@') && !fn.name.startsWith('@@') && !fn.name.startsWith('set@');
-    const isPriv = fn.name.startsWith('#');
-    if (!isPub && !isPriv) continue;
-    // An entry's subscribers are told only after its `set @[…]` runs (EntryReplay).
-    if (/^[@#]?at__$/.test(fn.name)) continue;
-    if (silentFnNames.has(fn.name)) continue;
-    for (const refName of replaysOn(fn)) {
-      if (!refCapturedBy.has(refName)) refCapturedBy.set(refName, new Set());
-      refCapturedBy.get(refName).add(fn.name);
-    }
-  }
-  ctx._refCapturedBy = refCapturedBy;
+  ctx._refCapturedBy = replaysAfter(actor);
 
   // Set child self_send prefix so actorFnNames calls route to child dispatch
   const lambdaStart = lambdaFrom;
@@ -1753,31 +1733,8 @@ function genProgram(ctx, actor, allActors, options = {}) {
   const publicFns = actor.functions.filter(f => isFnDecl(f) && _isPublic(f));
 
   // Ref-captured-by map: for every non-silent @/# fn that reads a state ref,
-  // record refName -> Set<fnFullName>. Used by set sites (set@<cell> and raw
-  // SetStatement on state refs) to re-evaluate derived fns per subscriber.
-  const silentFnNames = new Set();
-  for (const fn of [...publicFns, ...privateFns]) {
-    if (!fn.name) continue;
-    const hasReply = fn.body.some(s => s.type === 'Reply');
-    const hasImplicit = fn.body.some(s => s.type === 'ImplicitReturn');
-    const hasSilent = fn.body.some(s => s.type === 'SilentTerminator');
-    if (fn.name.endsWith('.') || (hasSilent && !hasReply && !hasImplicit)) silentFnNames.add(fn.name);
-  }
-  const refCapturedBy = new Map();
-  for (const fn of [...publicFns, ...privateFns]) {
-    if (!fn.name) continue;
-    const isPub = fn.name.startsWith('@') && !fn.name.startsWith('@@') && !fn.name.startsWith('set@');
-    const isPriv = fn.name.startsWith('#');
-    if (!isPub && !isPriv) continue;
-    // An entry's subscribers are told only after its `set @[…]` runs (EntryReplay).
-    if (/^[@#]?at__$/.test(fn.name)) continue;
-    if (silentFnNames.has(fn.name)) continue;
-    for (const refName of replaysOn(fn)) {
-      if (!refCapturedBy.has(refName)) refCapturedBy.set(refName, new Set());
-      refCapturedBy.get(refName).add(fn.name);
-    }
-  }
-  ctx._refCapturedBy = refCapturedBy;
+  // What a write to each cell replays (src/captures.js lowerReplays).
+  ctx._refCapturedBy = replaysAfter(actor);
   const hasFns = privateFns.length > 0;
   const stateVarDecls = actor.stateVarDecls || [];
   const constructorParams = actor.initParams || [];
@@ -3034,7 +2991,7 @@ export function codegenErlang(ast, options = {}) {
         const fn = fns[i];
         if (!hasPrimaryActor && i === 0) {
           // No primary Actor exists (Function() initializer) — first clause becomes the primary
-          const synActor = AST.actor(baseName, { ...fn.actorDef });
+          const synActor = { ...AST.actor(baseName, { ...fn.actorDef }), replays: fn.actorDef.replays };
           active.push(synActor);
           existingActorNames.add(baseName);
           ctx.actorInfo.set(baseName, { actor: synActor, asClauses: synActor.asClauses || [] });
@@ -3042,7 +2999,7 @@ export function codegenErlang(ast, options = {}) {
         } else {
           const mangledName = `${baseName}_ov${overloads.length}`;
           overloads.push({ mangledName, params: fn.actorDef.params || fn.params || [] });
-          const synActor = AST.actor(mangledName, { ...fn.actorDef });
+          const synActor = { ...AST.actor(mangledName, { ...fn.actorDef }), replays: fn.actorDef.replays };
           active.push(synActor);
           existingActorNames.add(mangledName);
           ctx.actorInfo.set(mangledName, { actor: synActor, asClauses: synActor.asClauses || [] });

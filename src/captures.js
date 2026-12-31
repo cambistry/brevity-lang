@@ -14,6 +14,7 @@
 // Codegen reads `captures` and decides none of it (src/tree_contract.js).
 
 import { FUNCTION_SCOPES } from './names.js';
+import { resolveSuperclassChain } from './subclass.js';
 
 // Whether `fn` is `outer`, or inside it.
 const within = (fn, outer, parents) => {
@@ -45,6 +46,7 @@ export function lowerCaptures(ast) {
   };
   walk(ast, null);
   lowerCellReads(ast, parents);
+  lowerReplays(ast);
   for (const fn of functions) {
     const captures = [];
     let readsItself = false;
@@ -98,7 +100,8 @@ const WRITES = new Set(['SetStatement', 'StateAssign', 'RefDecl']);
 // to it, not followed. What's written in `once(…)` (onceRead), and the
 // whole of a function declared `-> once { … }`, is read as it is, not followed
 // (notes/reactive-reads-2026-12-04.md). A subscription's callback has its own, for a target that
-// runs it as a function (\`@__sub_P\`).
+// runs it as a function (\`@__sub_P\`), and so has a function value, for a subscription to its
+// address.
 function lowerCellReads(ast, parents) {
   // Each function's clauses, by any of them: an overload's are the functions of its actor of its
   // name.
@@ -120,8 +123,9 @@ function lowerCellReads(ast, parents) {
         decls.push(f);
       }
     }
-    // A subscription's callback, which a target may run as a function of its actor's.
-    if (node.type === 'SubscribeCall') decls.push(node);
+    // A subscription's callback, which a target may run as a function of its actor's; a function
+    // value written in a body, whose address a subscription may name (src/fn_arms.js).
+    if (node.type === 'SubscribeCall' || node.type === 'Function') decls.push(node);
     for (const [k, v] of Object.entries(node)) if (k !== 'loc' && v && typeof v === 'object') collect(v);
   };
   collect(ast);
@@ -165,5 +169,47 @@ function lowerCellReads(ast, parents) {
     };
     follow(f);
     f.cellReads = [...out];
+  }
+}
+
+// What a write to each of an actor's cells answers again (notes/subscribability-2026-11-23.md
+// rule 1), \`replays\`: by the cell's name, each function a subscription to which is replayed, by
+// its name: its functions, its own and those it inherits (a subclass's of a name its own), that
+// reply and read the cell (cellReads), and its function values that read it, by their arms' ops
+// (src/fn_arms.js). A silent function (\`f.\`, or one ending in a silent terminator with no reply)
+// or function value (\`h.\`) replies nothing to replay; an entry's subscribers are told after its \`set @[…]\` runs
+// (EntryReplay).
+function lowerReplays(ast) {
+  const actorByName = new Map((ast.actors || []).filter(a => a.name).map(a => [a.name, a]));
+  const silent = (fn) => fn.name.endsWith('.') || ((fn.body || []).some(s => s.type === 'SilentTerminator')
+    && !(fn.body || []).some(s => s.type === 'Reply' || s.type === 'ImplicitReturn'));
+  const replayed = (fn) => {
+    if (typeof fn.name !== 'string') return false;
+    const pub = fn.name.startsWith('@') && !fn.name.startsWith('@@') && !fn.name.startsWith('set@');
+    return (pub || fn.name.startsWith('#')) && !/^[@#]?at__$/.test(fn.name) && !silent(fn);
+  };
+  // Each actor, and each constructor clause's (\`C << *(…)\`), as lowerCellReads finds them.
+  const actors = [];
+  const seen = new Set();
+  const collect = (node) => {
+    if (!node || typeof node !== 'object' || seen.has(node)) return;
+    seen.add(node);
+    if (Array.isArray(node)) { for (const x of node) collect(x); return; }
+    for (const actor of [node.type === 'Actor' && node, node.actorDef].filter(Boolean)) if (!actors.includes(actor)) actors.push(actor);
+    for (const [k, v] of Object.entries(node)) if (k !== 'loc' && v && typeof v === 'object') collect(v);
+  };
+  collect(ast);
+  for (const actor of actors) {
+    const own = new Set((actor.functions || []).map(f => f.name));
+    const inherited = actor.name ? resolveSuperclassChain(actorByName, actor).inheritedFunctions : [];
+    const fns = [...(actor.functions || []), ...inherited.filter(f => !own.has(f.name) && !f.name?.startsWith('#'))];
+    const replays = {};
+    const add = (cell, name) => { (replays[cell] ??= []).includes(name) || replays[cell].push(name); };
+    for (const fn of fns) if (fn.type === 'FunctionDecl' && replayed(fn)) for (const c of fn.cellReads || []) add(c, fn.name);
+    for (const row of ast.arms || []) {
+      if (row.actor !== (actor.name ?? null) || row.fn?.type !== 'Function' || row.op.endsWith('.')) continue;
+      for (const c of row.fn.cellReads || []) add(c, row.op);
+    }
+    actor.replays = replays;
   }
 }

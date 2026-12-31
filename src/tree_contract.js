@@ -21,7 +21,8 @@ export const CONTRACT = {
   // not declared in an instance body: the targets' routing finds it by it. What its lower layers
   // answer for it (`forwards`, src/call_to.js): each function's op and name, each cell's wire name,
   // the layer that answers it, and its type where it's one.
-  Actor: { cellToken: 'addresses/fn_arms.front.test.js', rootPath: 'addresses/fn_arms.front.test.js', forwards: 'functions/call_to.front.test.js' },
+  // What a write to each of its cells answers again (\`replays\`, src/captures.js lowerReplays).
+  Actor: { cellToken: 'addresses/fn_arms.front.test.js', rootPath: 'addresses/fn_arms.front.test.js', forwards: 'functions/call_to.front.test.js', replays: 'functions/cell_reads.front.test.js' },
   // A function value written in the program: its address, relative to the actor whose code holds
   // it (src/fn_arms.js). The program's table of them, a row each: its address, that actor, the
   // arm that answers it, the body that arm runs, and its type.
@@ -30,11 +31,13 @@ export const CONTRACT = {
   // type, and whether it's copied where the closure is made or a cell read live; and whether it
   // reads its own name, its value of itself; and whether each construction is its own, under its
   // site with an id. Its reply's slots, each static, when its type gives them (\`replyFields\`,
-  // src/slot_tags.js).
+  // src/slot_tags.js). The cells it replays on, for a subscription to its address
+  // (\`cellReads\`, src/captures.js).
   Function: {
     at: 'addresses/fn_arms.front.test.js', replyShape: 'functions/call_replies.front.test.js', replyOrSelf: 'functions/call_replies.front.test.js',
     captures: 'functions/captures.front.test.js', readsItself: 'functions/captures.front.test.js', perConstruction: 'functions/captures.front.test.js',
     replyFields: 'values/slot_tags.front.test.js', valueTag: 'values/slot_tags.front.test.js',
+    cellReads: 'functions/cell_reads.front.test.js',
   },
   // A name a function value captures (src/captures.js): copied where the closure is made, or a
   // cell read live where it's run.

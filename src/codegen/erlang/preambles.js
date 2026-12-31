@@ -3903,7 +3903,7 @@ bv_eval_sub_(Sub_, Fun_) ->
     put({bv_deps_, Sub_}, Keep_),
     case Live_ of
         true -> {Res_, Gone_};
-        false -> erase({bv_again_, Sub_}), erase({bv_sub_disp_, Sub_}), {ended, Gone_}
+        false -> erase({bv_again_, Sub_}), erase({bv_sub_disp_, Sub_}), erase({bv_sub_cap_, Sub_}), {ended, Gone_}
     end.
 %% A subscription's first arg, by its tags: an entry's key, {key, K}, or none.
 bv_sub_key_(null, _) -> none;
@@ -3923,6 +3923,8 @@ bv_republish_({Target_, SId_, SFrom_} = Sub_, Disp) ->
             case [R_ || {I_, F_, _, _} = R_ <- bv_dict_list_({cell_subs, Target_}), I_ =:= SId_, F_ =:= SFrom_] of
                 [{_, _, Args_, Ty_} | _] ->
                     Disp_ = case get({bv_sub_disp_, Sub_}) of undefined -> Disp; D_ -> D_ end,
+                    %% A closure's subscription runs with the construction it named (bv_cap_note_).
+                    case get({bv_sub_cap_, Sub_}) of undefined -> ok; Cap_ -> put(bv_cap_at_, Cap_) end,
                     Op_ = case Args_ of null -> Target_; _ -> [Args_, Target_] end,
                     Msg_ = case Ty_ of null -> #{<<"id">> => SId_, <<"op">> => Op_}; _ -> #{<<"id">> => SId_, <<"op">> => Op_, <<"ty">> => Ty_} end,
                     {Res_, Gone_} = bv_eval_sub_(Sub_, fun() -> Disp_(Target_, Msg_, Args_, SId_, <<"__parent">>) end),
@@ -4008,6 +4010,7 @@ bv_sub_ended_(Sub_) ->
             bv_end_deps_(bv_dict_list_({bv_deps_, Sub_})),
             erase({bv_deps_, Sub_}),
             erase({bv_sub_disp_, Sub_}),
+            erase({bv_sub_cap_, Sub_}),
             ok
     end.
 bv_end_deps_(Deps) -> lists:foreach(fun bv_unsub_dep_/1, Deps).

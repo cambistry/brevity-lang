@@ -40,7 +40,7 @@ import {
   genRustLocals, genRustReBody, genRustReWireOne, genRustTyBody, genRustBlockBind, blockBindRun, genRustWhileStatementLine, genRustWhileStatement,
   handleTypedBind_FunctionCallExpr,
 } from './statements.js';
-import { replaysOn } from '../ref_captures.js';
+import { replaysAfter } from '../ref_captures.js';
 import { enclosingFnNames } from '../fn_signature.js';
 
 // The names a class reads from the actors it's declared in, with their types.
@@ -1570,31 +1570,9 @@ function genRustChildMethods(allActors) {
     // The child is the current actor while its functions are generated.
     const savedCurrentActorName = G.ctx.currentActorName;
     G.ctx.currentActorName = actor.name || '';
-    // Build ref-captured-by for this child's non-silent @/# fns.
-    const _childSilent = new Set();
-    for (const fn of (mergedActor.functions || [])) {
-      if (!fn.name) continue;
-      const hasReply = fn.body?.some(s => s.type === 'Reply');
-      const hasImplicit = fn.body?.some(s => s.type === 'ImplicitReturn');
-      const hasSilent = fn.body?.some(s => s.type === 'SilentTerminator');
-      if (fn.name.endsWith('.') || (hasSilent && !hasReply && !hasImplicit)) _childSilent.add(fn.name);
-    }
+    // What a write to each cell replays (src/captures.js lowerReplays).
     const savedRefCapturedBy = G.ctx._refCapturedBy;
-    const _childRefCapturedBy = new Map();
-    for (const fn of (mergedActor.functions || [])) {
-      if (!fn.name) continue;
-      const isPub = fn.name.startsWith('@') && !fn.name.startsWith('@@') && !fn.name.startsWith('set@');
-      const isPriv = fn.name.startsWith('#');
-      if (!isPub && !isPriv) continue;
-      // An entry's subscribers are told only after its `set @[…]` runs (EntryReplay).
-      if (/^[@#]?at__$/.test(fn.name)) continue;
-      if (_childSilent.has(fn.name)) continue;
-      for (const refName of replaysOn(fn)) {
-        if (!_childRefCapturedBy.has(refName)) _childRefCapturedBy.set(refName, new Set());
-        _childRefCapturedBy.get(refName).add(fn.name);
-      }
-    }
-    G.ctx._refCapturedBy = _childRefCapturedBy;
+    G.ctx._refCapturedBy = replaysAfter(mergedActor);
     G.ctx.remoteInstanceVars = new Set();
 
     // Add merged non-public function names to actorFnNames so expression codegen routes through self_send

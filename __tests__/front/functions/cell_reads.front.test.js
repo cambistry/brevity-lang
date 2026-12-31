@@ -61,3 +61,32 @@ describe('the cells a function replays on', () => {
     expect(subs).toEqual(['sub, replays on c']);
   });
 });
+
+// What a write to each of an actor's cells answers again (src/captures.js lowerReplays): each
+// function that replies and reads it, its own and those it inherits, and each function value
+// written in its code that reads it, by its arm's op. A silent function replies nothing to replay.
+describe('what a write to a cell replays', () => {
+  const tree = compileTree(`
+    c *Integer = 100
+    @read = { return c }
+    @quiet. = { x Integer = c }
+    @mk = (n Integer) -> {
+      g = () -> n + c
+      return &g
+    }
+    Base = () -> *{
+      k *Integer = 1
+      @get = { return k }
+    }
+    Sub = () -> *{ is Base }
+  `);
+  const actor = (name) => tree.actors.find(a => (a.name ?? null) === name);
+
+  it('is each function that replies and reads it, and each function value that does', () => {
+    expect(printContract(actor(null))).toBe('(file), a write replays c: @read @mk mk:g');
+  });
+
+  it("is a class's own and inherited functions'", () => {
+    expect(printContract(actor('Base'))).toBe('Base, a write replays k: @get');
+  });
+});

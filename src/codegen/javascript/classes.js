@@ -34,7 +34,7 @@ import {
 } from './statements.js';
 import { isLiteralDefault, orderParamsForDefaults } from '../../param_defaults.js';
 import { subscribedParams } from '../../call_args.js';
-import { replaysOn } from '../ref_captures.js';
+import { replaysAfter } from '../ref_captures.js';
 
 // A silent name's trailing `.` (`log.`, `@go.`) becomes `$` and a writing name's
 // trailing `!` becomes `$w` — `$` is a JS identifier character no Brevity name
@@ -835,26 +835,9 @@ function genClass(ctx, actor, exportKw, remotes = null) {
     ...constructorParams.map(p => p.name),
   ];
 
-  // Ref-captured-by map: which non-silent public fns reference each ref in
-  // their body. Set@<cell>'s notifyBlock uses this to fire re-evaluation
-  // dispatches for subscribers of any fn that derives from the cell being set.
-  const refCapturedBy = new Map();
-  for (const fn of [...publicFns, ...privateFns]) {
-    if (!fn.name) continue;
-    const isPublic = fn.name.startsWith('@') && !fn.name.startsWith('@@') && !fn.name.startsWith('set@');
-    const isPrivate = fn.name.startsWith('#');
-    if (!isPublic && !isPrivate) continue;
-    // An entry's subscribers are told only after its `set @[…]` runs (EntryReplay).
-    if (/^[@#]?at__$/.test(fn.name)) continue;
-    if (silentFnNames.has(fn.name)) continue;
-    for (const refName of replaysOn(fn)) {
-      if (!refCapturedBy.has(refName)) refCapturedBy.set(refName, new Set());
-      // Store the full name (with @ or # sigil) so replay emits the right
-      // dispatch op and storage key can be derived as name.slice(1).
-      refCapturedBy.get(refName).add(fn.name);
-    }
-  }
-  ctx._refCapturedBy = refCapturedBy;
+  // What a write to each cell replays (src/captures.js lowerReplays): its set's notice answers
+  // each subscription to those functions again.
+  ctx._refCapturedBy = replaysAfter(mergedActor);
   // All functions (public + private) go through dispatch as self-send targets
   const allDispatchFns = [...publicFns, ...privateFns];
   ctx._allDispatchFns = allDispatchFns;
@@ -2427,7 +2410,8 @@ ${actor.name ? '' : `    // A call through a function value of ours that has lef
       // Its args are kept with their tags, which a replay sends with them. What it
       // answers is evaluated as the subscription's: the reads it makes go out as \`$sub\`s.
       if (!message._ans) {
-        const _rec = { id, fr: _replyTo, args: _subArgs, ...('ty' in message ? { ty: message['ty'] } : {}), route: message._route || null, target: _target, ...(opName === '$sub.' && { quiet: true }) };
+        // A closure's construction (\`_capAt\`), whose captures a replay runs it with.
+        const _rec = { id, fr: _replyTo, args: _subArgs, ...(_capSet !== undefined && { cap: _capAt }), ...('ty' in message ? { ty: message['ty'] } : {}), route: message._route || null, target: _target, ...(opName === '$sub.' && { quiet: true }) };
         if (_subs) _subs.push(_rec);
         return this.#_answer({ ...message, _sub: _rec });
       }
@@ -2602,12 +2586,12 @@ export function codegen(ast, options = {}) {
         const fn = fns[i];
         if (!hasPrimaryActor && i === 0) {
           // No primary Actor exists (Function() initializer case) — first clause becomes the primary
-          const synActor = AST.actor(baseName, { ...fn.actorDef });
+          const synActor = { ...AST.actor(baseName, { ...fn.actorDef }), replays: fn.actorDef.replays };
           syntheticActors.push(synActor);
         } else {
           const mangledName = `${baseName}_ov${overloads.length}`;
           overloads.push({ mangledName, params: fn.actorDef.params || fn.params || [] });
-          const synActor = AST.actor(mangledName, { ...fn.actorDef });
+          const synActor = { ...AST.actor(mangledName, { ...fn.actorDef }), replays: fn.actorDef.replays };
           syntheticActors.push(synActor);
         }
       }

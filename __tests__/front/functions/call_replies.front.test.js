@@ -76,7 +76,7 @@ describe('what a call replies', () => {
     expect(found(functionIn(tree, '@calls!'), n => n.type === 'FnRef')).toEqual(['&one function replies 1']);
     expect(found(functionIn(tree, '@calls!'), n => n.type === 'Function' && !n.name).filter(s => !s.startsWith(':calls!:l'))).toEqual([
       ':calls!:@0 replies 1, slots tagged "Integer", value tagged "Integer"',
-      ':calls!:@1 or self, slots tagged "*"',
+      ':calls!:@1, replays on total or self, slots tagged "*"',
     ]);
   });
 

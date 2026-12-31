@@ -62,7 +62,7 @@ export function printContract(node) {
     // A function value: its address, what it captures, what it replies to what calls it, and its
     // reply's slots' tags where its type gives them.
     case 'Function':
-      return `${node.at ?? '(no address)'}${capturesOf(node)}${node.readsItself ? ', reads itself' : ''}${node.perConstruction ? ', each its own' : ''}${replies(node)}${node.replyFields ? `, slots tagged ${node.replyFields.map(printSlotTag).join(', ')}` : ''}${node.valueTag ? `, value tagged ${printSlotTag({ positional: true, slotTag: node.valueTag })}` : ''}`;
+      return `${node.at ?? '(no address)'}${capturesOf(node)}${readsOf(node)}${node.readsItself ? ', reads itself' : ''}${node.perConstruction ? ', each its own' : ''}${replies(node)}${node.replyFields ? `, slots tagged ${node.replyFields.map(printSlotTag).join(', ')}` : ''}${node.valueTag ? `, value tagged ${printSlotTag({ positional: true, slotTag: node.valueTag })}` : ''}`;
     // A call of a function: what it replies.
     case 'FunctionCallExpr':
       return `${node.callee?.name ?? '(call)'}()${sentTo(node)}${replies(node)}${node.argTags?.length ? `, args tagged ${argTagsOf(node.argTags)}` : ''}${node.argHeld?.some(h => h !== null && (h.kind !== undefined || Object.values(h).some(Boolean))) ? `, args held ${node.argHeld.map(h => (h === null ? '-' : h.kind !== undefined ? printHeld(h) : `{ ${Object.entries(h).map(([k, u]) => `${k}: ${u ? printHeld(u) : '-'}`).join(', ')} }`)).join(', ')}` : ''}${node.heldTag ? `, replies tagged ${printSlotTag({ positional: true, slotTag: node.heldTag })}` : ''}`;
@@ -142,7 +142,7 @@ export function printContract(node) {
     // A class: its cell's token, for a singleton's, its root path where it has one, and what its
     // lower layers answer for it, each by the layer (src/call_to.js `forwards`).
     case 'Actor':
-      return `${node.name ?? '(file)'}${node.cellToken === undefined ? '' : ` at ${node.cellToken}`}${node.rootPath === undefined ? '' : `, rooted ${node.rootPath}`}${node.forwards?.length ? `, forwards ${node.forwards.map(f => `${f.op ?? `cell ${f.cell}`} to ${f.owner}${f.ty === undefined ? '' : ` ${JSON.stringify(f.ty)}`}`).join(', ')}` : ''}`;
+      return `${node.name ?? '(file)'}${Object.keys(node.replays ?? {}).length ? `, a write replays ${Object.entries(node.replays).map(([c, fns]) => `${c}: ${fns.join(' ')}`).join('; ')}` : ''}${node.cellToken === undefined ? '' : ` at ${node.cellToken}`}${node.rootPath === undefined ? '' : `, rooted ${node.rootPath}`}${node.forwards?.length ? `, forwards ${node.forwards.map(f => `${f.op ?? `cell ${f.cell}`} to ${f.owner}${f.ty === undefined ? '' : ` ${JSON.stringify(f.ty)}`}`).join(', ')}` : ''}`;
     // A notice to a cell's subscribers of its value: the cell, and the tag its value goes with.
     case 'CellNotify':
       return `notify ${node.cell} tagged ${printSlotTag({ positional: true, slotTag: node.slotTag })}`;

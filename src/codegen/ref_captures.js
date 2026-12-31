@@ -65,3 +65,10 @@ export function replaysOn(fn) {
   if (!fn.cellReads) throw new Error(`a function with no cell reads settled: '${fn.name}'`);
   return fn.cellReads;
 }
+
+// What a write to each of an actor's cells answers again, as the front end settled it
+// (src/captures.js lowerReplays): by the cell's name, the functions replayed, by their names.
+export function replaysAfter(actor) {
+  if (!actor.replays) throw new Error(`an actor with no replays settled: '${actor.name ?? '(file)'}'`);
+  return new Map(Object.entries(actor.replays).map(([cell, fns]) => [cell, new Set(fns)]));
+}

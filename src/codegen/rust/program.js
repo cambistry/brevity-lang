@@ -231,7 +231,7 @@ import { fileOuterNames, hasOuterReads, readableNames, unsubscribableNames } fro
 import { withDeferredRuns } from '../../init_order.js';
 import { publicLabel, FILE_CLASS } from '../../singleton_classes.js';
 import { genRustLocals, markExpectedTypes, genRustBlockBind, blockBindRun, rustHoleSubscribe } from './statements.js';
-import { replaysOn } from '../ref_captures.js';
+import { replaysAfter } from '../ref_captures.js';
 import { shakeFrom, rustStarts, rustIsComment } from '../shake.js';
 
 // An actor's holes of live text, by wire name (src/extract_passes.js).
@@ -360,31 +360,8 @@ ${sourceArms}
   G.ctx.currentActorName = actor.name || '';
   G.ctx.currentActor = actor;
   // Ref-captured-by: for every non-silent @/# fn that reads a state ref,
-  // record refName -> Set<fnFullName>. Consumed by SetStatement codegen
-  // to emit fn replay blocks per subscriber.
-  const _silentFns = new Set();
-  for (const fn of (actor.functions || [])) {
-    if (!fn.name) continue;
-    const hasReply = fn.body?.some(s => s.type === 'Reply');
-    const hasImplicit = fn.body?.some(s => s.type === 'ImplicitReturn');
-    const hasSilent = fn.body?.some(s => s.type === 'SilentTerminator');
-    if (fn.name.endsWith('.') || (hasSilent && !hasReply && !hasImplicit)) _silentFns.add(fn.name);
-  }
-  const refCapturedBy = new Map();
-  for (const fn of (actor.functions || [])) {
-    if (!fn.name) continue;
-    const isPub = fn.name.startsWith('@') && !fn.name.startsWith('@@') && !fn.name.startsWith('set@');
-    const isPriv = fn.name.startsWith('#');
-    if (!isPub && !isPriv) continue;
-    // An entry's subscribers are told only after its `set @[…]` runs (EntryReplay).
-    if (/^[@#]?at__$/.test(fn.name)) continue;
-    if (_silentFns.has(fn.name)) continue;
-    for (const refName of replaysOn(fn)) {
-      if (!refCapturedBy.has(refName)) refCapturedBy.set(refName, new Set());
-      refCapturedBy.get(refName).add(fn.name);
-    }
-  }
-  G.ctx._refCapturedBy = refCapturedBy;
+  // What a write to each cell replays (src/captures.js lowerReplays).
+  G.ctx._refCapturedBy = replaysAfter(actor);
   G.ctx.stateVarNames = new Set([
     ...(actor.stateVarDecls || []).map(v => v.name),
     ...constructorParams.map(p => p.name),
@@ -1251,6 +1228,8 @@ ${bodyLines}
             // What it answers is evaluated as the subscription's: its reads go out as \`$sub\`s.
             let rewritten = target.to_string();
             let key: BvSubKey = (String::new(), rewritten.clone(), id.to_string(), from.to_string());
+            // A closure's construction, as its address named it (bv_cap_arm): each replay runs it so.
+            if let Some(cap) = BV_CAP_AT.with(|c| c.borrow().clone()) { self.bv_subs.entry(key.clone()).or_default().cap = Some(cap); }
             let first = self.bv_first_answer(&key, |s: &mut Self| s.handle_op(&rewritten, message, payload, from, id));
             if sub_quiet && first.2 { return (None, None, true); }
             return first;
@@ -2360,6 +2339,8 @@ ${(allActors || []).filter(a => a.name && G.ctx.actorInfo?.has(a.name)).map(a =>
             if !ty.is_null() { msg.insert("ty".to_string(), ty.clone()); }
             let msg_v = Value::Object(msg);
             let (target, sid) = (sub.1.clone(), sub.2.clone());
+            // A closure's subscription runs with the construction it named (bv_cap_note).
+            if let Some(cap) = self.bv_subs.get(sub).and_then(|st| st.cap.clone()) { BV_CAP_AT.with(|c| *c.borrow_mut() = Some(cap)); }
             let (res, gone) = self.bv_eval_sub(sub, &mut |s: &mut Self| s.handle_op(&target, &msg_v, &args, "__parent", &sid));
             if let (Some(re), ty, _) = res { self.bv_publish(&sub.2, &sub.3, re, ty); }
             self.bv_end_deps(gone);
@@ -3299,7 +3280,7 @@ impl PartialEq for BvDecimal { fn eq(&self, o: &BvDecimal) -> bool { self.cmp_(o
 type BvSubKey = (String, String, String, String);
 #[derive(Clone, Default)]
 #[allow(dead_code)]
-struct BvSub { running: bool, again: bool, seen: Vec<String>, deps: Vec<BvDep> }
+struct BvSub { running: bool, again: bool, seen: Vec<String>, deps: Vec<BvDep>, cap: Option<(String, String)> }
 // A read a subscription's evaluation sent as a \`$sub\`: what it asked (\`to\` and args), the
 // id it went under, and its latest reply once it has one.
 #[derive(Clone)]
@@ -4846,7 +4827,7 @@ function codegenRust(ast, options = {}) {
         const fn = fns[i];
         if (!hasPrimaryActor && i === 0) {
           // No primary Actor exists (Function() initializer) — first clause becomes the primary
-          const synActor = AST.actor(baseName, { ...fn.actorDef });
+          const synActor = { ...AST.actor(baseName, { ...fn.actorDef }), replays: fn.actorDef.replays };
           active.push(synActor);
           existingActorNames.add(baseName);
           G.ctx.actorInfo.set(baseName, { actor: synActor, asClauses: synActor.asClauses || [] });
@@ -4854,7 +4835,7 @@ function codegenRust(ast, options = {}) {
         } else {
           const mangledName = `${baseName}_ov${overloads.length}`;
           overloads.push({ mangledName, params: fn.actorDef.params || fn.params || [] });
-          const synActor = AST.actor(mangledName, { ...fn.actorDef });
+          const synActor = { ...AST.actor(mangledName, { ...fn.actorDef }), replays: fn.actorDef.replays };
           active.push(synActor);
           existingActorNames.add(mangledName);
           G.ctx.actorInfo.set(mangledName, { actor: synActor, asClauses: synActor.asClauses || [] });
