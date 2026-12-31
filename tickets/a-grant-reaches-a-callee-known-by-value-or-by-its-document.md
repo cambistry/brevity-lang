@@ -1,6 +1,5 @@
 ---
 created: 2026-12-04
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-grant-reaches-a-callee-known-by-value-or-by-its-document
 ---
 # Fix: a grant doesn't reach a callee known by value or by its own document
 
