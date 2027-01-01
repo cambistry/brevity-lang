@@ -11,5 +11,5 @@ Today: by its measurement, 60,000 local calls and 20,000 destructures take ~320 
 Expect:
 - Each own function gets a direct entry on js (plain args in, plain values out) beside its dispatch arm, which stays for the wire, inherited and outer calls.
 - A call the tree marks direct (`the-lowered-tree-marks-each-direct-call`) uses the direct entry; codegen decides nothing of which.
-- What the call keeps is the rules' (`a-direct-call-keeps-what-a-message-means`): the reply and its `ty`, the calling scope, a silent call's timing, a fault.
+- What the call keeps is the rules' (`a-direct-call-keeps-what-a-message-means` (notes/local-calls-go-direct-2026-12-31.md)): the reply and its `ty`, the calling scope, a silent call's timing, a fault.
 - The suite passes with the switch on and off; the bv board's and the web board's profiles (`node kanban/profile-bv.mjs`; site/board/ on a local mirror) measured both ways.

@@ -11,4 +11,5 @@ Today: a lambda written in place (`List.map(xs) (x) -> …`, `over`, `filter`, `
 Expect:
 - A lambda and a closure the tree marks direct are generated as direct entries and called so, a closure's captures and its address's `(:fr)` kept.
 - A direct call's reply is the in-process value, the same as the wire form read back.
+- What the call keeps is notes/local-calls-go-direct-2026-12-31.md's: a lambda that never waits is called plainly, one that may wait is awaited.
 - The suite passes with the switch on and off, and the web board's profile is measured both ways.
