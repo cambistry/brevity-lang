@@ -4,15 +4,26 @@ import os from 'node:os';
 import { execFileSync } from 'node:child_process';
 
 // This station's full name: `git config kanban.station`, else BREVITY_STATION, else the
-// hostname without its domain.
-export function stationName({ cwd = process.cwd(), env = process.env, host = os.hostname() } = {}) {
+// machine's own name. On macOS that's its LocalHostName: the hostname is the one the network
+// hands it where its HostName isn't set, and changes with the network. Elsewhere, the hostname
+// without its domain.
+export function stationName({ cwd = process.cwd(), env = process.env, host = os.hostname(), platform = process.platform, localHostName = macLocalHostName } = {}) {
   let configured = '';
   try {
     configured = execFileSync('git', ['config', 'kanban.station'], { cwd, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
   } catch {
     // unset
   }
-  return configured || env.BREVITY_STATION || host.replace(/\..*$/, '');
+  return configured || env.BREVITY_STATION || (platform === 'darwin' && localHostName()) || host.replace(/\..*$/, '');
+}
+
+// The Mac's LocalHostName (`scutil --get LocalHostName`), or '' where it has none.
+function macLocalHostName() {
+  try {
+    return execFileSync('scutil', ['--get', 'LocalHostName'], { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
+  } catch {
+    return '';
+  }
 }
 
 // Whether this process is an agent's session, whose claims are marked as one.

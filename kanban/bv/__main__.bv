@@ -158,6 +158,8 @@ me *Text = ""
 staleMinutes *Float = 240.0
 current *List[Text] = []  \ The tickets whose branch holds origin's main (Sync.current).
 trees *List[Text] = []  \ The tickets with a worktree here (Sync.trees).
+conflicted *List[Text] = []  \ Those whose branch conflicts with origin's main (Sync.conflicted).
+unpushed *List[Text] = []  \ Those whose branch here origin hasn't all of (Sync.unpushed).
 branched *List[Text] = []  \ The tickets with a branch, here or on origin (Sync.branched).
 grabFrom *Text = ""  \ The column a carried card was grabbed from.
 ------------------------------------------------------------------------
@@ -244,7 +246,8 @@ cardLines = (title Text, w Integer, mark Text, tail Text) -> {
 A card by its slug, in the column of a status, with its tag: a claimed
 one's handle, else the handle of the station it's assigned to, and
 why it's blocked (stateOf), ` [handle: design]`, ` [paused]`; then ` ⎇`
-when work is kept on it, a worktree or a branch (keptStyled); then, for
+when work is kept on it, a worktree or a branch (keptStyled), `↑` and
+`✗` after it for its branch's state (branchMarks); then, for
 a parent, ` (x/y)`, of its y children x in Done (countOf); then, for a
 child, ` ⤴` (childMark). Its
 bullet: `✓ ` in Done, and in Review or Accepted when its branch holds
@@ -269,8 +272,10 @@ tailOf = (slug Text) -> {
   to = assignedHandle(slug)
   who = if (to == "") says else if (says == "") to else "#{to}: #{says}"
   tag = if (i >= 0) " [#{List.at(claimHandles, i)}#{if (says == "") "" else ": #{says}"}]#{List.at(claimAged, i)}" else if (who == "") "" else " [#{who}]"
-  "#{if (kept(slug)) "#{tag} ⎇" else tag}#{countOf(slug)}#{childMark(slug)}"
+  "#{if (kept(slug)) "#{tag} ⎇#{branchMarks(slug)}" else tag}#{countOf(slug)}#{childMark(slug)}"
 }
+\ What follows a card's `⎇`: `↑` when its branch here has commits origin's hasn't, `✗` when it conflicts with main.
+branchMarks = (slug Text) -> "#{if (List.contains(unpushed, slug)) "↑" else ""}#{if (List.contains(conflicted, slug)) "✗" else ""}"
 
 ------------------------------------------------------------------------
 A parent's card's lines, its title in italics: not its bullet, nor what
@@ -432,14 +437,18 @@ checkStyled = (slug Text, status Text, ls List[Text]) -> {
 
 ------------------------------------------------------------------------
 A card's `⎇` as it shows: green for a worktree here, yellow for a branch
-alone. Only its colour is reset after it, as the `✓`'s is.
+alone; a `✗` after it red. Only their colour is reset after them, as the
+`✓`'s is.
 ------------------------------------------------------------------------
 keptStyled = (slug Text, ls List[Text]) -> {
   l = List.last(ls) as Text
   at = Text.index_of(l, "⎇")
   colour = if (List.contains(trees, slug)) "32" else "33"
   if not kept(slug) or at < 0 { ls } else {
-    List.append(List.take(ls, List.size(ls) - 1), "#{Text.take(l, at)}\u{1b}[#{colour}m⎇\u{1b}[39m#{Text.from(l, at + 1)}")
+    rest = Text.from(l, at + 1)
+    x = Text.index_of(rest, "✗")
+    after = if (x < 0) rest else "#{Text.take(rest, x)}\u{1b}[31m✗\u{1b}[39m#{Text.from(rest, x + 1)}"
+    List.append(List.take(ls, List.size(ls) - 1), "#{Text.take(l, at)}\u{1b}[#{colour}m⎇\u{1b}[39m#{after}")
   }
 }
 
@@ -2463,6 +2472,17 @@ begin! = {
   }
   sub Sync.branched, (bs List[Text]) -> {
     branched <- bs
+    forgetHeights!
+    if grabbed == "" { paint! }
+  }
+  \ A branch's marks lengthen its tag too.
+  sub Sync.conflicted, (cs List[Text]) -> {
+    conflicted <- cs
+    forgetHeights!
+    if grabbed == "" { paint! }
+  }
+  sub Sync.unpushed, (us List[Text]) -> {
+    unpushed <- us
     forgetHeights!
     if grabbed == "" { paint! }
   }

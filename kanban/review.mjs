@@ -17,7 +17,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { review as toReview } from './claim.mjs';
-import { git, catchUp, worktreeOf, rebase, test as runTests, pushBranch } from './branch.mjs';
+import { git, mainBase, worktreeOf, rebase, rebasing, conflictNote, test as runTests, pushBranch } from './branch.mjs';
 
 const say = (m) => process.stderr.write(`review: ${m}\n`);
 
@@ -25,10 +25,10 @@ const say = (m) => process.stderr.write(`review: ${m}\n`);
 export function ready(slug, { test = 'npm run test', repo = git(process.cwd(), 'rev-parse', '--show-toplevel'), log = say } = {}) {
   const wt = worktreeOf(repo, slug);
   if (!fs.existsSync(wt)) throw new Error(`no worktree .worktrees/${slug}`);
-  if (git(wt, 'status', '--porcelain', '--untracked-files=no')) throw new Error(`.worktrees/${slug} has uncommitted changes: commit them on t/${slug} first`);
-  catchUp(repo);
-  const base = git(repo, 'rev-parse', 'main');
-  if (!rebase(wt)) throw new Error(`t/${slug} does not rebase cleanly onto main`);
+  if (!rebasing(wt) && git(wt, 'status', '--porcelain', '--untracked-files=no')) throw new Error(`.worktrees/${slug} has uncommitted changes: commit them on t/${slug} first`);
+  const base = mainBase(repo);
+  const conflict = rebase(wt, base);
+  if (conflict) throw new Error(`t/${slug} does not rebase cleanly onto main: ${conflictNote(wt, conflict)}`);
   if (!runTests(repo, slug, base, test, log, { always: true })) throw new Error(`tests failed (${test}); not ready for review`);
   pushBranch(repo, slug);
   log(`t/${slug} is on main ${git(repo, 'rev-parse', '--short', base)}, tested and pushed`);

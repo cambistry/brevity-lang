@@ -55,6 +55,19 @@ describe('joining', () => {
     expect(git(kanban(), 'rev-parse', '--abbrev-ref', '@{upstream}')).toBe('origin/kanban');
   });
 
+  // Its name fixed once: a later change of the machine's names (a network's hostname) leaves it.
+  it("a workstation with no station name configured has the one it's known by written to its config", () => {
+    git(repo, 'config', '--unset', 'kanban.station');
+    const before = process.env.BREVITY_STATION;
+    process.env.BREVITY_STATION = 'by-env';
+    try {
+      expect(run()).toContain('station: by-env (shown as byenv; set another with git config kanban.station <name>)');
+    } finally {
+      if (before === undefined) delete process.env.BREVITY_STATION; else process.env.BREVITY_STATION = before;
+    }
+    expect(git(repo, 'config', '--get', 'kanban.station')).toBe('by-env');
+  });
+
   it('run again, it changes nothing', () => {
     run();
     expect(run().slice(0, 2)).toEqual(['main: up to date', 'kanban: up to date']);

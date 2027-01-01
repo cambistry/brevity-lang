@@ -124,6 +124,64 @@ describe('landing', () => {
     expect(git(path.join(repo, '.worktrees', 's'), 'log', '-1', '--format=%s')).toBe('more: s');
   });
 
+  // Merge trouble is never blocked (.claude/commands/work.md): the user's uncommitted edits in
+  // the main checkout stop nothing, and are left as they are.
+  it('lands on origin when the main checkout has edits the landing touches, its edits left', async () => {
+    fs.writeFileSync(path.join(repo, 'src.txt'), 'mine\n');
+    const before = git(repo, 'rev-parse', 'main');
+    const said = [];
+    await land('s', { message, test: `printf x >> '${ran}'`, repo, log: (m) => said.push(m) });
+    git(repo, 'fetch', '-q', 'origin');
+    expect(originLog().split('\n').slice(0, 2)).toEqual(['Feature: s', 'src']);
+    expect(originFile('src.txt')).toBe('b');
+    expect(git(repo, 'rev-parse', 'main')).toBe(before);
+    expect(fs.readFileSync(path.join(repo, 'src.txt'), 'utf8')).toBe('mine\n');
+    expect(said).toContain("main here is not brought up to origin's: the main checkout has uncommitted edits the landing touches");
+  });
+
+  // Main here with a commit origin's hasn't (a note not yet pushed) has diverged from origin's
+  // once the landing is pushed: said so, not as edits.
+  it('lands on origin when main here has a commit origin\'s hasn\'t, saying main has diverged', async () => {
+    commit(repo, 'notes/mine.md', 'a note\n', 'Notes: mine');
+    const before = git(repo, 'rev-parse', 'main');
+    const said = [];
+    await land('s', { message, test: `printf x >> '${ran}'`, repo, log: (m) => said.push(m) });
+    git(repo, 'fetch', '-q', 'origin');
+    expect(originLog().split('\n')[0]).toBe('Feature: s');
+    expect(git(repo, 'rev-parse', 'main')).toBe(before);
+    expect(said).toContain("main here is not brought up to origin's: main here has diverged from origin's, 1 ahead and 1 behind: rebase it on origin's");
+  });
+
+  it('lands with the main checkout off main', async () => {
+    git(repo, 'checkout', '-q', '-b', 'elsewhere');
+    await land('s', { message, test: `printf x >> '${ran}'`, repo, log: () => {} });
+    git(repo, 'fetch', '-q', 'origin');
+    expect(originLog().split('\n')[0]).toBe('Feature: s');
+  });
+
+  it('brings the main checkout\'s main up to what landed', async () => {
+    await land('s', { message, test: `printf x >> '${ran}'`, repo, log: () => {} });
+    expect(git(repo, 'log', '-1', '--format=%s', 'main')).toBe('Feature: s');
+  });
+
+  it('a conflict with main is left mid-rebase, its files named, nothing landed; resolved, it lands', async () => {
+    git(other, 'pull', '-q', '--rebase', 'origin', 'main');
+    commit(other, 'src.txt', 'c\n', 'other');
+    git(other, 'push', '-q', 'origin', 'main');
+    const wt = path.join(repo, '.worktrees', 's');
+    await expect(land('s', { message, test: `printf x >> '${ran}'`, repo, log: () => {} })).rejects.toThrow(`t/s does not rebase cleanly onto main: in conflict, mid-rebase in ${wt}: src.txt.`);
+    git(repo, 'fetch', '-q', 'origin');
+    expect(originLog().split('\n')[0]).toBe('other');
+    expect(runs()).toBe(0);
+    fs.writeFileSync(path.join(wt, 'src.txt'), 'cb\n');
+    git(wt, 'add', 'src.txt');
+    execFileSync('git', ['rebase', '--continue'], { cwd: wt, stdio: 'ignore', env: { ...process.env, GIT_EDITOR: 'true' } });
+    await land('s', { message, test: `printf x >> '${ran}'`, repo, log: () => {} });
+    git(repo, 'fetch', '-q', 'origin');
+    expect(originLog().split('\n').slice(0, 2)).toEqual(['Feature: s', 'other']);
+    expect(originFile('src.txt')).toBe('cb');
+  });
+
   it('a failing test lands nothing', async () => {
     const before = git(repo, 'rev-parse', 'main');
     await expect(land('s', { message, test: 'false', repo, log: () => {} })).rejects.toThrow('tests failed (false); nothing landed');

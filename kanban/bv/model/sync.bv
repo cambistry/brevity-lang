@@ -234,11 +234,70 @@ print): from what git holds, never from origin.
 @trees *List[Text] = []
 @branched *List[Text] = []
 
+------------------------------------------------------------------------
+A kept branch's state, computed from git, never set: those whose branch
+(here if it's here, else origin's) conflicts with origin's `main`, by a
+trial merge (`conflicted`); those whose branch here has commits origin's
+hasn't, or origin has none (`unpushed`). Read with `trees` and
+`branched`.
+------------------------------------------------------------------------
+@conflicted *List[Text] = []
+@unpushed *List[Text] = []
+
 kept! = {
   ts List[Text] = @worktrees!()
   bs List[Text] = @branches!()
   if ts != @trees { @trees <- ts }
   if bs != @branched { @branched <- bs }
+  cs List[Text] = @conflicts!(bs)
+  us List[Text] = @ahead!(bs)
+  if cs != @conflicted { @conflicted <- cs }
+  if us != @unpushed { @unpushed <- us }
+}
+\ A ticket's branch: its own here, else origin's.
+@branchRef! = (slug Text) : Text -> {
+  here Integer = code!(["rev-parse", "--verify", "-q", "refs/heads/t/#{slug}"])
+  if (here == 0) "refs/heads/t/#{slug}" else "refs/remotes/#{remote}/t/#{slug}"
+}
+@conflicts! = (slugs List[Text]) : List[Text] -> {
+  main = "refs/remotes/#{remote}/main"
+  found *List[Text] = []
+  if code!(["rev-parse", "--verify", "-q", main]) != 0 { return found }
+  i *Integer = 0
+  repeat while i < List.size(slugs) {
+    s = List.at(slugs, i) as Text
+    ref Text = @branchRef!(s)
+    holds Integer = code!(["merge-base", "--is-ancestor", main, ref])
+    if holds != 0 {
+      \ Its output, the tree and what conflicts, is taken and left: 1 is a conflict, any other
+      \ failure (a git with no \`--write-tree\`) is said, never read as clean.
+      :code, :out, :err = Git.run!(dir: board, args: ["merge-tree", "--write-tree", main, ref])
+      trial Integer = code
+      if trial == 1 { found <- List.append(found, s) } else if trial != 0 {
+        why Text = Text.trim(Text.before("#{err}\n", "\n"))
+        @status <- "sync: a trial merge of t/#{s} failed: #{if (why == "") "git merge-tree exited #{trial}" else why}"
+      }
+    }
+    i <- i + 1
+  }
+  return found
+}
+@ahead! = (slugs List[Text]) : List[Text] -> {
+  found *List[Text] = []
+  i *Integer = 0
+  repeat while i < List.size(slugs) {
+    s = List.at(slugs, i) as Text
+    here Integer = code!(["rev-parse", "--verify", "-q", "refs/heads/t/#{s}"])
+    there Integer = code!(["rev-parse", "--verify", "-q", "refs/remotes/#{remote}/t/#{s}"])
+    if here == 0 {
+      if there != 0 { found <- List.append(found, s) } else {
+        n = Text.trim(out!(["rev-list", "--count", "refs/remotes/#{remote}/t/#{s}..refs/heads/t/#{s}"]))
+        if n != "0" { found <- List.append(found, s) }
+      }
+    }
+    i <- i + 1
+  }
+  return found
 }
 @worktrees! = () : List[Text] -> {
   listed = out!(["worktree", "list", "--porcelain"])

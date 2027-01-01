@@ -71,7 +71,10 @@ export function setup(repo = git(process.cwd(), 'rev-parse', '--show-toplevel'),
     say('kanban: this station\'s commits rebased onto origin/kanban (pushed on its next change)');
   }
 
+  // The name fixed once, in this checkout's config, so no later change of the machine's names
+  // changes it.
   const name = stationName({ cwd: repo });
+  if (!tryGit(repo, 'config', '--get', 'kanban.station')) git(repo, 'config', 'kanban.station', name);
   say(`station: ${name} (shown as ${baseHandle(name)}; set another with git config kanban.station <name>)`);
   say('an open board shows this once restarted');
 }

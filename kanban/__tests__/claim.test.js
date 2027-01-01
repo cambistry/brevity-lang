@@ -296,6 +296,25 @@ describe('a claim\'s life', () => {
     expect(branches('alpha')).toBe('t/x');
   });
 
+  // Resumed as work.md says, its branch from origin rebased onto main: it no longer fast-forwards
+  // origin's, and the park still pushes it.
+  it('a ticket whose branch was rebased since it was pushed is set aside, its branch on origin replaced', () => {
+    run('alpha', 'claim', 'x');
+    const wt = worktreeOf('alpha', 'x', 1);
+    expect(run('alpha', 'block', 'x', 'paused').status).toBe(0);
+    expect(onOrigin('t/x')).toContain('refs/heads/t/x');
+    run('alpha', 'unblock', 'x');
+    expect(run('alpha', 'claim', 'x').status).toBe(0);
+    expect(lines('alpha', 'lists/active')).toEqual(['x']);
+    git(wt, 'commit', '-q', '--amend', '--allow-empty', '-m', 'WIP: x, rebased');
+    const head = git(wt, 'rev-parse', 'HEAD');
+    const r = run('alpha', 'block', 'x');
+    expect(r.stderr).toBe('');
+    expect(r.status).toBe(0);
+    expect(onOrigin('t/x')).toContain(head);
+    expect(lines('alpha', 'lists/queued')[0]).toBe('x');
+  });
+
   it('a ticket whose worktree holds work not committed isn\'t set aside', () => {
     run('alpha', 'claim', 'x');
     const wt = worktreeOf('alpha', 'x', 1);
@@ -487,8 +506,9 @@ git update-ref refs/heads/kanban "$c"
     expect(lines('beta', 'lists/done')).toEqual(['x']);
   });
 
-  // `work`: the next thing this station does. Land first, then refresh (no origin main here: no
-  // ticket in Review is behind it), then its Active ticket, then its Blocked ones and Queued's top.
+  // `work`: the next thing this station does, in work.md's order. Land first, then its Active
+  // ticket, then its Blocked ones and Queued's top, and a refresh only when there's none of those
+  // (no origin main here: no ticket in Review is behind it).
   it('work: land, while the slot is free or this station\'s', () => {
     setLists('alpha', { queued: ['z'], accepted: ['x', 'y'] });
     expect(run('beta', 'work').stdout).toBe('land x\n');
@@ -505,11 +525,25 @@ git update-ref refs/heads/kanban "$c"
     git(seed, 'branch', 't/w');
     commit('b');
     git(seed, 'push', '-q', 'origin', 'main', 't/w');
-    setLists('alpha', { queued: ['z'], review: ['w'] });
+    setLists('alpha', { queued: [], review: ['w'] });
     expect(run('beta', 'work').stdout).toBe('refresh w\n');
     setLists('alpha', { accepted: ['x'] });
     run('alpha', 'land', 'x');
+    expect(run('beta', 'work').stdout).toBe('');
+  });
+
+  it('work: a ticket in Queued that waits on nothing before a refresh, the refresh once Queued has none', () => {
+    const seed = path.join(root, 'seed');
+    const commit = (m) => git(seed, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', m);
+    git(seed, 'checkout', '-q', '--orphan', 'main');
+    commit('a');
+    git(seed, 'branch', 't/w');
+    commit('b');
+    git(seed, 'push', '-q', 'origin', 'main', 't/w');
+    setLists('alpha', { queued: ['z'], review: ['w'] });
     expect(run('beta', 'work').stdout).toBe('queued z\n');
+    setLists('alpha', { queued: [] });
+    expect(run('beta', 'work').stdout).toBe('refresh w\n');
   });
 
   it('work: this station\'s WIP ticket, else the top of Queued that waits on nothing', () => {

@@ -80,18 +80,53 @@ describe('readying a branch for review', () => {
     expect(fs.existsSync(wt)).toBe(true);
   });
 
-  it('a branch that does not rebase cleanly is left as it was, and nothing is pushed', () => {
+  // Merge trouble is never blocked (.claude/commands/work.md): a conflict is left to resolve.
+  it('a branch that does not rebase cleanly is left mid-rebase, its conflicts named; resolved, it is readied', () => {
     landsOnMain('src.txt', 'c\n');
-    const before = git(wt, 'rev-parse', 'HEAD');
-    expect(() => ready('s', { test: counting(), repo, ...quiet })).toThrow('t/s does not rebase cleanly onto main');
-    expect(git(wt, 'rev-parse', 'HEAD')).toBe(before);
+    const note = `t/s does not rebase cleanly onto main: in conflict, mid-rebase in ${wt}: src.txt. Resolve them keeping both sides' intent, git rebase --continue, and run it again`;
+    expect(() => ready('s', { test: counting(), repo, ...quiet })).toThrow(note);
     expect(runs()).toBe(0);
     expect(() => branchLog()).toThrow();
+    // Run again unresolved, it names them again.
+    expect(() => ready('s', { test: counting(), repo, ...quiet })).toThrow(note);
+    fs.writeFileSync(path.join(wt, 'src.txt'), 'cb\n');
+    git(wt, 'add', 'src.txt');
+    execFileSync('git', ['rebase', '--continue'], { cwd: wt, stdio: 'ignore', env: { ...process.env, GIT_EDITOR: 'true' } });
+    ready('s', { test: counting(), repo, ...quiet });
+    expect(branchLog()).toBe('WIP: s\nother: src.txt\nsrc');
+    expect(runs()).toBe(1);
   });
 
   it('failing tests push nothing', () => {
     expect(() => ready('s', { test: 'false', repo, ...quiet })).toThrow('tests failed (false); not ready for review');
     expect(() => branchLog()).toThrow();
+  });
+
+  // Merge trouble is never blocked (.claude/commands/work.md): the user's uncommitted edits in
+  // the main checkout, where main can't catch up, stop nothing; they are left as they are.
+  it('goes onto main as origin has it when the main checkout can\'t catch up, its edits left', () => {
+    landsOnMain('src.txt', 'c\n');
+    git(wt, 'reset', '-q', '--hard', 'main');
+    commit(wt, 'lib/s.js', 's\n', 'WIP: s');
+    fs.writeFileSync(path.join(repo, 'src.txt'), 'mine\n');
+    const before = git(repo, 'rev-parse', 'main');
+    ready('s', { test: counting(), repo, ...quiet });
+    expect(branchLog()).toBe('WIP: s\nother: src.txt\nsrc');
+    expect(git(repo, 'rev-parse', 'main')).toBe(before);
+    expect(fs.readFileSync(path.join(repo, 'src.txt'), 'utf8')).toBe('mine\n');
+  });
+
+  it('brings the main checkout\'s main up to origin\'s when it can', () => {
+    landsOnMain('lib/x.js');
+    ready('s', { test: counting(), repo, ...quiet });
+    expect(git(repo, 'rev-parse', 'main')).toBe(git(repo, 'rev-parse', 'origin/main'));
+  });
+
+  it('goes onto main as origin has it when the main checkout is off main', () => {
+    landsOnMain('lib/x.js');
+    git(repo, 'checkout', '-q', '-b', 'elsewhere');
+    ready('s', { test: counting(), repo, ...quiet });
+    expect(branchLog()).toBe('WIP: s\nother: lib/x.js\nsrc');
   });
 
   it('uncommitted changes are refused', () => {
@@ -255,17 +290,17 @@ describe('refreshing a ticket in Review', () => {
     expect(claimOnOrigin()).toBe(null);
   });
 
-  it('one that does not rebase cleanly keeps its claim; settled on the branch, it is refreshed by name', () => {
+  it('one that does not rebase cleanly keeps its claim, left mid-rebase; resolved, it is refreshed by name', () => {
     landsOnMain('src.txt', 'c\n');
-    const before = git(wt, 'rev-parse', 'HEAD');
     const said = [];
     expect(refresh({ test: counting(), repo, log: (m) => said.push(m) })).toEqual({ slug: 's', result: 'conflict' });
-    expect(said).toEqual([`s: t/s does not rebase cleanly onto main: settle it in ${wt}, and run refresh.mjs s again`]);
-    expect(git(wt, 'rev-parse', 'HEAD')).toBe(before);
+    expect(said).toEqual([`s: t/s does not rebase cleanly onto main: in conflict, mid-rebase in ${wt}: src.txt. Resolve them keeping both sides' intent, git rebase --continue, and run it again (refresh.mjs s)`]);
+    expect(git(wt, 'diff', '--name-only', '--diff-filter=U')).toBe('src.txt');
     expect(claimOnOrigin()).toMatch(/work: refresh/);
-    // Settled: the branch rebased by hand, src.txt as both want it.
-    git(wt, 'reset', '-q', '--hard', 'main');
-    commit(wt, 'src.txt', 'cb\n', 'WIP: s');
+    // Settled: src.txt as both want it, the rebase continued.
+    fs.writeFileSync(path.join(wt, 'src.txt'), 'cb\n');
+    git(wt, 'add', 'src.txt');
+    execFileSync('git', ['rebase', '--continue'], { cwd: wt, stdio: 'ignore', env: { ...process.env, GIT_EDITOR: 'true' } });
     expect(refresh({ slug: 's', test: counting(), repo, ...quiet })).toEqual({ slug: 's', result: 'refreshed' });
     expect(branchLog()).toBe('WIP: s\nother: src.txt\nsrc');
     expect(git(repo, 'show', 'origin/t/s:src.txt')).toBe('cb');

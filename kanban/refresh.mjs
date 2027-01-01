@@ -26,7 +26,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { git, tryGit, hasOrigin, catchUp, worktreeOf, ensureWorktree, originBranches, takeOrigin, dropWorktree, rebase, test as runTests, refreshTestsFor, pushBranch } from './branch.mjs';
+import { git, tryGit, hasOrigin, mainBase, worktreeOf, ensureWorktree, conflictNote, originBranches, takeOrigin, dropWorktree, rebase, test as runTests, refreshTestsFor, pushBranch } from './branch.mjs';
 import { take, release, holds } from './claim.mjs';
 
 const say = (m) => process.stderr.write(`refresh: ${m}\n`);
@@ -46,8 +46,7 @@ function inReview(repo) {
 export function refresh({ slug: named = null, test = null, repo = git(process.cwd(), 'rev-parse', '--show-toplevel'), log = say } = {}) {
   const board = path.join(repo, '.kanban');
   const { pushed, slugs } = inReview(repo);
-  catchUp(repo);
-  const base = git(repo, 'rev-parse', 'main');
+  const base = mainBase(repo);
   if (pushed.size) git(repo, 'fetch', '-q', 'origin', ...[...pushed].map(s => `+refs/heads/t/${s}:refs/remotes/origin/t/${s}`));
   const behind = (s) => !tryGit(repo, 'merge-base', '--is-ancestor', base, pushed.has(s) ? `refs/remotes/origin/t/${s}` : `t/${s}`);
   const candidates = named ? [named] : slugs.filter(behind);
@@ -79,7 +78,8 @@ export function refresh({ slug: named = null, test = null, repo = git(process.cw
     try {
       if (pushed.has(slug) && !resumed) takeOrigin(repo, slug);
       if (!resumed && tryGit(repo, 'merge-base', '--is-ancestor', base, `t/${slug}`)) return 'current';
-      if (!rebase(wt)) { keep = true; log(`${slug}: t/${slug} does not rebase cleanly onto main: settle it in ${wt}, and run refresh.mjs ${slug} again`); return 'conflict'; }
+      const conflict = rebase(wt, base);
+      if (conflict) { keep = true; log(`${slug}: t/${slug} does not rebase cleanly onto main: ${conflictNote(wt, conflict)} (refresh.mjs ${slug})`); return 'conflict'; }
       if (dropped()) return 'dropped';
       if (!runTests(repo, slug, base, test, log, test ? {} : { choose: refreshTestsFor })) { keep = true; log(`${slug}: tests failed, in ${wt}: fix them, and run refresh.mjs ${slug} again`); return 'failed'; }
       if (dropped()) return 'dropped';

@@ -224,6 +224,66 @@ describe('the board\'s sync', () => {
     expect(lines.slice(2, 3)).toEqual(['«✓ Beta ⎇                                   »   ✓ Alpha']);
   });
 
+  it('a branch\'s state is computed from git: `↑` when origin hasn\'t all of it, a red `✗` when it conflicts with origin\'s main, a trial merge that fails said', async () => {
+    // Alpha's branch from main, f.txt changed there and on main: pushed, then a commit here.
+    // Main moves past Beta's branch, which loses its `✓`, and is put back after, whatever fails.
+    git(seed, 'checkout', '-q', 'main');
+    const was = git(seed, 'rev-parse', 'main');
+    const path = process.env.PATH;
+    // A git with no `merge-tree --write-tree` (before 2.38), standing in for the one on PATH.
+    const bin = join(root, 'old-git');
+    mkdirSync(bin, { recursive: true });
+    const real = execFileSync('which', ['git'], { encoding: 'utf8' }).trim();
+    writeFileSync(join(bin, 'git'), `#!/bin/sh\nif [ "$1" = merge-tree ]; then echo "error: unknown option \\\`write-tree'" >&2; exit 129; fi\nexec ${real} "$@"\n`, { mode: 0o755 });
+    try {
+      writeFileSync(join(seed, 'f.txt'), 'base\n');
+      git(seed, 'add', 'f.txt');
+      git(seed, 'commit', '-q', '-m', 'base');
+      git(seed, 'checkout', '-q', '-b', 't/alpha');
+      writeFileSync(join(seed, 'f.txt'), 'alpha\n');
+      git(seed, 'commit', '-q', '-am', 'alpha');
+      git(seed, 'checkout', '-q', 'main');
+      writeFileSync(join(seed, 'f.txt'), 'main\n');
+      git(seed, 'commit', '-q', '-am', 'main');
+      git(seed, 'push', '-q', 'origin', 'main', 't/alpha');
+      git(kanban, 'fetch', '-q', 'origin', '+refs/heads/t/alpha:refs/heads/t/alpha');
+      painted.length = 0;
+      intervals[0].fn();
+      await until(() => painted.some((p) => p.includes('\x1b[31m✗')));
+      let lines = await screen();
+      expect(lines.slice(2, 3)).toEqual(['«- Beta ⎇                                   »   ✓ Alpha ⎇✗']);
+      expect(painted[painted.length - 1]).toContain('Alpha \x1b[33m⎇\x1b[39m\x1b[31m✗\x1b[39m');
+      // A commit here origin hasn't.
+      git(kanban, 'update-ref', 'refs/heads/t/alpha', git(kanban, 'commit-tree', 't/alpha^{tree}', '-p', 't/alpha', '-m', 'more'));
+      painted.length = 0;
+      intervals[0].fn();
+      await until(() => painted.some((p) => p.includes('⎇\x1b[39m↑')));
+      lines = await screen();
+      expect(lines.slice(2, 3)).toEqual(['«- Beta ⎇                                   »   ✓ Alpha ⎇↑✗']);
+      // A trial merge that fails is said, its branch not shown clean or conflicted.
+      process.env.PATH = `${bin}:${path}`;
+      painted.length = 0;
+      intervals[0].fn();
+      await until(() => painted.some((p) => p.includes('trial merge')));
+      const said = painted.map((p) => marked(p).replace(/\x1b\[[0-9;]*[A-Za-z]/g, '')).find((p) => p.includes('trial merge'));
+      expect(said).toContain("sync: a trial merge of t/alpha failed: error: unknown option `write-tree'");
+    } finally {
+      process.env.PATH = path;
+      // Its branch gone, here and on origin; and main as it was.
+      git(seed, 'checkout', '-q', 'main');
+      git(seed, 'reset', '-q', '--hard', was);
+      git(seed, 'push', '-q', '-f', 'origin', 'main');
+      if (git(kanban, 'branch', '--list', 't/alpha')) git(kanban, 'branch', '-q', '-D', 't/alpha');
+      if (git(seed, 'ls-remote', '--heads', 'origin', 't/alpha')) git(seed, 'push', '-q', 'origin', ':refs/heads/t/alpha');
+      if (git(seed, 'branch', '--list', 't/alpha')) git(seed, 'branch', '-q', '-D', 't/alpha');
+    }
+    painted.length = 0;
+    intervals[0].fn();
+    await until(() => painted.some((p) => !p.includes('Alpha \x1b[33m') && p.includes('✓\x1b[39m\x1b[7m Beta')));
+    const lines = await screen();
+    expect(lines.slice(2, 3)).toEqual(['«✓ Beta ⎇                                   »   ✓ Alpha']);
+  });
+
   it('an edit not committed that origin also made is merged card by card over the rebase, and nothing left unmerged', async () => {
     // Here, an edit of another program's (a ticket filed by hand): delta on top of Review, gamma out.
     git(other, 'pull', '-q', '--rebase');

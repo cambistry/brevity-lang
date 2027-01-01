@@ -478,14 +478,14 @@ function behindMain() {
 
 // What this station does next, in the work order (.claude/commands/work.md), one line each:
 //   land <slug>      the top Accepted ticket, the landing slot free or this station's
-//   refresh <slug>   the first ticket in Review behind main that no other station refreshes
 //   resume <slug>    this station's ticket in Active neither blocked nor coming after another
 //   unblock <slug>   this station's tickets in Active blocked or coming after others: each to check for
 //                    its blocker resolved
-//   queued <slug>    the top Queued ticket no station claims
-// The first of land, refresh and resume alone; otherwise the unblock lines, then queued.
-// No refresh while a ticket is Accepted: its landing moves main, and every ticket in Review is
-// behind it again. Nothing at all: no work.
+//   queued <slug>    the top Queued ticket no station claims that waits on nothing
+//   refresh <slug>   the first ticket in Review behind main that no other station refreshes
+// Land or resume alone; otherwise the unblock lines, then queued; refresh only when there's none
+// of those. No refresh while a ticket is Accepted: its landing moves main, and every ticket in
+// Review is behind it again. Nothing at all: no work.
 export function work() {
   const landable = accepted();
   const b = board(WORKTREE);
@@ -493,17 +493,19 @@ export function work() {
   const mine = me();
   const slot = landable.map(s => [s, b.heldOf(s, st)]).find(([, c]) => c?.work === 'land' && !quiet(c));
   if (slot ? slot[1].station === mine : landable.length) return [`land ${slot ? slot[0] : landable[0]}`];
-  const behind = !landable.length && behindMain().find(s => {
-    const c = b.heldOf(s, st);
-    return !c || c.station === mine || quiet(c);
-  });
-  if (behind) return [`refresh ${behind}`];
   const own = (status) => readList(status).filter(s => b.heldOf(s, st)?.station === mine);
   const active = own('active');
   const working = active.find(s => !waits(s));
   if (working) return [`resume ${working}`];
+  const lines = active.filter(waits).map(s => `unblock ${s}`);
   const queued = readList('queued').find(s => !b.heldOf(s, st) && !assignedElsewhere(s, mine) && !waits(s));
-  return queued ? [`queued ${queued}`] : [];
+  if (queued) lines.push(`queued ${queued}`);
+  if (lines.length) return lines;
+  const behind = !landable.length && behindMain().find(s => {
+    const c = b.heldOf(s, st);
+    return !c || c.station === mine || quiet(c);
+  });
+  return behind ? [`refresh ${behind}`] : [];
 }
 
 // The repository's page on github.com, its owner and repository those of `origin` as configured
@@ -616,7 +618,9 @@ function park(slug, { drop = false } = {}) {
   const ahead = Number(local('rev-list', '--count', `main..${branch}`));
   const origin = local('remote').split('\n').includes('origin');
   if (ahead > 0 && !drop) {
-    if (origin) local('push', '-q', '-u', 'origin', branch);
+    // A branch resumed from origin and rebased onto main (work.md) doesn't fast-forward origin's:
+    // the push replaces it, but only what this station last saw there (as kanban/branch.mjs's).
+    if (origin) local('push', '-q', '-u', '--force-with-lease', 'origin', branch);
     return 'kept';
   }
   if (fs.existsSync(wt)) local('worktree', 'remove', '--force', wt);

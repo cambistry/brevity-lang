@@ -137,8 +137,10 @@ won't land before it's reached.
 **Merge trouble is never "blocked"** (2026-12-08): a rebase conflict, a red suite after a rebase,
 or `main` unable to catch up is settled in the same pass. Resolve the conflict keeping both
 sides' intent; where they collide, the newest landed decision wins; say in chat what was
-resolved. When the main checkout can't catch up (the user's uncommitted edits), rebase the branch
-onto `origin/main` in its worktree instead. Only two of the user's decisions contradicting is a
+resolved. The scripts rebase onto `origin/main` in the ticket's worktree, so the main checkout's
+state (the user's uncommitted edits, a checkout off `main`) stops none of them; its `main` is
+brought up when it can be. A conflict leaves the rebase in progress in the worktree, its files
+named: resolve them there, `git rebase --continue`, and run the script again. Only two of the user's decisions contradicting is a
 question, and then the ticket waits on that one question.
 
 ## Unblocking
@@ -209,10 +211,10 @@ caught; the send-backs cost a cycle each.)
      alone, chosen by the script.
    - A test-only branch: only its tests, on every project that runs them (memory/testing.md).
 
-   It brings `main` up to `origin/main`, rebases the branch onto it, runs the tests, pushes
+   It rebases the branch onto `origin/main`, runs the tests, pushes
    `t/<slug>` and moves the ticket to Review, its claim released. Then its worktree goes (WIP only, above).
-5. A conflict or a red run stops it, nothing pushed: fix it in the worktree and run it again at
-   once. Never stash or touch the user's edits.
+5. A conflict or a red run stops it, nothing pushed: settle it in the worktree (a conflict
+   mid-rebase, above) and run it again at once. Never stash or touch the user's edits.
 
 ## Landing
 
@@ -239,7 +241,7 @@ sends straight to `main` on a green `review.mjs` run (2026-12-09) lands with `--
 - The landing claim drops every station's refresh claims.
 - A conflict or a red run keeps the landing claim: settle it and land again at once, the slot
   held. An obvious conflict (a neighbour's change beside the ticket's): resolve it in the
-  worktree, commit, land again; repeat until it lands.
+  worktree, `git rebase --continue`, land again; repeat until it lands.
 - One that needs the user's input: a `## Blocked` section saying what, the ticket
   `blocked: design` (`claim.mjs block`); landing it again waits for the answer.
 

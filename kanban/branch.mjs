@@ -57,14 +57,35 @@ export function refreshTestsFor(files) {
 export const hasOrigin = (repo) => git(repo, 'remote').split('\n').includes('origin');
 export const worktreeOf = (repo, slug) => path.join(repo, '.worktrees', slug);
 
-// main up to origin's: fast-forward only, never over the user's uncommitted edits.
-export function catchUp(repo) {
-  if (git(repo, 'rev-parse', '--abbrev-ref', 'HEAD') !== 'main') throw new Error('the main checkout is not on main');
-  if (!hasOrigin(repo)) return;
-  git(repo, 'fetch', '-q', 'origin', 'main');
-  if (tryGit(repo, 'merge-base', '--is-ancestor', 'origin/main', 'main')) return;
-  if (!tryGit(repo, 'merge-base', '--is-ancestor', 'main', 'origin/main')) throw new Error('main and origin/main have diverged');
-  if (!tryGit(repo, 'merge', '-q', '--ff-only', 'origin/main')) throw new Error('main cannot catch up with origin/main: uncommitted edits in the main checkout overlap');
+// The main a ticket's branch goes onto, a commit: origin's, fetched, where there is an origin
+// (.claude/commands/work.md, "Merge trouble is never blocked"), else main here. The main
+// checkout's main is brought up to it as well when it can be (bringUp), never required: the
+// user's uncommitted edits there, or the checkout off main, stop nothing.
+export function mainBase(repo) {
+  if (!hasOrigin(repo)) return git(repo, 'rev-parse', 'main');
+  git(repo, 'fetch', '-q', 'origin', '+refs/heads/main:refs/remotes/origin/main');
+  bringUp(repo);
+  return git(repo, 'rev-parse', 'refs/remotes/origin/main');
+}
+
+// The main checkout's main fast-forwarded to origin's, when it's on main, behind and the merge
+// touches none of the user's uncommitted edits; else left as it is.
+export function bringUp(repo) {
+  if (!hasOrigin(repo) || git(repo, 'rev-parse', '--abbrev-ref', 'HEAD') !== 'main') return false;
+  if (tryGit(repo, 'merge-base', '--is-ancestor', 'refs/remotes/origin/main', 'main')) return true;
+  if (!tryGit(repo, 'merge-base', '--is-ancestor', 'main', 'refs/remotes/origin/main')) return false;
+  return tryGit(repo, 'merge', '-q', '--ff-only', 'refs/remotes/origin/main');
+}
+
+// Why \`bringUp\` left main here as it is: the checkout off main, main here diverged from origin's
+// (commits on each the other hasn't), or else the fast-forward refused, uncommitted edits it touches.
+export function notBroughtUp(repo) {
+  if (git(repo, 'rev-parse', '--abbrev-ref', 'HEAD') !== 'main') return 'the main checkout is not on main';
+  if (!tryGit(repo, 'merge-base', '--is-ancestor', 'main', 'refs/remotes/origin/main')) {
+    const [ahead, behind] = git(repo, 'rev-list', '--left-right', '--count', 'main...refs/remotes/origin/main').split(/\s+/);
+    return `main here has diverged from origin's, ${ahead} ahead and ${behind} behind: rebase it on origin's`;
+  }
+  return 'the main checkout has uncommitted edits the landing touches';
 }
 
 // The ticket's worktree: as it is, or made from its pushed branch (another station's), its
@@ -105,12 +126,24 @@ export function dropWorktree(repo, slug) {
   tryGit(repo, 'config', '--remove-section', `branch.${branch}`);
 }
 
-// The branch rebased onto main: false (the rebase undone) when it doesn't apply cleanly.
-export function rebase(wt) {
-  if (tryGit(wt, 'rebase', '-q', 'main')) return true;
-  tryGit(wt, 'rebase', '--abort');
-  return false;
+// The branch rebased onto `base` (mainBase): null, or, when it doesn't apply cleanly, the files
+// in conflict, the rebase left in progress in the worktree for the caller to resolve
+// (.claude/commands/work.md, "Merge trouble is never blocked"), `git rebase --continue`, and run
+// its step again. One already in progress (not yet resolved) gives its files without a start.
+export function rebase(wt, base) {
+  if (!rebasing(wt) && tryGit(wt, 'rebase', '-q', base)) return null;
+  const files = git(wt, 'diff', '--name-only', '--diff-filter=U').split('\n').filter(Boolean);
+  return files.length ? files : [git(wt, 'status', '--porcelain').split('\n')[0] || 'the rebase'];
 }
+
+// Whether the worktree is in the middle of a rebase.
+export function rebasing(wt) {
+  const dir = (name) => git(wt, 'rev-parse', '--git-path', name);
+  return [dir('rebase-merge'), dir('rebase-apply')].some(d => fs.existsSync(path.isAbsolute(d) ? d : path.join(wt, d)));
+}
+
+// What a conflict says: the files, and what to do with them.
+export const conflictNote = (wt, files) => `in conflict, mid-rebase in ${wt}: ${files.join(', ')}. Resolve them keeping both sides' intent, git rebase --continue, and run it again`;
 
 // The commit of main the branch last passed its tests on, kept in the repository's config.
 const testedKey = (slug) => `branch.t/${slug}.brevityTested`;

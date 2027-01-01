@@ -3,7 +3,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { fileURLToPath, pathToFileURL } from 'url';
-import { baseHandle, handles, colourOf, parseClaim, formatClaim } from '../station.mjs';
+import { stationName, baseHandle, handles, colourOf, parseClaim, formatClaim } from '../station.mjs';
 
 // Who works which ticket: a claim is .kanban/claims/<slug> (kanban/station.mjs). The board
 // shows it on the card: its claimant's handle after the title, in the station's colour, this
@@ -13,6 +13,35 @@ import { baseHandle, handles, colourOf, parseClaim, formatClaim } from '../stati
 const SGR = new RegExp(`${String.fromCharCode(27)}\\[[\\d;]*m`, 'g');
 const BOARD = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'board.mjs');
 const HOUR = 3600 * 1000;
+
+// A station's name stays the same across networks: on macOS its LocalHostName, not the hostname
+// a network hands it. A name configured comes first.
+describe('a station\'s name', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'station-'));
+  const env = {};
+  // No repository, and no global or system config: no \`kanban.station\` configured.
+  const saved = { global: process.env.GIT_CONFIG_GLOBAL, nosystem: process.env.GIT_CONFIG_NOSYSTEM };
+  beforeAll(() => { process.env.GIT_CONFIG_GLOBAL = '/dev/null'; process.env.GIT_CONFIG_NOSYSTEM = '1'; });
+  afterAll(() => {
+    for (const [k, v] of [['GIT_CONFIG_GLOBAL', saved.global], ['GIT_CONFIG_NOSYSTEM', saved.nosystem]]) {
+      if (v === undefined) delete process.env[k]; else process.env[k] = v;
+    }
+  });
+  it('on macOS is its LocalHostName, whatever network names it', () => {
+    const local = () => 'Christophers-MacBook-Pro-3';
+    expect(stationName({ cwd: dir, env, host: 'christohersmbp3.lan', platform: 'darwin', localHostName: local })).toBe('Christophers-MacBook-Pro-3');
+    expect(stationName({ cwd: dir, env, host: 'Christophers-MacBook-Pro-3.local', platform: 'darwin', localHostName: local })).toBe('Christophers-MacBook-Pro-3');
+  });
+
+  it('on macOS with no LocalHostName, and elsewhere, is the hostname without its domain', () => {
+    expect(stationName({ cwd: dir, env, host: 'box.lan', platform: 'darwin', localHostName: () => '' })).toBe('box');
+    expect(stationName({ cwd: dir, env, host: 'box.lan', platform: 'linux', localHostName: () => 'never' })).toBe('box');
+  });
+
+  it('BREVITY_STATION comes before the machine\'s name', () => {
+    expect(stationName({ cwd: dir, env: { BREVITY_STATION: 'st' }, host: 'box.lan', platform: 'darwin', localHostName: () => 'Mac' })).toBe('st');
+  });
+});
 
 describe('a station\'s handle', () => {
   it('is its hostname without the domain, an owner\'s possessive or the product line', () => {

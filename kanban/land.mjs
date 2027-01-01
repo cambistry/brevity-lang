@@ -29,7 +29,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { landed, take, touch, statusOf } from './claim.mjs';
-import { git, tryGit, hasOrigin, catchUp, ensureWorktree, rebase, test as runTests } from './branch.mjs';
+import { git, tryGit, hasOrigin, mainBase, bringUp, notBroughtUp, ensureWorktree, rebase, conflictNote, test as runTests } from './branch.mjs';
 
 export { touchesOnlyUnread } from './branch.mjs';
 
@@ -39,9 +39,10 @@ const say = (m) => process.stderr.write(`land: ${m}\n`);
 // `log` takes each line said along the way (stderr by default).
 export async function land(slug, { message, test = 'npm run test', repo = git(process.cwd(), 'rev-parse', '--show-toplevel'), log = say } = {}) {
   const branch = `t/${slug}`;
-  if (git(repo, 'rev-parse', '--abbrev-ref', 'HEAD') !== 'main') throw new Error('the main checkout is not on main');
-  const wt = ensureWorktree(repo, slug);
   const origin = hasOrigin(repo);
+  // With no origin, the landing is main here, which takes the main checkout on main.
+  if (!origin && git(repo, 'rev-parse', '--abbrev-ref', 'HEAD') !== 'main') throw new Error('the main checkout is not on main');
+  const wt = ensureWorktree(repo, slug);
   // One station lands at a time: its landing claim holds the slot from the first rebase on.
   const board = path.join(repo, '.kanban');
   const slot = take(slug, 'land', { board, log });
@@ -66,11 +67,11 @@ export async function land(slug, { message, test = 'npm run test', repo = git(pr
   async function landHeld() {
     for (let i = 0; i < TRIES; i++) {
       if (i > 0) touch(slug, { board });
-      // 1. main catches up with origin.
-      catchUp(repo);
-      const base = git(repo, 'rev-parse', 'main');
+      // 1. origin's main, fetched (mainBase).
+      const base = mainBase(repo);
       // 2. rebase.
-      if (!rebase(wt)) throw new Error(`${branch} does not rebase cleanly onto main: resolve its conflicts on the branch, and land it again`);
+      const conflict = rebase(wt, base);
+      if (conflict) throw new Error(`${branch} does not rebase cleanly onto main: ${conflictNote(wt, conflict)} (land.mjs ${slug})`);
       // 3. test the rebased branch: the first try always, a later one unless main gained
       // something a test reads.
       if (!runTests(repo, slug, base, test, log, { always: i === 0 })) throw new Error(`tests failed (${test}); nothing landed`);
@@ -80,21 +81,25 @@ export async function land(slug, { message, test = 'npm run test', repo = git(pr
       if (!lines.includes(slug)) fs.writeFileSync(landedFile, [...lines, slug].map(l => `${l}\n`).join(''));
       // node_modules and rust/cache are a worktree's links, ignored, so never added.
       git(wt, 'add', '-A', '--', '.');
-      git(wt, 'reset', '-q', '--soft', git(wt, 'merge-base', 'HEAD', 'main'));
+      git(wt, 'reset', '-q', '--soft', git(wt, 'merge-base', 'HEAD', base));
       git(wt, 'commit', '-q', '-F', message);
-      if (git(repo, 'rev-parse', 'main') !== base) continue;
-      if (!tryGit(repo, 'merge', '-q', '--ff-only', branch)) throw new Error(`main cannot fast-forward to ${branch}: uncommitted edits in the main checkout overlap`);
-      // 5. push; refused, main goes back and the loop goes round again.
-      if (!origin || tryGit(repo, 'push', '-q', 'origin', 'main')) {
+      // 5. with an origin, the commit pushed as origin's main, and the main checkout's brought up
+      // to it when it can be (bringUp): its uncommitted edits stop nothing. Refused (another
+      // station landed first), the loop goes round again. With none, main here fast-forwards.
+      if (!origin && !tryGit(repo, 'merge', '-q', '--ff-only', branch)) throw new Error(`main cannot fast-forward to ${branch}: uncommitted edits in the main checkout overlap`);
+      if (!origin || tryGit(repo, 'push', '-q', 'origin', `${branch}:main`)) {
+        if (origin) {
+          git(repo, 'fetch', '-q', 'origin', '+refs/heads/main:refs/remotes/origin/main');
+          if (!bringUp(repo)) log(`main here is not brought up to origin's: ${notBroughtUp(repo)}`);
+        }
         git(repo, 'worktree', 'remove', '--force', wt);
         git(repo, 'branch', '-q', '-D', branch);
         tryGit(repo, 'config', '--remove-section', `branch.${branch}`);
         if (origin) tryGit(repo, 'push', '-q', 'origin', '--delete', branch);
-        log(`landed ${git(repo, 'log', '-1', '--format=%h %s')}`);
+        log(`landed ${git(repo, 'log', '-1', '--format=%h %s', origin ? 'refs/remotes/origin/main' : 'main')}`);
         return true;
       }
       log('the push was refused: another station landed first; trying again');
-      git(repo, 'reset', '-q', '--keep', base);
     }
     throw new Error(`could not land after ${TRIES} tries`);
   }
@@ -128,7 +133,7 @@ if (MAIN) {
   }
   // Landed: a failure to note it leaves the landing as it is, and says how to finish.
   const repo = git(process.cwd(), 'rev-parse', '--show-toplevel');
-  const commit = git(repo, 'rev-parse', '--short', 'main');
+  const commit = git(repo, 'rev-parse', '--short', hasOrigin(repo) ? 'refs/remotes/origin/main' : 'main');
   try {
     landed(slug, { commit, answers });
     say(`${[slug, ...answers].join(', ')}: landed as ${commit}, and in Done`);
