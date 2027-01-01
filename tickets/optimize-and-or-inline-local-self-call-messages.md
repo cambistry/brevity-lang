@@ -32,5 +32,10 @@ The steps are its children, in order. Each target's step can land on its own onc
 | baseline (2027-01-01) | js | off | 2774 | 5967 | 6271 / 32907 | 37 / 39 / 11036 / 8 | 350 / 590 / 159 | 18.6% + 14.4% of 2240 ms |
 | baseline (2027-01-01) | erlang | off | 2788 | 1304 | 2813 / 3909 | waits on `fix-an-empty-text-pattern-fails-on-erlang` | | |
 | baseline (2027-01-01) | rust | off | 3073 | 1245 | 2150 / 5328 | waits on `fix-the-rust-board-faults-as-list-ticket-on-the-live-board` | | |
+| mid, own calls direct (2027-01-01) | js | on | 2786 | 3711 | 4015 / 26567 | 18 / 20 / 11036 / 8 | 262 / 404 / 159 | `#_direct` 8.0%; messages 4.7% of 1165 ms |
 
 js's CPU under keys, by kind: messages (send, dispatch, match) 34.3%, the board's own code 26.6%, Text escaping and mapping 10.0%, equality 6.1%, List operations 5.6%, GC 4.3%. On erlang the board faults as it draws (the empty pattern), and the profile never goes quiet. On rust it faults as it starts (`as List[Ticket]`), so its keys paint nothing. The erlang and rust rows measure only startup, and each of their keys rows is taken again with the switch off once its fix lands, before that target's step.
+
+The web board, `profile-web.mjs` (the board built for the browser and opened in headless Chromium on the live `.kanban`, 1614 cards), is timed from navigation start to its last change, 3 runs each. At the mid point, it takes 10115 / 10541 / 10629 ms with the switch off and 9421 / 9516 / 9810 ms with it on (the page reads `__bv_direct__` true), so the median falls 10541 to 9516.
+
+At the mid point, js's CPU under keys with the switch on breaks down as: the board's own code 44.8%, Text escaping and mapping 16.6% (`_bv_text_unesc` 11.4%), and `#_direct` 8.0%. A direct call still makes a message's args and reply transforms, and those are now the largest cost a direct call adds.
