@@ -1,5 +1,6 @@
 ---
 title: "Fix: a `*Map`'s `put!` copies the whole Map, so building one is quadratic"
+assigned: christohersmbp3
 ---
 # Fix: a `*Map`'s `put!` copies the whole Map, so building one is quadratic
 
