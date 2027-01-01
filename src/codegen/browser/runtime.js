@@ -22,9 +22,25 @@ const hasHeader = (source) => {
   return /^[ \t]*use\b/m.test(s);
 };
 
+// A script's address: from the page's root, without its extension (`src="/app.bv"` is `/app`).
+const scriptAddress = (document, src) => new URL(src, document.baseURI || 'http://localhost/').pathname.replace(/\.[^/.]*$/, '');
+
+// A file's path as one at `from` writes it in a `use`: `./lib` beside it, `../lib` a folder up.
+function pathFrom(from, to) {
+  const here = from.split('/').slice(0, -1);
+  const there = to.split('/');
+  let same = 0;
+  while (same < here.length && same < there.length - 1 && here[same] === there[same]) same++;
+  const up = here.length - same;
+  return (up === 0 ? './' : '../'.repeat(up)) + there.slice(same).join('/');
+}
+
 export async function boot(document, { extract, compile, compileOptions = {}, implicitDI = false, fetch = globalThis.fetch }) {
   const scripts = document.querySelectorAll('script[type="text/brevity"]');
   const actors = [];
+  // The documents of the scripts loaded so far, by address: a later one that uses one reads it,
+  // as a file reads the files it uses.
+  const loaded = [];
 
   for (const script of scripts) {
     let source;
@@ -48,8 +64,13 @@ export async function boot(document, { extract, compile, compileOptions = {}, im
       source = documentDI + source;
     }
 
-    const { ast } = extract(source, { remotes: compileOptions.remotes });
-    const output = compile(ast, { ...compileOptions, target: 'browser' });
+    // Each earlier script by its address and by the path this one would write for it.
+    const here = isExternal ? scriptAddress(document, src) : null;
+    const files = loaded.flatMap(({ addr, service }) => [{ path: addr, service }, ...(here ? [{ path: pathFrom(here, addr), service }] : [])]);
+    const remotes = [...(compileOptions.remotes || []), ...files];
+    const { ast, interface: made } = extract(source, { remotes });
+    const output = compile(ast, { ...compileOptions, remotes, target: 'browser' });
+    if (here) loaded.push({ addr: here, service: made.service });
 
     const dataUrl = `data:text/javascript;charset=utf-8,${encodeURIComponent(output)}`;
     const mod = await import(dataUrl);
@@ -1741,9 +1762,18 @@ export async function start(document, { extract, compile, compileOptions = {}, f
     }
     return v;
   }
+  // A file a `use` names by its path from the using file (`./lib`, `../x/lib`): that file's
+  // address, from the page's root (notes/addresses-are-rooted-at-the-file-2026-12-19.md).
+  function fromFile(to, selfAddr) {
+    if (typeof to !== 'string' || !(to.startsWith('./') || to.startsWith('../'))) return to;
+    const [path, ...rest] = split(to);
+    const file = split(selfAddr)[0];
+    return join([new URL(path, `http://page${file}`).pathname, ...rest]);
+  }
   function translateOutbound(msg, selfAddr) {
     const { ty, ...rest } = msg;
     const out = rewriteAddressStrings(rest, selfAddr);
+    if ('to' in out) out.to = fromFile(out.to, selfAddr);
     if ('ty' in msg) out['ty'] = rewriteTyTags(ty, selfAddr);
     if (out.fr == null || out.fr === '') {
       out.fr = selfAddr;
@@ -1766,7 +1796,7 @@ export async function start(document, { extract, compile, compileOptions = {}, f
     //   - anonymous inline  → `script#__bv_anon_N`
     let addr;
     if (src) {
-      addr = quote(new URL(src, document.baseURI || 'http://localhost/').pathname.replace(/\.[^/.]*$/, ''));
+      addr = quote(scriptAddress(document, src));
     } else if (id) {
       addr = quote(`script#${id}`);
     } else {

@@ -5285,6 +5285,7 @@ function depOfEnc(t, dependencyNames) {
 
 function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDecls, actorMethods, actorMethodSigs, actorRefRequirements, coercionConstraints, actorMethodsFlat = new Map(), actorConstructorSigs = new Map(), actorByName = new Map(), actorMethodSigsFlat = new Map(), localFunctionSigs = new Map(), actorNameSet = new Set(), actorSettersFlat = new Map()) {
   checkTypeConsistency(body);
+  for (const block of [body, ...nestedBlocks(body)]) unusedOvers(block);
   const slotLambdas = typeSlotLambdas(body, actorByName);
   // A body's own functions are called as the file's are, checked against their params: a local
   // of a name hides the file's function of it, as a param does, and as a value bound to it does.
@@ -5772,9 +5773,14 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
     if (callSrc.type === 'FunctionCallExpr' && callSrc.callee?.type === 'Identifier') {
       const name = callSrc.callee.name;
       if (dependencyNames?.has(name) || shadowed(name)) return null;
-      const fns = functionsByName.get(name);
-      const clauses = localFunctionSigs.get(name);
-      if (clauses) return { label: name, shape: knownReturnShape(clauses.map(c => c.fn)), fns };
+      // The functions of the name in the actor whose function the call reaches, as its name
+      // resolves (src/names.js): a class's function and the file's, of one name, are two
+      // (a lifted \`@0\` in each).
+      const owner = functionOwners.get(callSrc.callee.binding?.decl);
+      const ownersOnly = (xs, fnOf) => (owner && xs ? xs.filter(x => functionOwners.get(fnOf(x)) === owner) : xs);
+      const fns = ownersOnly(functionsByName.get(name), f => f);
+      const clauses = ownersOnly(localFunctionSigs.get(name), c => c.fn);
+      if (clauses?.length) return { label: name, shape: knownReturnShape(clauses.map(c => c.fn)), fns };
       if (fns?.length === 1) return { label: name, shape: null, fns };
       // Overloads without params of their own, `f = { … }` then `f << (a) -> { … }`.
       if (fns?.length) return { label: name, shape: null, fns };
@@ -6363,6 +6369,17 @@ const BODY_PARAMS = new WeakMap();
 
 // A function's body: its lines, or the one value it's written as (\`(n) -> n + 1\`).
 const bodyOfLambda = (fn) => fn.body ?? (fn.expr ? [{ type: 'ImplicitReturn', expr: fn.expr }] : []);
+
+// An \`over\` standing as a statement, its value unused: each call of its function is for its
+// effects, so nothing uses what ends the function (\`over(gone) (s) -> { Storage.remove!(s) }\`).
+// Before lowerBodyValues, which marks the same (refuseSilentMaps), has run.
+function unusedOvers(body) {
+  if (!Array.isArray(body)) return;
+  body.forEach((st, i) => {
+    const stands = st?.type === 'ExprStatement' || (st?.type === 'ImplicitReturn' && (i < body.length - 1 || UNUSED_TAILS.has(body)));
+    if (stands && st.expr?.type === 'OverExpr' && Array.isArray(st.expr.fn?.body)) UNUSED_TAILS.add(st.expr.fn.body);
+  });
+}
 
 // The statement lists nested in a body, outermost first: an `if`'s branch bodies
 // and a loop's body, not those inside a function (it's validated with its own scope).

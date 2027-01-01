@@ -3,551 +3,148 @@ The Brevity task board
 
 The work on Brevity, as its `kanban` branch on GitHub holds it, read-only
 and live. On a phone a column fills the screen and a swipe goes to the
-next; on a wider screen they stand side by side. WIP is shown first.
+next; on a wider screen they stand side by side.
 
-A card is a ticket: its title, then its badges. A ticket that comes after
-others has a `!`, red in Queued while one of them won't land before it is
-reached; a parent's title is in italics. The badges, as the console board
-shows them (kanban/bv/__main__.bv): the workstation working on it now,
-or the one it's assigned to; why
-it's blocked, a rejection not yet answered, work on its branch (`⎇`), a
-parent's children done (`2/5`), a child's `⤴`, and the day it was filed.
-
-The page keeps a copy of the branch, in memory and in Storage, each file
-by its blob sha, so a visit reads only what changed since the last. Once
-a minute, however many pages are open or how often one is loaded, it
-reads the branch's head; when the head has moved, its tree, then the
-files whose sha it hasn't got, and it drops the shas the new head no
-longer names. The columns follow the copy as it comes in.
+The page is three actors deep. The copy of the branch (copy.bv) reads
+GitHub once a minute at most and keeps what it read; the tickets
+(tickets.bv) follow the copy and make the columns and each card's face;
+this page follows the tickets. Each column is a Pane and each ticket a
+Card, an actor whose template shows its own cells: a Card subscribes to
+its ticket's face, so a changed ticket redraws its card alone, and a
+Pane is given its cards, so a changed list redraws its column alone.
 ========================================================================
 use document
-use HTTP
-use Clock
-use Storage
 use :eval = JS
+use Copy = "./copy"
+use Tickets = "./tickets"
 use :header, :nav, :a, :main, :section, :h1, :h2, :strong, :span, :div, :code, :input = HTML
 
-------------------------------------------------------------------------
-Where the branch is
-------------------------------------------------------------------------
-repo = "cambistry/brevity-lang"
-repoUrl = "https://github.com/#{repo}"
-headUrl = "https://api.github.com/repos/#{repo}/commits/kanban"
-treeUrl = (sha Text) -> "https://api.github.com/repos/#{repo}/git/trees/#{sha}?recursive=1"
-rawUrl = (sha Text, path Text) -> "https://raw.githubusercontent.com/#{repo}/#{sha}/#{path}"
-
-\ GitHub's JSON, parsed by the JS grant, which is given the text as a JS string literal.
-jsText = (t Text) -> Text.replace(Text.replace(Text.replace(Text.replace(t, "\\", "\\\\"), "'", "\\'"), "\n", "\\n"), "\r", "\\r")
-headOf = (json Text) : Text -> eval("JSON.parse('#{jsText(json)}').sha")
-\ A tree's files, a line each: the file's blob sha, a space, its path.
-blobsOf = (json Text) : Text -> eval("JSON.parse('#{jsText(json)}').tree.filter(e => e.type === 'blob').map(e => e.sha + ' ' + e.path).join(String.fromCharCode(10))")
+\ The columns shown, a pane each, and every card made, by its ticket's slug.
+panes *List[Pane] = []
+made *Map[Text, Card] = {}
 
 ------------------------------------------------------------------------
-The branch's files: the columns file, the lists, the claims and the
-tickets. Each is a line, `<sha> <path>`.
+The page: a bar that says what the board is, holds the filter and a tab
+for each column; a line for when GitHub isn't answering; the columns.
 ------------------------------------------------------------------------
-shaOf = (line Text) -> Text.before(line, " ")
-pathOf = (line Text) -> Text.after(line, " ")
-wanted = (line Text) -> {
-  p = pathOf(line)
-  return p == "columns" or Text.starts_with(p, "lists/") or Text.starts_with(p, "claims/") or (Text.starts_with(p, "tickets/") and Text.ends_with(p, ".md"))
-}
-isTicket = (line Text) -> Text.starts_with(pathOf(line), "tickets/")
-\ A file's slug, its name less `.md`. A list line written as a path reads as its slug too.
-slugOf = (path Text) -> Text.before(List.last(Text.split(path, "/")) as Text, ".md")
-\ A file's lines that say something: not blank, nor a `#` comment.
-said = (t Text) -> List.filter(List.map(Text.split(t, "\n")) (l Text) -> { Text.trim(l) }) (l Text) -> { l != "" and not Text.starts_with(l, "#") }
+repoUrl = "https://github.com/cambistry/brevity-lang"
+filter = <input id="filter" type="search" placeholder="Filter by title or slug" autocomplete="off" aria-label="Filter tickets" oninput={ filtered! }></input>
 
-------------------------------------------------------------------------
-A ticket, as its text says it: front matter between two `---` lines, then
-a `# ` title, then its body (kanban/README.md).
-------------------------------------------------------------------------
-term Ticket(slug: Text, title: Text, after: List[Text], children: List[Text], parent: Boolean, blocked: Text, assigned: Text, branch: Text, created: Text, rejected: Boolean)
+bar =
+  <header id="bar">
+    <div id="about">
+      <h1>Brevity task board</h1>
+      <div>
+        The work on <a href="#{repoUrl}">Brevity</a>, an actor language, live from GitHub.
+        This page is <a href="#{repoUrl}/blob/main/site/board/board.bv">written in Brevity</a>.
+        A <strong>!</strong> marks a ticket that comes after others, red when one of them won't land first;
+        a parent's title is in italics.
+        <span id="reading">{{ reading(Copy.left()) }}</span>
+      </div>
+    </div>
+    <div id="tools">{ filter }</div>
+    <nav id="tabs">{ over(panes) (p Pane) -> p.tab() }</nav>
+  </header>
 
-\ The front matter's lines: none when the text doesn't start with one.
-frontOf = (t Text) : List[Text] -> if (Text.starts_with(t, "---\n")) Text.split(Text.before(Text.after(t, "---\n"), "\n---\n"), "\n") else []
-\ A field's value, trimmed: "" for a field that isn't there.
-fieldOf = (front List[Text], key Text) : Text -> {
-  lines List[Text] = List.filter(front) (l Text) -> { Text.starts_with(l, "#{key}:") }
-  if (List.empty?(lines)) "" else Text.trim(Text.after(List.first(lines) as Text, ":"))
-}
-\ The slugs a field names, `a, b`, in order.
-slugsIn = (field Text) : List[Text] -> List.filter(List.map(Text.split(field, ",")) (s Text) -> { Text.trim(s) }) (s Text) -> { s != "" }
+late = <div id="late">{{ Copy.notice() }}</div>
 
-\ The title, its `# ` line; a slug's words for a ticket with none.
-titleOf = (t Text, slug Text) -> {
-  hs List[Text] = List.filter(Text.split(t, "\n")) (l Text) -> { Text.starts_with(l, "# ") }
-  if (List.empty?(hs)) Text.replace(slug, "-", " ") else Text.after(List.first(hs) as Text, "# ")
-}
-\ Whether its last `## Rejected` section waits on an answer: none says `Answered by`.
-rejectedIn = (t Text) : Boolean -> {
-  sections List[Text] = List.filter(Text.split(t, "\n## ")) (s Text) -> { Text.starts_with(s, "Rejected") }
-  not List.empty?(sections) and not Text.contains(List.last(sections) as Text, "Answered by")
-}
+columns = <main id="columns">{ over(panes) (p Pane) -> p.column() }</main>
 
-ticketOf = (slug Text, t Text) : Ticket -> {
-  front List[Text] = frontOf(t)
-  return Ticket(
-    slug: slug,
-    title: titleOf(t, slug),
-    after: slugsIn(fieldOf(front, "after")),
-    children: slugsIn(fieldOf(front, "children")),
-    \ A `children:` line, even an empty one, makes a parent.
-    parent: not List.empty?(List.filter(front) (l Text) -> { Text.starts_with(l, "children:") }),
-    blocked: fieldOf(front, "blocked"),
-    assigned: fieldOf(front, "assigned"),
-    branch: fieldOf(front, "branch"),
-    created: fieldOf(front, "created"),
-    rejected: rejectedIn(t),
-  )
+body = document.body()
+body.append!(bar)
+body.append!(late)
+body.append!(columns)
+
+\ Every ticket read, and the columns laid out as the tickets make them.
+Copy.everything!()
+sub Tickets.columns, (shown List[Tickets::Column]) -> { lay!(shown) }
+
+reading = (files Integer) -> if (files > 0) "Reading #{files} files…" else ""
+
+filtered! = () -> {
+  typed Text | null = filter.value()
+  Tickets.find!(typed ?? "")
 }
 
 ------------------------------------------------------------------------
-The copy: the head read, its files, their texts by sha, and each file's
-sha by its path. Then the reading under way: the files still to come in
-(`left`), how many will be left once the nearest are in (`soon`), and
-which reading it is (`round`).
+A column: its tab and its section, with its cards. Its tab and heading
+count its cards as they change.
 ------------------------------------------------------------------------
-head *Text = ""
-blobs *List[Text] = []
-texts *Map[Text, Text] = {}
-shas *Map[Text, Text] = {}
-left *Integer = 0
-soon *Integer = 0
-round *Integer = 0
-queue *List[Text] = []
-\ Whether Storage has a copy from an earlier visit.
-visited *Boolean = false
-
-\ A file's text in the copy, by its path: "" while it's not in. It reads the cells themselves,
-\ since the copy passed as an argument would be copied whole with each call.
-textAt = (path Text) -> {
-  sha = shas[path]
-  if (sha == null) return ""
-  s Text = sha as Text
-  t = texts[s]
-  if (t == null) "" else t as Text
-}
-
-------------------------------------------------------------------------
-Old tickets kept short. Storage holds about 5 MB, so a ticket in Won't Do,
-or in Done above its newest 30 (a move puts a ticket at the bottom of its
-list), is kept by its front matter and title alone: all its card shows.
-Its card is greyed, and its own page reads it whole.
-------------------------------------------------------------------------
-whole = 30
-short *List[Text] = []
-
-\ A ticket's text kept short: its front matter and title.
-shortOf = (t Text) -> {
-  hs List[Text] = List.filter(Text.split(t, "\n")) (l Text) -> { Text.starts_with(l, "# ") }
-  if (List.empty?(hs)) return t
-  h Text = List.first(hs) as Text
-  return "#{Text.before(t, h)}#{h}"
-}
-shortest = () -> {
-  done List[Text] = List.map(said(textAt("lists/done"))) (l Text) -> { slugOf(l) }
-  nope List[Text] = List.map(said(textAt("lists/nope"))) (l Text) -> { slugOf(l) }
-  cut = List.size(done) - whole
-  older List[Text] = if (cut > 0) List.take(done, cut) else []
-  return List.concat(older, nope)
-}
-
-------------------------------------------------------------------------
-The columns, as the copy holds them. The columns file names them in its
-order, a line each (`queued Queued`; `*` for Inbox). A list,
-`lists/<status>`, holds its column's tickets in order, a slug a line;
-Inbox holds the tickets no list holds, newest first, and Done and Won't
-Do show their newest first too. A list the columns
-file doesn't name shows as `?status`, before an Inbox it doesn't name, as
-the console board arranges them (kanban/bv/model/board.bv `arrangement!`).
-------------------------------------------------------------------------
-term Spec(status: Text, name: Text)
-term Placed(spec: Spec, slugs: List[Text])
-
-\ The columns the columns file names.
-columnsNamed = () : List[Spec] -> List.map(said(textAt("columns"))) (line Text) -> {
-  first = Text.before(line, " ")
-  rest = Text.trim(Text.after(line, " "))
-  status = if (first == "*") "inbox" else first
-  Spec(status: status, name: if (rest == "") status else rest)
-}
-
-\ A list's tickets, each once, in order.
-listed = (status Text) : List[Text] -> List.unique(List.map(said(textAt("lists/#{status}"))) (l Text) -> { slugOf(l) })
-
-\ The columns a ticket ends in. A move puts a ticket at the bottom of its list, so they're shown
-\ newest first.
-endings = ["done", "nope"]
-
-\ Every column with its tickets' slugs. A ticket two lists hold shows in the first.
-placement = (paths List[Text]) : List[Placed] -> {
-  statuses List[Text] = List.map(List.filter(paths) (p Text) -> { Text.starts_with(p, "lists/") }) (p Text) -> { Text.after(p, "lists/") }
-  tickets List[Text] = List.map(List.filter(paths) (p Text) -> { Text.starts_with(p, "tickets/") }) (p Text) -> { slugOf(p) }
-  specs List[Spec] = columnsNamed()
-  names List[Text] = List.map(specs) (s Spec) -> { s.status }
-  shown List[Text] = List.append(names, "inbox")
-  others List[Spec] = List.map(List.sort(List.filter(statuses) (s Text) -> { not List.contains(shown, s) })) (s Text) -> { Spec(status: s, name: "?#{s}") }
-  inbox List[Spec] = if (List.contains(names, "inbox")) [] else [Spec(status: "inbox", name: "Inbox")]
-  seen *List[Text] = []
-  lists List[Placed] = List.map(List.concat(List.concat(specs, others), inbox)) (s Spec) -> {
-    held List[Text] = if (s.status == "inbox" or not List.contains(statuses, s.status)) [] else listed(s.status)
-    mine List[Text] = List.filter(held) (slug Text) -> { not List.contains(seen, slug) }
-    seen <- List.concat(seen, mine)
-    Placed(spec: s, slugs: mine)
-  }
-  filed List[Text] = seen
-  unfiled List[Text] = List.filter(tickets) (slug Text) -> { not List.contains(filed, slug) }
-  placed List[Placed] = List.map(lists) (p Placed) -> {
-    if (p.spec.status == "inbox") Placed(spec: p.spec, slugs: newestFirst(unfiled))
-    else if (List.contains(endings, p.spec.status)) Placed(spec: p.spec, slugs: List.reverse(p.slugs))
-    else p
-  }
-  return List.filter(placed) (p Placed) -> { List.contains(shown, p.spec.status) or not List.empty?(p.slugs) }
-}
-
-\ Tickets by the day they were filed, newest first; a day's in slug order.
-newestFirst = (slugs List[Text]) : List[Text] -> {
-  backwards List[Text] = List.reverse(List.sort(slugs))
-  oldest List[Text] = List.sort(backwards) (slug Text) -> { fieldOf(frontOf(textAt("tickets/#{slug}.md")), "created") }
-  return List.reverse(oldest)
-}
-
-------------------------------------------------------------------------
-A card: a ticket's title and its badges, in its column. Its title's
-class says what marks it: `bang` (it comes after others), `bang late`
-(in Queued, and one of those won't land first), `parent`. Its shade is
-`short` for a ticket kept short.
-------------------------------------------------------------------------
-term Badge(kind: Text, text: Text, about: Text)
-term Card(slug: Text, title: Text, marks: Text, shade: Text, badges: List[Badge])
-term Column(status: Text, name: Text, cards: List[Card])
-
-\ The badges a ticket has, in the order a card shows them: a badge with no text is left out.
-badgesOf = (t Ticket, station Text, done Integer, parentOf Text) : List[Badge] -> {
-  all List[Badge] = [
-    Badge(kind: "claim", text: station, about: "Being worked on now, by #{station}"),
-    Badge(kind: "assigned", text: if (station == "") t.assigned else "", about: "Assigned to #{t.assigned}"),
-    Badge(kind: "blocked", text: t.blocked, about: "Blocked: #{t.blocked}"),
-    Badge(kind: "rejected", text: if (t.rejected) "rejected" else "", about: "Sent back, not yet answered"),
-    Badge(kind: "branch", text: if (t.branch != "") "⎇" else "", about: "Work on #{t.branch}"),
-    Badge(kind: "count", text: if (t.parent) "#{done}/#{List.size(t.children)}" else "", about: "Children done"),
-    Badge(kind: "child", text: if (parentOf != "") "⤴" else "", about: "A child of #{parentOf}"),
-    Badge(kind: "date", text: t.created, about: "Filed"),
-  ]
-  return List.filter(all) (b Badge) -> { b.text != "" }
-}
-
-\ The columns with their cards, and each ticket's place for the ticket page (t.bv): its slug,
-\ status, column, title, who works it and its parent, tab-separated, a line each.
-term Board(columns: List[Column], places: Text)
-
-arrangement = (files List[Text], dim List[Text]) : Board -> {
-  placed List[Placed] = placement(List.map(files) (l Text) -> { pathOf(l) })
-  tickets *Map[Text, Ticket] = {}
-  statuses *Map[Text, Text] = {}
-  over(placed) (p Placed) -> {
-    over(p.slugs) (slug Text) -> {
-      tickets.put!(slug, ticketOf(slug, textAt("tickets/#{slug}.md")))
-      statuses.put!(slug, p.spec.status)
-    }
-  }
-  byslug Map[Text, Ticket] = tickets
-  where Map[Text, Text] = statuses
-  ticket = (slug Text) : Ticket -> byslug[slug] ?? ticketOf(slug, "")
-  status = (slug Text) : Text -> where[slug] ?? ""
-  station = (slug Text) : Text -> fieldOf(Text.split(textAt("claims/#{slug}"), "\n"), "station")
-  \ A ticket in Queued is late while one it comes after won't land before it's reached: one that's
-  \ neither in WIP, Review or Accepted nor above it in Queued.
-  queued List[Text] = List.flatten(List.map(List.filter(placed) (p Placed) -> { p.spec.status == "queued" }) (p Placed) -> { p.slugs })
-  landsFirst = (d Text, at Integer) -> {
-    s = status(d)
-    ahead = List.index_of(queued, d)
-    s == "active" or s == "review" or s == "accepted" or (ahead >= 0 and ahead < at)
-  }
-  late = (t Ticket) -> status(t.slug) == "queued" and not List.empty?(List.filter(t.after) (d Text) -> { not landsFirst(d, List.index_of(queued, t.slug)) })
-  parents List[Ticket] = List.filter(List.map(List.flatten(List.map(placed) (p Placed) -> { p.slugs })) (s Text) -> { ticket(s) }) (t Ticket) -> { t.parent }
-  parentOf = (slug Text) : Text -> {
-    mine List[Ticket] = List.filter(parents) (t Ticket) -> { List.contains(t.children, slug) }
-    if (List.empty?(mine)) "" else (List.first(mine) as Ticket).slug
-  }
-  doneOf = (t Ticket) -> List.size(List.filter(t.children) (c Text) -> { status(c) == "done" })
-  cardOf = (slug Text) : Card -> {
-    t Ticket = ticket(slug)
-    bang = if (List.empty?(t.after)) "" else if (late(t)) "bang late" else "bang"
-    marks = Text.trim("#{bang} #{if (t.parent) "parent" else ""}")
-    Card(slug: slug, title: t.title, marks: marks, shade: if (List.contains(dim, slug)) "short" else "", badges: badgesOf(t, station(slug), doneOf(t), parentOf(slug)))
-  }
-  columns List[Column] = List.map(placed) (p Placed) -> { Column(status: p.spec.status, name: p.spec.name, cards: List.map(p.slugs) (s Text) -> { cardOf(s) }) }
-  places List[Text] = List.flatten(List.map(placed) (p Placed) -> { List.map(p.slugs) (s Text) -> { "#{s}\t#{p.spec.status}\t#{p.spec.name}\t#{ticket(s).title}\t#{station(s)}\t#{parentOf(s)}" } })
-  return Board(columns: columns, places: List.join(places, "\n"))
-}
-
-------------------------------------------------------------------------
-The page's columns. Each is an actor, a pane: its tab and its section
-follow its own cards, so an arrangement remakes only the columns whose
-cards changed, and the rest stay as they are, scrolled where they were.
-------------------------------------------------------------------------
-\ A title's parts, its `code` as code: every other part, from the second.
-titled = (t Text) -> over(Text.split(t, "`")) (part Text, i Integer) -> if (i % 2 == 1) <code>#{part}</code> else <span>#{part}</span>
-
-badge = (b Badge) -> <span class="badge #{b.kind}" title="#{b.about}">#{b.text}</span>
-card = (status Text, c Card) -> <a class="card #{c.shade}" href="t.html##{status}/#{c.slug}"><div class="title #{c.marks}">{ titled(c.title) }</div><div class="badges">{ over(c.badges) (b Badge) -> badge(b) }</div></a>
-
-\ What each column holds, said under its heading for a visitor.
-abouts Map[Text, Text] = {
-  "inbox" => "Filed and not yet sorted, newest first.",
-  "plan" => "Planned: designed and waiting to be scheduled.",
-  "hopper" => "Ideas and features to sort into the plan.",
-  "todo" => "Wanted soon: close to the work under way.",
-  "exterminate" => "Bugs, to be fixed soon.",
-  "queued" => "Next in line, in the order they'll be taken.",
-  "active" => "Being worked on now.",
-  "review" => "Done, waiting for review.",
-  "accepted" => "Reviewed and accepted, waiting to land.",
-  "done" => "Landed, newest first.",
-  "someday" => "Maybe, one day.",
-  "nope" => "Decided against, newest first.",
-}
-
 Pane = (@status: Text, name: Text, about: Text) -> *{
   cards *List[Card] = []
+
   tab = <a href="#c-#{status}">#{name}<span class="n">{{ List.size(cards) }}</span></a>
-  column = <section class="column" id="c-#{status}"><h2>#{name}<span class="n">{{ List.size(cards) }}</span></h2><div class="about">#{about}</div>{ over(cards) (c Card) -> card(status, c) }</section>
+
+  column =
+    <section class="column" id="c-#{status}">
+      <h2>#{name}<span class="n">{{ List.size(cards) }}</span></h2>
+      <div class="about">#{about}</div>
+      { over(cards) (c Card) -> c.view() }
+    </section>
+
   @tab = () -> tab
   @column = () -> column
   @show! = (cs List[Card]) -> { if (cs != cards) { cards <- cs } }
 }
-panes *List[Pane] = []
 
 ------------------------------------------------------------------------
-The filter: the cards whose title and slug hold each of its words, any
-case. The columns last arranged are kept, so a change to it shows them
-again without arranging.
+A card: a ticket's title, then its badges, a link to the ticket's page.
+It follows its ticket's face (tickets.bv), what it shows of it.
 ------------------------------------------------------------------------
-query *Text = ""
-latest *List[Column] = []
+Card = (@slug: Text) -> *{
+  title *Text = slug
+  marks *Text = ""
+  shade *Text = ""
+  status *Text = ""
+  badges *List[Tickets::Badge] = []
 
-passes = (c Card, words List[Text]) -> {
-  hay = Text.lower("#{c.title} #{c.slug}")
-  List.empty?(List.filter(words) (w Text) -> { not Text.contains(hay, w) })
+  sub Tickets.face(slug), (f Tickets::Face) -> {
+    if (f.title != title) { title <- f.title }
+    if (f.marks != marks) { marks <- f.marks }
+    if (f.shade != shade) { shade <- f.shade }
+    if (f.status != status) { status <- f.status }
+    if (f.badges != badges) { badges <- f.badges }
+  }
+
+  view =
+    <a class="card {{ shade }}" href="{{ "t.html#" + status + "/" + slug }}">
+      <div class="title {{ marks }}">{ titled(title) }</div>
+      <div class="badges">{ over(badges) (b Tickets::Badge) -> badge(b) }</div>
+    </a>
+
+  @view = () -> view
 }
-show! = () -> {
-  words List[Text] = List.filter(Text.split(Text.lower(query), " ")) (w Text) -> { w != "" }
+
+\ A title's parts, its `code` as code: every other part, from the second.
+titled = (t Text) -> over(Text.split(t, "`")) (part Text, i Integer) -> if (i % 2 == 1) <code>#{part}</code> else <span>#{part}</span>
+
+badge = (b Tickets::Badge) -> <span class="badge #{b.kind}" title="#{b.about}">#{b.text}</span>
+
+------------------------------------------------------------------------
+The columns laid out: a pane for each, made again when the columns
+aren't those the panes show, and each given its cards, the card made for
+a ticket kept for it.
+------------------------------------------------------------------------
+lay! = (columns List[Tickets::Column]) -> {
+  had List[Text] = over(panes) (p Pane) -> p.status
+  now List[Text] = over(columns) (c Tickets::Column) -> c.status
+  if (had != now) { panes <- over(columns) (c Tickets::Column) -> Pane(status: c.status, name: c.name, about: c.about) }
   shown List[Pane] = panes
-  over(latest) (c Column, i Integer) -> { (List.at(shown, i) as Pane).show!(List.filter(c.cards) (k Card) -> passes(k, words)) }
+  over(columns) (c Tickets::Column, i Integer) -> { (List.at(shown, i) as Pane).show!(over(c.slugs) (s Text) -> cardFor!(s)) }
 }
 
-\ The columns arranged and shown; the panes made again when the columns aren't those they show.
-\ Each ticket's place is kept for the ticket page.
-arrange! = () -> {
-  board Board = arrangement(blobs, short)
-  had List[Text] = over(panes) (each Pane) -> each.status
-  now List[Text] = over(board.columns) (c Column) -> c.status
-  if (had != now) { panes <- over(board.columns) (c Column) -> Pane(status: c.status, name: c.name, about: abouts[c.status] ?? "") }
-  latest <- board.columns
-  show!
-  Storage.put!("places", board.places)
+cardFor! = (slug Text) : Card -> {
+  had Card | null = made[slug]
+  if (had != null) return had as Card
+  card = Card(slug: slug)
+  made.put!(slug, card)
+  return card
 }
 
 ------------------------------------------------------------------------
-Reading the branch. A file read at the head is kept, in memory and in
-Storage. The columns file, the lists and the claims come first, since
-they say which tickets are read soonest and which are kept short; with
-the last of them, the tickets: those being worked, reviewed or next in
-line, then the rest, then those kept short. As they come in the columns
-are arranged again: with the last of the nearest, every 200 (an
-arrangement is the costly part), and with the last. Eight readers take
-the queue's files in turn, so several are read at once.
+Where the page is scrolled: to the column the address names, or WIP,
+once it's there; and as the columns scroll, the tabs of those on screen
+marked (`on`).
 ------------------------------------------------------------------------
-keep! = (line Text, t Text) -> {
-  s = shaOf(line)
-  k Text = if (isTicket(line) and List.contains(short, slugOf(pathOf(line)))) shortOf(t) else t
-  texts <- Map.put(texts, s, k)
-  Storage.put!(s, k)
-}
-
-fetchFile! = (line Text) -> {
-  mine Integer = round
-  t Text = HTTP.get(rawUrl(head, pathOf(line)))
-  \ A reading begun since has its own count, and reads this file itself.
-  if (mine == round) {
-    keep!(line, t)
-    left <- left - 1
-    if (isTicket(line)) { if (left == 0 or left == soon or left % 200 == 0) { arrange! } } else if (left == 0) { tickets! }
-  }
-}
-reader. = () -> {
-  repeat while not List.empty?(queue) {
-    l Text = List.first(queue) as Text
-    queue <- List.slice(queue, 1)
-    fetchFile!(l)
-  }
-}
-read! = (files List[Text]) -> {
-  round <- round + 1
-  left <- List.size(files)
-  queue <- files
-  reader...
-  reader...
-  reader...
-  reader...
-  reader...
-  reader...
-  reader...
-  reader...
-}
-
-\ The tickets being worked, reviewed or next in line.
-nearest = () : List[Text] -> {
-  near List[Text] = over(["active", "review", "accepted", "queued"]) (s Text) -> { textAt("lists/#{s}") }
-  return List.map(said(List.join(near, "\n"))) (l Text) -> { slugOf(l) }
-}
-
-\ The lists are in: a ticket now kept short but held whole is cut, the columns are arranged, and the
-\ tickets not in the copy are read: the nearest, the rest, then those kept short.
-tickets! = () -> {
-  short <- shortest()
-  trims *List[Text] = List.filter(blobs) (l Text) -> {
-    Map.has?(texts, shaOf(l)) and isTicket(l) and List.contains(short, slugOf(pathOf(l))) and shortOf(textAt(pathOf(l))) != textAt(pathOf(l))
-  }
-  repeat while not List.empty?(trims) {
-    l Text = List.first(trims) as Text
-    trims <- List.slice(trims, 1)
-    keep!(l, textAt(pathOf(l)))
-  }
-  arrange!
-  near List[Text] = nearest()
-  todo List[Text] = List.filter(blobs) (l Text) -> { not Map.has?(texts, shaOf(l)) }
-  first List[Text] = List.filter(todo) (l Text) -> { List.contains(near, slugOf(pathOf(l))) }
-  rest List[Text] = List.filter(todo) (l Text) -> { not List.contains(near, slugOf(pathOf(l))) }
-  last List[Text] = List.filter(rest) (l Text) -> { List.contains(short, slugOf(pathOf(l))) }
-  between List[Text] = List.filter(rest) (l Text) -> { not List.contains(short, slugOf(pathOf(l))) }
-  soon <- List.size(rest)
-  read!(List.concat(List.concat(first, between), last))
-}
-
-\ Each file of the copy's head taken from Storage; the columns file, lists and claims missing there, read.
-sync! = () -> {
-  lists *List[Text] = []
-  i *Integer = 0
-  repeat while i < List.size(blobs) {
-    l Text = List.at(blobs, i) as Text
-    s = shaOf(l)
-    shas.put!(pathOf(l), s)
-    if (not Map.has?(texts, s)) {
-      kept Text | null = if (visited) Storage.get(s) else null
-      if (kept != null) { texts <- Map.put(texts, s, kept as Text) } else if (not isTicket(l)) { lists <- List.append(lists, l) }
-    }
-    i <- i + 1
-  }
-  if (List.empty?(lists)) { tickets! } else { read!(lists) }
-}
-
-\ A new head: its tree read and kept, then taken as the copy's.
-take! = (h Text) -> {
-  files List[Text] = List.filter(Text.split(blobsOf(HTTP.get(treeUrl(h))), "\n")) (l Text) -> wanted(l)
-  Storage.put!("head", h)
-  Storage.put!("blobs", List.join(files, "\n"))
-  adopt!(h, files)
-}
-
-\ The lines of the files kept in Storage, a file's sha and path each.
-linesOf = (t Text) -> List.filter(Text.split(t, "\n")) (l Text) -> { l != "" }
-
-\ A head and its files taken as the copy's: the shas it no longer names dropped, and its files synced.
-adopt! = (h Text, files List[Text]) -> {
-  named List[Text] = List.map(files) (l Text) -> { shaOf(l) }
-  gone *List[Text] = List.filter(blobs) (l Text) -> { not List.contains(named, shaOf(l)) }
-  repeat while not List.empty?(gone) {
-    s Text = shaOf(List.first(gone) as Text)
-    gone <- List.slice(gone, 1)
-    texts <- Map.remove(texts, s)
-    Storage.remove!(s)
-  }
-  answered!
-  head <- h
-  blobs <- files
-  shas <- {}
-  sync!
-}
-
-------------------------------------------------------------------------
-When GitHub doesn't answer. It limits what one network reads in an hour,
-and a read it refuses says nothing, so the page counts ticks of 5 seconds
-with no answer (or no board yet) and says so after two.
-------------------------------------------------------------------------
-asking *Boolean = false
-waited *Integer = 0
-wait! = () -> { waited <- if (asking or List.empty?(panes)) waited + 1 else 0 }
-answered! = () -> {
-  asking <- false
-  waited <- 0
-}
-notice = (ticks Integer, bare Boolean) : Text -> {
-  if (ticks < 2) return ""
-  if (bare) return "GitHub hasn't answered yet. It may be limiting reads from this network, which it counts by the hour. The page tries again every minute."
-  return "GitHub isn't answering, so this may be out of date. The page tries again every minute."
-}
-
-------------------------------------------------------------------------
-Reading the head. GitHub's API answers 60 reads an hour from a network
-(the raw files aren't counted), so the head is read once a minute at
-most, by one page: the minute of the last read is kept in Storage, and a
-page loaded again, or another open beside it, shows the copy and reads
-nothing until the minute is out. A page that finds the minute taken
-takes the head another page kept. The browser asks for the head again by
-its ETag, and an answer that it hasn't changed isn't counted.
-------------------------------------------------------------------------
-
-\ The head, and when it has moved, the new one taken; else, when a read failed and the readers are
-\ done, the files still missing read again.
-poll! = () -> {
-  asking <- true
-  h Text = headOf(HTTP.get(headUrl))
-  if (h == head) { answered! }
-  if (h != head) { take!(h) } else if (left > 0 and List.empty?(queue)) { sync! }
-}
-
-\ Each tick: in a minute no page has read the head, read; else the head another page kept, taken.
-tick! = (now Text) -> {
-  minute Text = Text.take(now, 16)
-  polled Text | null = Storage.get("polled")
-  if (polled != minute or head == "") {
-    Storage.put!("polled", minute)
-    poll!
-  } else {
-    kept Text | null = Storage.get("head")
-    keptBlobs Text | null = Storage.get("blobs")
-    if (kept != null and kept != head and keptBlobs != null) { adopt!(kept as Text, linesOf(keptBlobs as Text)) }
-  }
-}
-
-------------------------------------------------------------------------
-The page, then the copy: as Storage has it, then the branch's head,
-looked for now and every 5 seconds after.
-------------------------------------------------------------------------
-body = document.body()
-filter = <input id="filter" type="search" placeholder="Filter by title or slug" autocomplete="off" aria-label="Filter tickets" oninput={ filtered! }></input>
-filtered! = () -> {
-  typed Text | null = filter.value()
-  query <- typed ?? ""
-  show!
-}
-body.append!(<header id="bar"><div id="about"><h1>Brevity task board</h1><div>The work on <a href="#{repoUrl}">Brevity</a>, an actor language, live from GitHub. This page is <a href="#{repoUrl}/blob/main/site/board/board.bv">written in Brevity</a>. A <strong>!</strong> marks a ticket that comes after others, red when one of them won't land first; a parent's title is in italics. <span id="reading">{{ if (left > 0) "Reading #{left} files…" else "" }}</span></div></div><div id="tools">{ filter }</div><nav id="tabs">{ over(panes) (each Pane) -> each.tab() }</nav></header>)
-body.append!(<div id="late">{{ notice(waited, List.empty?(panes)) }}</div>)
-body.append!(<main id="columns">{ over(panes) (each Pane) -> each.column() }</main>)
-
-\ The column the address names, or WIP, scrolled to once it's there; and as the columns scroll, the
-\ tabs of those on screen marked (`on`).
 scrolled Text = eval("(() => { const show = () => { const el = document.getElementById(location.hash.slice(1)) || document.getElementById('c-active'); if (el) el.scrollIntoView({ inline: 'start' }); else requestAnimationFrame(show); }; show(); return ''; })()")
 marked Text = eval("(() => { const on = new Set(); const mark = () => document.querySelectorAll('#tabs a').forEach(a => a.classList.toggle('on', on.has(a.getAttribute('href').slice(1)))); const seen = new IntersectionObserver((es) => { for (const e of es) e.isIntersecting ? on.add(e.target.id) : on.delete(e.target.id); mark(); }, { threshold: 0.6 }); const watch = () => document.querySelectorAll('.column').forEach(c => seen.observe(c)); new MutationObserver(() => { watch(); mark(); }).observe(document.body, { childList: true, subtree: true }); watch(); return ''; })()")
-
-storedHead Text | null = Storage.get("head")
-storedBlobs Text | null = Storage.get("blobs")
-visited <- storedHead != null
-head <- if (storedHead == null) "" else storedHead as Text
-blobs <- if (storedBlobs == null) [] else linesOf(storedBlobs as Text)
-if (head != "") { sync! }
-sub... Clock.every(seconds: 5, immediate: true), (now Text) -> { tick!(now) }
-sub... Clock.every(seconds: 5), (now Text) -> { wait! }

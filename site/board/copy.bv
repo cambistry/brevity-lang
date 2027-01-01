@@ -1,0 +1,328 @@
+========================================================================
+The board's copy of the branch
+
+The Brevity task board (board.bv) and a ticket's page (t.bv) show the
+`kanban` branch on GitHub. This file keeps a copy of it, in memory and
+in Storage, each file by its blob sha, so a visit reads only what
+changed since the last, and both pages read the copy, not GitHub.
+
+GitHub's API answers 60 reads an hour from a network (its raw files
+aren't counted), so the head is read once a minute at most, by one page:
+the minute of the last read is kept in Storage, and a page loaded again,
+or another open beside it, shows the copy and reads nothing until the
+minute is out. When the head has moved, its tree is read, then the files
+whose sha the copy hasn't got, and the shas the new head no longer names
+are dropped.
+
+What it offers the pages, each of them subscribable:
+
+  @version      how many times the copy has changed: a page that
+                follows it reads the copy again when it moves
+  @files()      the head's files, a path each
+  @kept()       each file whose text is in, its path to its sha
+  @texts(paths) their texts, "" for one not in
+  @listed(s)    the tickets a list holds, `lists/<s>`, in order
+  @short()      the tickets kept short (below)
+  @left()       how many files are still to come in
+  @notice()     what to say when GitHub isn't answering
+  @everything!  reads every ticket, not only the lists and claims
+========================================================================
+use HTTP
+use Clock
+use Storage
+use :eval = JS
+
+------------------------------------------------------------------------
+The copy: the head read and its files, a line each (`<sha> <path>`),
+their texts by sha, and each file's sha by its path.
+------------------------------------------------------------------------
+@version *Integer = 0
+head *Text = ""
+blobs *List[Text] = []
+texts *Map[Text, Text] = {}
+shas *Map[Text, Text] = {}
+\ Whether Storage has a copy from an earlier visit.
+visited *Boolean = false
+
+\ Whether a page has asked for every ticket.
+whole *Boolean = false
+
+\ The reading under way: the files still to come in (`left`), how many will be left once the
+\ nearest are in (`soon`), which reading it is (`round`), and what's still to read (`queue`).
+left *Integer = 0
+soon *Integer = 0
+round *Integer = 0
+queue *List[Text] = []
+
+\ The tickets kept short (below), of Done's those above its newest 30.
+short *List[Text] = []
+whole_done = 30
+
+\ Whether a read of GitHub's is waiting, and how many ticks of 5 seconds it has waited.
+asking *Boolean = false
+waited *Integer = 0
+
+\ Where the branch is.
+repo = "cambistry/brevity-lang"
+headUrl = "https://api.github.com/repos/#{repo}/commits/kanban"
+treeUrl = (sha Text) -> "https://api.github.com/repos/#{repo}/git/trees/#{sha}?recursive=1"
+rawUrl = (sha Text, path Text) -> "https://raw.githubusercontent.com/#{repo}/#{sha}/#{path}"
+
+------------------------------------------------------------------------
+The copy Storage has, taken now; then the branch's head, looked for now
+and every 5 seconds after.
+------------------------------------------------------------------------
+storedHead Text | null = Storage.get("head")
+storedBlobs Text | null = Storage.get("blobs")
+visited <- storedHead != null
+head <- storedHead ?? ""
+blobs <- linesOf(storedBlobs ?? "")
+if (head != "") { sync! }
+sub... Clock.every(seconds: 5, immediate: true), (now Text) -> { tick!(now) }
+sub... Clock.every(seconds: 5), (now Text) -> { wait! }
+
+------------------------------------------------------------------------
+What the pages read.
+------------------------------------------------------------------------
+@files = () : List[Text] -> over(blobs) (l Text) -> pathOf(l)
+
+@kept = () : Map[Text, Text] -> {
+  kept *Map[Text, Text] = {}
+  over(blobs) (l Text) -> { if (Map.has?(texts, shaOf(l))) { kept.put!(pathOf(l), shaOf(l)) } }
+  return kept
+}
+
+@texts = (paths List[Text]) : List[Text] -> over(paths) (p Text) -> textAt(p)
+
+@listed = (status Text) : List[Text] -> listed(status)
+
+@short = () : List[Text] -> short
+
+@left = () : Integer -> left
+
+@notice = () : Text -> {
+  if (waited < 2) return ""
+  if (List.empty?(blobs)) return "GitHub hasn't answered yet. It may be limiting reads from this network, which it counts by the hour. The page tries again every minute."
+  return "GitHub isn't answering, so this may be out of date. The page tries again every minute."
+}
+
+@everything! = () -> {
+  whole <- true
+  if (left == 0 and not List.empty?(blobs)) { tickets! }
+}
+
+------------------------------------------------------------------------
+Reading the head. Each tick: in a minute no page has read the head, read
+it; else take the head another page kept. The browser asks for the head
+again by its ETag, and an answer that it hasn't changed isn't counted.
+------------------------------------------------------------------------
+tick! = (now Text) -> {
+  minute Text = Text.take(now, 16)
+  polled Text | null = Storage.get("polled")
+  if (polled != minute or head == "") {
+    Storage.put!("polled", minute)
+    poll!
+  } else {
+    kept Text | null = Storage.get("head")
+    keptBlobs Text | null = Storage.get("blobs")
+    if (kept != null and kept != head and keptBlobs != null) { adopt!(kept as Text, linesOf(keptBlobs as Text)) }
+  }
+}
+
+\ The head, and when it has moved, the new one taken; else, when a read failed and the readers are
+\ done, the files still missing read again.
+poll! = () -> {
+  asking <- true
+  h Text = headOf(HTTP.get(headUrl))
+  if (h == head) { answered! }
+  if (h != head) { take!(h) } else if (left > 0 and List.empty?(queue)) { sync! }
+}
+
+\ A new head: its tree read and kept, then taken as the copy's.
+take! = (h Text) -> {
+  files List[Text] = List.filter(Text.split(blobsOf(HTTP.get(treeUrl(h))), "\n")) (l Text) -> wanted(l)
+  Storage.put!("head", h)
+  Storage.put!("blobs", List.join(files, "\n"))
+  adopt!(h, files)
+}
+
+\ A head and its files taken as the copy's: the shas it no longer names dropped, and its files synced.
+adopt! = (h Text, files List[Text]) -> {
+  named List[Text] = List.map(files) (l Text) -> { shaOf(l) }
+  gone List[Text] = List.filter(blobs) (l Text) -> { not List.contains(named, shaOf(l)) }
+  over(gone) (l Text) -> {
+    texts.remove!(shaOf(l))
+    Storage.remove!(shaOf(l))
+  }
+  answered!
+  head <- h
+  blobs <- files
+  shas <- {}
+  sync!
+}
+
+------------------------------------------------------------------------
+Reading the files. A file read at the head is kept, in memory and in
+Storage. The columns file, the lists and the claims come first, since
+they say which tickets are read soonest and which are kept short; with
+the last of them, the tickets: those being worked, reviewed or next in
+line, then the rest, then those kept short. The copy says it has changed
+with the last of the lists, the last of the nearest tickets, every 200
+tickets and the last. Eight readers take the queue's files in turn, so
+several are read at once.
+------------------------------------------------------------------------
+
+\ Each file of the head taken from Storage; the columns file, lists and claims missing there, read.
+sync! = () -> {
+  lists *List[Text] = []
+  i *Integer = 0
+  repeat while i < List.size(blobs) {
+    l Text = List.at(blobs, i) as Text
+    s = shaOf(l)
+    shas.put!(pathOf(l), s)
+    if (not Map.has?(texts, s)) {
+      kept Text | null = if (visited) Storage.get(s) else null
+      if (kept != null) { texts.put!(s, kept as Text) } else if (not isTicket(l)) { lists <- List.append(lists, l) }
+    }
+    i <- i + 1
+  }
+  if (List.empty?(lists)) { tickets! } else { read!(lists) }
+}
+
+\ The lists are in: a ticket now kept short but held whole is cut, the copy has changed, and the
+\ tickets not in the copy are read, once a page asks for them: the nearest, the rest, then those
+\ kept short.
+tickets! = () -> {
+  short <- shortest()
+  trims List[Text] = List.filter(blobs) (l Text) -> {
+    Map.has?(texts, shaOf(l)) and isTicket(l) and List.contains(short, slugOf(pathOf(l))) and shortOf(textAt(pathOf(l))) != textAt(pathOf(l))
+  }
+  over(trims) (l Text) -> { keep!(l, textAt(pathOf(l))) }
+  changed!
+  near List[Text] = nearest()
+  todo List[Text] = if (whole) List.filter(blobs) (l Text) -> { not Map.has?(texts, shaOf(l)) } else []
+  first List[Text] = List.filter(todo) (l Text) -> { List.contains(near, slugOf(pathOf(l))) }
+  rest List[Text] = List.filter(todo) (l Text) -> { not List.contains(near, slugOf(pathOf(l))) }
+  last List[Text] = List.filter(rest) (l Text) -> { List.contains(short, slugOf(pathOf(l))) }
+  between List[Text] = List.filter(rest) (l Text) -> { not List.contains(short, slugOf(pathOf(l))) }
+  soon <- List.size(rest)
+  read!(List.concat(List.concat(first, between), last))
+}
+
+\ A pool of eight readers, with no threads and no locks: each `reader...` is a message the copy
+\ sends itself and doesn't wait on. A reader takes the queue's first file and waits on GitHub for
+\ it, and while it waits the copy takes the other readers' messages, so eight files are read at
+\ once. The copy's cells change one message at a time, so no two readers take one file.
+read! = (files List[Text]) -> {
+  round <- round + 1
+  left <- List.size(files)
+  queue <- files
+  reader...
+  reader...
+  reader...
+  reader...
+  reader...
+  reader...
+  reader...
+  reader...
+}
+
+reader. = () -> {
+  repeat while not List.empty?(queue) {
+    l Text = List.first(queue) as Text
+    queue <- List.slice(queue, 1)
+    fetchFile!(l)
+  }
+}
+
+fetchFile! = (line Text) -> {
+  mine Integer = round
+  t Text = HTTP.get(rawUrl(head, pathOf(line)))
+  \ A reading begun since has its own count, and reads this file itself.
+  if (mine == round) {
+    keep!(line, t)
+    left <- left - 1
+    if (isTicket(line)) { if (left == 0 or left == soon or left % 200 == 0) { changed! } } else if (left == 0) { tickets! }
+  }
+}
+
+keep! = (line Text, t Text) -> {
+  s = shaOf(line)
+  k Text = if (isTicket(line) and List.contains(short, slugOf(pathOf(line)))) shortOf(t) else t
+  texts.put!(s, k)
+  Storage.put!(s, k)
+}
+
+changed! = () -> { @version <- @version + 1 }
+
+\ The tickets being worked, reviewed or next in line.
+nearest = () : List[Text] -> List.flatten(over(["active", "review", "accepted", "queued"]) (s Text) -> listed(s))
+
+------------------------------------------------------------------------
+Old tickets kept short. Storage holds about 5 MB, so a ticket in Won't Do,
+or in Done above its newest 30 (a move puts a ticket at the bottom of its
+list), is kept by its front matter and title alone: all its card shows.
+Its card is greyed, and its own page reads it whole.
+------------------------------------------------------------------------
+shortest = () -> {
+  done List[Text] = listed("done")
+  cut = List.size(done) - whole_done
+  older List[Text] = if (cut > 0) List.take(done, cut) else []
+  return List.concat(older, listed("nope"))
+}
+
+\ A ticket's text kept short: its front matter and title.
+shortOf = (t Text) -> {
+  hs List[Text] = List.filter(Text.split(t, "\n")) (l Text) -> { Text.starts_with(l, "# ") }
+  if (List.empty?(hs)) return t
+  h Text = List.first(hs) as Text
+  return "#{Text.before(t, h)}#{h}"
+}
+
+------------------------------------------------------------------------
+When GitHub doesn't answer. A read it refuses says nothing, so the copy
+counts ticks of 5 seconds with no answer (or no copy yet).
+------------------------------------------------------------------------
+wait! = () -> { waited <- if (asking or List.empty?(blobs)) waited + 1 else 0 }
+answered! = () -> {
+  asking <- false
+  waited <- 0
+}
+
+------------------------------------------------------------------------
+The branch's files: the columns file, the lists, the claims and the
+tickets, a line each, `<sha> <path>`.
+------------------------------------------------------------------------
+shaOf = (line Text) -> Text.before(line, " ")
+pathOf = (line Text) -> Text.after(line, " ")
+isTicket = (line Text) -> Text.starts_with(pathOf(line), "tickets/")
+wanted = (line Text) -> {
+  p = pathOf(line)
+  return p == "columns" or Text.starts_with(p, "lists/") or Text.starts_with(p, "claims/") or (Text.starts_with(p, "tickets/") and Text.ends_with(p, ".md"))
+}
+\ The lines kept in Storage: a file's sha and path each.
+linesOf = (t Text) -> List.filter(Text.split(t, "\n")) (l Text) -> { l != "" }
+
+\ A file's text in the copy, by its path: "" while it's not in.
+textAt = (path Text) -> {
+  sha = shas[path]
+  if (sha == null) return ""
+  s Text = sha as Text
+  t = texts[s]
+  if (t == null) "" else t as Text
+}
+
+\ A list's tickets, each once, in order: its lines that say something (not blank, nor a `#`
+\ comment), each a slug, or a path that reads as its slug.
+listed = (status Text) : List[Text] -> {
+  lines List[Text] = List.map(Text.split(textAt("lists/#{status}"), "\n")) (l Text) -> { Text.trim(l) }
+  said List[Text] = List.filter(lines) (l Text) -> { l != "" and not Text.starts_with(l, "#") }
+  return List.unique(List.map(said) (l Text) -> { slugOf(l) })
+}
+slugOf = (path Text) -> Text.before(List.last(Text.split(path, "/")) as Text, ".md")
+
+\ GitHub's JSON, parsed by the JS grant, which is given the text as a JS string literal.
+jsText = (t Text) -> Text.replace(Text.replace(Text.replace(Text.replace(t, "\\", "\\\\"), "'", "\\'"), "\n", "\\n"), "\r", "\\r")
+headOf = (json Text) : Text -> eval("JSON.parse('#{jsText(json)}').sha")
+\ A tree's files, a line each: the file's blob sha, a space, its path.
+blobsOf = (json Text) : Text -> eval("JSON.parse('#{jsText(json)}').tree.filter(e => e.type === 'blob').map(e => e.sha + ' ' + e.path).join(String.fromCharCode(10))")

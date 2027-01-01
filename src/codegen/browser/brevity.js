@@ -12,13 +12,12 @@
 // The compiler runs in-page. Source is clean ESM with no Node builtins,
 // so the browser fetches it directly via relative imports — no bundler.
 
-import { tokenize } from '../../lexer.js';
-import { parse } from '../../parser.js';
+// The front end first: entered from the codegen, its modules' cycle reaches names.js, which reads
+// CLASS_SELF as it loads, before singleton_classes.js has set it.
+import { extract } from '../../extract.js';
 import { codegen as jsCodegen } from '../javascript/classes.js';
 import { start } from './runtime.js';
 import { _addr_quote as quote, _addr_resolve as resolve, _addr_map_bracketed as mapBracketed } from '../wire_tokens.js';
-import { runExtractPasses } from '../../extract_passes.js';
-import { withInstanceTypes } from '../../type_enc.js';
 import { collectWarnings } from '../../warnings.js';
 import { compileAst } from '../../compile_ast.js';
 import { wireParse, wireStringify } from '../wire_json.js';
@@ -39,14 +38,6 @@ function normalizeBigInts(val) {
     return Object.fromEntries(Object.entries(val).map(([k, v]) => [k, normalizeBigInts(v)]));
   }
   return val;
-}
-
-// As index.js: `remotes` lets the parse know a parent class from another file.
-export function extract(source, { remotes = null } = {}) {
-  const tokens = tokenize(source);
-  const ast = parse(tokens, { remotes });
-  withInstanceTypes(ast.instanceTypes, () => runExtractPasses(ast));
-  return { ast };
 }
 
 // The compiler's warnings go to the caller's list (\`options.warnings\`), or to the

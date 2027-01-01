@@ -6,9 +6,13 @@ import { show } from '../../../src/type_enc.js';
 // read from. The function its
 // callee names is the actor's own, a local, a capture or a param holding one, alike; a call on an
 // instance left where it's written (a short-circuit's right operand) too. A read of another
-// program's comes as its type's tag (`replyAs`), no `as` of its own.
+// program's comes as its type's tag (`replyAs`), no `as` of its own, but where a field is read
+// from it: there it's read into its type, as a bound reply is.
 describe('a call standing as one value', () => {
   const tree = compileTree(`
+    use Svc = "./svc" as {
+      named () -> (Named)
+    }
     keys = ["a", "b"]
     top = (x Text) -> Text.before(x, ":")
     one = () -> { return 9 }
@@ -41,7 +45,7 @@ describe('a call standing as one value', () => {
     named = (t Text) : Named -> Named(name: t)
     @field = (t Text) -> {
       local = (u Text) : Named -> Named(name: u)
-      return named(t).name, local(t).name
+      return named(t).name, local(t).name, Svc.named().name
     }
   `);
   const calls = (node, out = [], seen = new Set()) => {
@@ -68,8 +72,8 @@ describe('a call standing as one value', () => {
     expect(calls(functionIn(tree, '@right').body)).toEqual(['xs() as List[Integer] {"l":"Integer"}']);
   });
 
-  it("as what a field is read from: an own function's, a local's", () => {
-    expect(calls(functionIn(tree, '@field').body).map(c => c.split(' {')[0])).toEqual(['named() as Named', 'local() as Named']);
+  it("as what a field is read from: an own function's, a local's, a file's it uses", () => {
+    expect(calls(functionIn(tree, '@field').body).map(c => c.split(' {')[0])).toEqual(['named() as Named', 'local() as Named', 'named() as Named']);
   });
 });
 

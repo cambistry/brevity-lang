@@ -62,7 +62,11 @@ function markActor(actor, others, rows) {
     walk(f.params, addr, { n: 0 }, seen, closures);
     walk(f.body, addr, { n: 0 }, seen, closures);
   }
-  const actorLevel = { n: 0 };
+  // A lambda at the actor's level is at \`:@N\`, numbered past the actor's own functions of that
+  // form (a closure reading a cell, src/extract_passes.js assignClosureAddresses): its arm's op is
+  // its place, and a hole's function is named for it, so neither is a function's name.
+  const own = (actor.functions || []).filter(f => !(f.hole || f.handler) && /^@\d+$/.test(f.name ?? '')).map(f => Number(f.name.slice(1)));
+  const actorLevel = { n: own.length ? Math.max(...own) + 1 : 0 };
   for (const [k, v] of Object.entries(actor)) {
     if (k === 'functions' || !v || typeof v !== 'object') continue;
     walk(v, '', actorLevel, seen, closures);

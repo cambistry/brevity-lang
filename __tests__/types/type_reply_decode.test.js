@@ -155,3 +155,30 @@ describe('a typed reply from a remote', () => {
     );
   });
 });
+
+// A field read straight off a call to a file this one uses: the reply read into its type first,
+// as a bound one is.
+describe("a field of a remote's typed reply, read off the call", () => {
+  const source = `
+    use Svc = "./svc" as {
+      pop () -> (Item)
+    }
+    term Item(name: Text)
+    @go = () -> Svc.pop().name
+    @shout = () -> "#{Svc.pop().name}!"
+  `;
+
+  it('reads the field of the reply, decoded by its tag', async () => {
+    const actor = await createActor(source);
+    await expectActorBehavior(actor,
+      { input: { id: 'g', op: 'go', fr: 'caller' } },
+      { output: expect.objectContaining({ id: '1', op: 'pop', to: './svc' }) },
+      { input: { id: '1', re: { name: 'x' }, ty: './svc:Item' } },
+      { output: { id: 'g', re: 'x', ty: 'Text', to: 'caller' } },
+      { input: { id: 's', op: 'shout', fr: 'caller' } },
+      { output: expect.objectContaining({ id: '2', op: 'pop', to: './svc' }) },
+      { input: { id: '2', re: { name: 'y' }, ty: './svc:Item' } },
+      { output: { id: 's', re: 'y!', ty: 'Text', to: 'caller' } },
+    );
+  });
+});

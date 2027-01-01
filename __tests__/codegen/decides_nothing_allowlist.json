@@ -3,8 +3,6 @@
   {"file":"src/codegen/browser/brevity.js","fn":"compileAndLoad","kind":"read:ast","n":1,"ticket":"the-tree-fields-codegen-reads-are-each-decided"},
   {"file":"src/codegen/browser/brevity.js","fn":"compileAndLoad","kind":"read:remotes","n":1,"ticket":"the-tree-fields-codegen-reads-are-each-decided"},
   {"file":"src/codegen/browser/brevity.js","fn":"created","kind":"read:instance","n":1,"ticket":"the-tree-fields-codegen-reads-are-each-decided"},
-  {"file":"src/codegen/browser/brevity.js","fn":"extract","kind":"read:instanceTypes","n":1,"ticket":"the-tree-fields-codegen-reads-are-each-decided"},
-  {"file":"src/codegen/browser/brevity.js","fn":"extract","kind":"read:remotes","n":1,"ticket":"the-tree-fields-codegen-reads-are-each-decided"},
   {"file":"src/codegen/browser/brevity.js","fn":"sendBatchAndDrain","kind":"read:instance","n":1,"ticket":"the-tree-fields-codegen-reads-are-each-decided"},
   {"file":"src/codegen/browser/brevity.js","fn":"spawn","kind":"read:instance","n":1,"ticket":"the-tree-fields-codegen-reads-are-each-decided"},
   {"file":"src/codegen/browser/brevity.js","fn":"spawn","kind":"read:message","n":1,"ticket":"the-tree-fields-codegen-reads-are-each-decided"},

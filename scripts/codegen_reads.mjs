@@ -220,7 +220,7 @@ function visit(node, parent, f) {
 
 // The front end's entry points, which compile a program (the browser's compiler, src/codegen/browser/
 // brevity.js, runs them): they read no node of the program being generated.
-const FRONT_END = new Set(['parser.js:parse', 'extract_passes.js:runExtractPasses', 'compile_ast.js:compileAst']);
+const FRONT_END = new Set(['extract.js:extract', 'parser.js:parse', 'extract_passes.js:runExtractPasses', 'compile_ast.js:compileAst']);
 
 // Typers in other modules: `literalsType` types a literal by its kind, `assignable` picks what a
 // type is taken by (src/codegen/constructor_clauses.js chooses a constructor's clause with it).

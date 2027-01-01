@@ -2445,11 +2445,23 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
         // In a class, a subscribe to one of its own functions is the instance's: its callback
         // a slot of the class's (child_<class>_dispatch_sub), run with the instance's state in.
         const classCls = isSelfTarget ? G.ctx.childStatePrefix : null;
+        // So is one to another actor, a dependency's member or an actor a name holds: its replies
+        // come to the file actor, which runs the instance's callback (bv_inst_sub_at).
+        const isRemoteDep = !isSelfTarget &&
+          G.ctx.dependencyNames?.has(objectName) && !G.ctx.stateVarNames?.has(objectName);
+        const heldRemote = !isSelfTarget && target.heldRemote;
+        const elsewhere = isRemoteDep || heldRemote;
+        const slotCls = classCls ?? (elsewhere ? G.ctx.childStatePrefix : null);
+        if (slotCls && !classCls) G.ctx.instanceSubs = true;
+        // What its replies run: the file's slot, or the instance's (`class:id:slot`).
+        const slotValue = () => (slotCls && !classCls
+          ? `json!(format!("${slotCls}:{}:{}", self.current_${slotCls}_instance.unwrap_or(0), ${slot}))`
+          : `json!(${slot})`);
         let slot;
-        if (classCls) {
+        if (slotCls) {
           if (!G.ctx.childSubscribeSlots) G.ctx.childSubscribeSlots = new Map();
-          if (!G.ctx.childSubscribeSlots.has(classCls)) G.ctx.childSubscribeSlots.set(classCls, []);
-          const classSlots = G.ctx.childSubscribeSlots.get(classCls);
+          if (!G.ctx.childSubscribeSlots.has(slotCls)) G.ctx.childSubscribeSlots.set(slotCls, []);
+          const classSlots = G.ctx.childSubscribeSlots.get(slotCls);
           slot = classSlots.length;
           classSlots.push({ slot, params: slotParams, body: s.expr.body });
         } else {
@@ -2517,8 +2529,6 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
           tyExpr = `{ let mut _bn = Map::new(); ${tyInserts} Value::Array(vec![${tyVals}, Value::Object(_bn)]) }`;
         }
 
-        const isRemoteDep = !isSelfTarget &&
-          G.ctx.dependencyNames?.has(objectName) && !G.ctx.stateVarNames?.has(objectName);
         const childActorType = !isSelfTarget && G.ctx.childVarToActor?.get(objectName);
 
         if (classCls) {
@@ -2558,7 +2568,7 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
           lines.push(`${I}    let seq = self.send_seq.get();`);
           lines.push(`${I}    self.send_seq.set(seq + 1);`);
           lines.push(`${I}    let sub_id = seq.to_string();`);
-          lines.push(`${I}    self.sub_slots.insert(format!("{}", sub_id), json!(${slot}));`);
+          lines.push(`${I}    self.sub_slots.insert(format!("{}", sub_id), ${slotValue()});`);
           // Its publishes' own types (\`:T\`) are the dependency's: unwired by them (bv_tags_at).
           lines.push(`${I}    self.sub_at.insert(format!("{}", sub_id), ${JSON.stringify(G.ctx.depSource(objectName))}.to_string());`);
           lines.push(`${I}    let mut sub_msg = Map::new();`);
@@ -2568,7 +2578,7 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
           if (tyExpr) lines.push(`${I}    sub_msg.insert("ty".to_string(), ${tyExpr}); bv_call_msg(&mut sub_msg);`);
           lines.push(`${I}    self.bv_send(Value::Object(sub_msg));`);
           lines.push(`${I}}`);
-        } else if (target.heldRemote) {
+        } else if (heldRemote) {
           // An actor of a class from another file, by the address a name holds
           // (src/validate.js lowerRemotePointerWrites): posted to `<address>:member`.
           const addr = genRustExpr(target.object, typeEnv);
@@ -2576,7 +2586,7 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
           lines.push(`${I}    let seq = self.send_seq.get();`);
           lines.push(`${I}    self.send_seq.set(seq + 1);`);
           lines.push(`${I}    let sub_id = seq.to_string();`);
-          lines.push(`${I}    self.sub_slots.insert(format!("{}", sub_id), json!(${slot}));`);
+          lines.push(`${I}    self.sub_slots.insert(format!("{}", sub_id), ${slotValue()});`);
           lines.push(`${I}    let _at = bv_addr_to(bv_addr_str(&${addr}));`);
           lines.push(`${I}    let mut sub_msg = Map::new();`);
           lines.push(`${I}    sub_msg.insert("id".to_string(), json!(sub_id));`);

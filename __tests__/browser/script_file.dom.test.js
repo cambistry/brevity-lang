@@ -120,3 +120,48 @@ use Lib = "/lib" as {
     ]);
   });
 });
+
+// A script reads the scripts the page loaded before it as a file reads the files it uses: by its
+// path from its own (`./lib`, `../lib`), with no interface written, their terms included.
+describe('browser external scripts — one uses another by its path from its own', () => {
+  const html = `<html><head>
+    <script type="module" src="/src/codegen/browser/brevity.js"></script>
+    <script type="text/brevity" src="/site/lib.bv"></script>
+    <script type="text/brevity" src="/site/page/app.bv"></script>
+    <script type="text/brevity" src="/site/page/near.bv"></script>
+    </head><body></body></html>`;
+  const sources = {
+    '/site/lib.bv': `
+term Pair(a: Text, b: Integer)
+@seven = () -> 7
+@pair = (s Text) -> Pair(a: s, b: 2)
+`,
+    '/site/page/app.bv': `
+use Lib = "../lib"
+@ask = () -> {
+  p Lib::Pair = Lib.pair("q")
+  return Lib.seven(), p.a, p.b
+}
+`,
+    '/site/page/near.bv': `
+use App = "./app"
+@ask = () -> {
+  n Integer, a Text, b Integer = ...App.ask()
+  return n + b, a
+}
+`,
+  };
+
+  it('`../lib` and `./app` reach the scripts at those paths, their types read from them', async () => {
+    const page = await loadPage(html, { sources });
+    const replies = [];
+    await page.register('t', msg => replies.push(msg));
+    await page.send({ id: '1', op: 'ask', fr: 't', to: '/site/page/app' });
+    await page.send({ id: '2', op: 'ask', fr: 't', to: '/site/page/near' });
+    await page.evaluate(() => new Promise(r => setTimeout(r, 100)));
+    expect(replies).toEqual([
+      { id: '1', re: [7, 'q', 2], ty: ['Integer', 'Text', 'Integer'], fr: '/site/page/app', to: 't' },
+      { id: '2', re: [9, 'q'], ty: ['Integer', 'Text'], fr: '/site/page/near', to: 't' },
+    ]);
+  });
+});

@@ -10,7 +10,8 @@ import { loadTestPage as loadPage } from '../../src/codegen/browser/harness.js';
 // file whose read failed is read again at the next tick. (A read that fails
 // ends the reader that met it, as no `catch` takes an `ex` yet: the next tick arranges the
 // columns and reads what's missing.)
-const board = fs.readFileSync(new URL('../../site/board/board.bv', import.meta.url), 'utf8');
+// The board is three files, each a script of the page: the copy, the tickets, the board.
+const scripts = Object.fromEntries(['copy', 'tickets', 'board'].map(n => [`/${n}.bv`, fs.readFileSync(new URL(`../../site/board/${n}.bv`, import.meta.url), 'utf8')]));
 
 const page = (fresh, failing = null, refused = false) => `
   <html>
@@ -38,6 +39,8 @@ const page = (fresh, failing = null, refused = false) => `
       });
     </script>
     <script type="module" src="/src/codegen/browser/brevity.js"></script>
+    <script type="text/brevity" src="/copy.bv"></script>
+    <script type="text/brevity" src="/tickets.bv"></script>
     <script type="text/brevity" src="/board.bv"></script>
   </head>
   <body></body>
@@ -63,12 +66,12 @@ const branch = (head, fs) => ({
 // What the page read, by kind: the head, a tree, a raw file.
 const served = (state) => new Proxy(state.paths, {
   get(paths, p) {
-    if (p === '/board.bv') return board;
+    if (Object.hasOwn(scripts, p)) return scripts[p];
     if (typeof p === 'string' && p in paths) state.reads.push(p.endsWith('/commits/kanban') ? 'head' : p.includes('/git/trees/') ? 'tree' : Text(p));
     return paths[p];
   },
   getOwnPropertyDescriptor(paths, p) {
-    return p === '/board.bv' ? { value: board, enumerable: true, configurable: true } : Object.getOwnPropertyDescriptor(paths, p);
+    return Object.hasOwn(scripts, p) ? { value: scripts[p], enumerable: true, configurable: true } : Object.getOwnPropertyDescriptor(paths, p);
   },
 });
 const Text = (p) => p.split('/').slice(4).join('/');
@@ -305,7 +308,7 @@ describe('the Brevity board — when GitHub doesn\'t answer', () => {
 // working on it (its claim's station) or else the one it's assigned to, why it's blocked, a
 // rejection not answered, work on its branch, a parent's children done, a child's mark, the day it
 // was filed. A parent's title is marked for italics. Inbox and Done are newest first, and each
-// column says what it holds. Each ticket's place is kept for the ticket page.
+// column says what it holds.
 const marked = {
   columns: ['c1', 'active WIP\nqueued Queued\ndone Done\n* Inbox\n'],
   'lists/active': ['w1', 'p\n'],
@@ -323,7 +326,7 @@ const badges = (p) => p.evaluate(() => [...document.querySelectorAll('a.card')].
   `${a.getAttribute('href').split('/').pop()}: ${[...a.querySelectorAll('.badge')].map(b => `${b.className.replace('badge ', '')} ${b.textContent}`).join(', ')}`));
 
 describe('the Brevity board — its cards', () => {
-  it('a title and its badges; a parent marked; Inbox and Done newest first; each ticket\'s place kept', async () => {
+  it('a title and its badges; a parent marked; Inbox and Done newest first', async () => {
     const p = await loadPage(page(true), { sources: served({ paths: branch('h1', marked), reads: [] }) });
     await settle(p);
     expect(await shown(p)).toEqual(['c-active: The parent (parent)', 'c-queued: Kid one', 'c-done: Landed last, Kid two', 'c-inbox: Newer, Older']);
@@ -338,14 +341,6 @@ describe('the Brevity board — its cards', () => {
       'n2: date 2026-12-20',
       'n1: date 2026-12-01',
     ]);
-    expect(await store(p, ['places'])).toEqual([[
-      'p\tactive\tWIP\tThe parent\tmini\t',
-      'k1\tqueued\tQueued\tKid one\t\tp',
-      'd3\tdone\tDone\tLanded last\t\t',
-      'k2\tdone\tDone\tKid two\t\tp',
-      'n2\tinbox\tInbox\tNewer\t\t',
-      'n1\tinbox\tInbox\tOlder\t\t',
-    ].join('\n')]);
   });
 
   // Each word typed is in a card's title or slug, any case; the tabs of the columns on screen are

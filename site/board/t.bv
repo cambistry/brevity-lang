@@ -7,16 +7,20 @@ other front matter as written; the tickets it comes after and its
 children, each with the column it's in; then its text, Markdown rendered
 as GitHub renders it. Back goes to the column it was opened from.
 
-The board (board.bv) keeps each ticket's place in Storage, and the page
-reads it there to name a ticket's title and column. A ticket the board
-hasn't seen yet is named by its slug.
+The ticket's text is read whole from GitHub, since the board's copy of
+the branch (copy.bv) keeps an old ticket short, and read as the board
+reads a ticket (tickets.bv). The rest is the board's, and the page
+follows it: the ticket's column, who works it, its parent, and the
+tickets it names, each moved, renamed or claimed while the page is
+open shown so.
 ========================================================================
 use document
 use HTTP
 use Clock
-use Storage
 use Markdown
 use :eval = JS
+use Copy = "./copy"
+use Tickets = "./tickets"
 use :header, :a, :span, :article, :section, :div, :strong, :code, :h1, :h2, :ul, :li, :p = HTML
 
 repo = "cambistry/brevity-lang"
@@ -32,139 +36,180 @@ from Text = List.first(address) ?? ""
 slug Text = List.at(address, 1) ?? ""
 
 ------------------------------------------------------------------------
-Where each ticket is, as the board last saw it: a line each, its slug,
-status, column, title, who works it and its parent, tab-separated.
+The ticket, read from GitHub now and, until it's in, each minute, and its
+place on the board. GitHub may not answer (it limits what one
+network reads in an hour), and a read that fails says nothing, so after
+10 seconds without it the page says so.
 ------------------------------------------------------------------------
-term Place(slug: Text, status: Text, column: Text, title: Text, who: Text, parent: Text)
+ticket *Tickets::Ticket = Tickets.parsed(slug, "")
+here *Tickets::Face = Tickets.face(slug)
+text *Text = ""
+waited *Integer = 0
 
-kept Text | null = Storage.get("places")
-places List[Place] = List.map(List.filter(Text.split(kept ?? "", "\n")) (l Text) -> { l != "" }) (l Text) -> {
-  f List[Text] = Text.split(l, "\t")
-  Place(slug: List.at(f, 0) ?? "", status: List.at(f, 1) ?? "", column: List.at(f, 2) ?? "", title: List.at(f, 3) ?? "", who: List.at(f, 4) ?? "", parent: List.at(f, 5) ?? "")
-}
-slugs List[Text] = List.map(places) (place Place) -> { place.slug }
+\ The tickets it names: those it comes after, its children and its parent.
+after *Names = Names(slugs: [])
+children *Names = Names(slugs: [])
+up *Names = Names(slugs: [])
 
-\ A ticket's place; one the board hasn't seen, by its slug alone.
-placeOf = (s Text) : Place -> {
-  at = List.index_of(slugs, s)
-  if (at < 0) Place(slug: s, status: "", column: "", title: s, who: "", parent: "") else List.at(places, at) as Place
-}
-here Place = placeOf(slug)
+\ Each ticket on the board, `status/slug`, for the links in the text.
+addresses *Text = ""
 
 ------------------------------------------------------------------------
-The ticket, as its text says it: front matter between two `---` lines,
-then a `# ` title, then its body (kanban/README.md).
+The page: a header, back to the column and on to the ticket's source,
+then the ticket: its head once its text is in, then its text.
 ------------------------------------------------------------------------
-\ The front matter's lines, and what follows them.
-frontOf = (t Text) : List[Text] -> if (Text.starts_with(t, "---\n")) Text.split(Text.before(Text.after(t, "---\n"), "\n---\n"), "\n") else []
-restOf = (t Text) : Text -> if (Text.starts_with(t, "---\n") and Text.contains(Text.after(t, "---\n"), "\n---\n")) Text.after(Text.after(t, "---\n"), "\n---\n") else t
-\ A field's value, trimmed: "" for a field that isn't there.
-fieldOf = (front List[Text], key Text) : Text -> {
-  lines List[Text] = List.filter(front) (l Text) -> { Text.starts_with(l, "#{key}:") }
-  if (List.empty?(lines)) "" else Text.trim(Text.after(List.first(lines) as Text, ":"))
+md = <div class="md"></div>
+
+body = document.body()
+body.append!(
+  <section id="ticket">
+    <header>
+      <a id="back" href="./#c-#{if (from == "") "active" else from}"><span class="chev">‹</span><span>{{ back(here.column) }}</span></a>
+      <a id="ticket-source" href="#{repoUrl}/blob/kanban/tickets/#{slug}.md">source</a>
+    </header>
+    <article id="ticket-body">{ if (text == "") waiting(waited) else top(ticket, here, Named(up: up, after: after, children: children)) }{ md }</article>
+  </section>
+)
+
+\ The board's tickets, every one, since only a parent's file says it's the ticket's; followed; and
+\ the ticket read.
+Copy.everything!()
+sub Tickets.face(slug), (f Tickets::Face) -> { placed!(f) }
+sub Tickets.columns, (cs List[Tickets::Column]) -> { listed!(cs) }
+sub... Clock.every(seconds: 60, immediate: true), (now Text) -> { if (text == "") { read! } }
+sub... Clock.every(seconds: 5), (now Text) -> { if (text == "") { waited <- waited + 1 } }
+
+\ Where back goes: the ticket's column, else the one it was opened from.
+back = (column Text) -> if (column != "") column else if (from != "") from else "Board"
+
+------------------------------------------------------------------------
+The ticket read, and heard from the board: its place, the columns.
+------------------------------------------------------------------------
+\ The ticket, and what it names: each list made again when its tickets aren't those it shows.
+took! = (t Tickets::Ticket) -> {
+  if (t != ticket) { ticket <- t }
+  if (t.after != after.slugs) { *after <- Names(slugs: t.after) }
+  if (t.children != children.slugs) { *children <- Names(slugs: t.children) }
 }
-\ The slugs a field names, `a, b`, in order.
-slugsIn = (field Text) : List[Text] -> List.filter(List.map(Text.split(field, ",")) (s Text) -> { Text.trim(s) }) (s Text) -> { s != "" }
-\ The title, its first line when that's a `# ` heading; else the slug.
-titleOf = (rest Text) : Text -> {
-  first Text = List.first(Text.split(Text.trim(rest), "\n")) ?? ""
-  if (Text.starts_with(first, "# ")) Text.after(first, "# ") else slug
+
+\ Its place: its column, who works it and its parent.
+placed! = (f Tickets::Face) -> {
+  if (f != here) { here <- f }
+  parents List[Text] = if (f.parent == "") [] else [f.parent]
+  if (parents != up.slugs) { *up <- Names(slugs: parents) }
 }
-\ The body: what follows the title.
-bodyOf = (rest Text) : Text -> {
+
+\ The columns: each ticket's address, and the text's slugs linked again.
+listed! = (cs List[Tickets::Column]) -> {
+  addresses <- List.join(List.flatten(over(cs) (c Tickets::Column) -> over(c.slugs) (s Text) -> "#{c.status}/#{s}"), " ")
+  if (text != "") { linked Text = linkSlugs() }
+}
+
+------------------------------------------------------------------------
+The ticket's text: read, rendered, shown, a slug written in it as code
+made a link to its ticket, and the tab named for it.
+------------------------------------------------------------------------
+read! = () -> {
+  t Text = HTTP.get(rawUrl(slug))
+  took!(Tickets.parsed(slug, t))
+  md.inner_html <- Markdown.html(bodyOf(t))
+  text <- t
+  linked Text = linkSlugs()
+  tab Text = eval("document.title = '#{jsText(Text.replace(ticket.title, "`", ""))} · Brevity task board'")
+}
+
+\ Each slug written in the text as code, not in a link or a block, made a link to its ticket.
+linkSlugs = () : Text -> eval("(() => { const at = new Map('#{jsText(addresses)}'.split(' ').filter(Boolean).map(a => [a.slice(a.indexOf('/') + 1), a])); for (const c of document.querySelectorAll('#ticket-body .md code')) { const a = at.get(c.textContent); if (a && a !== '#{jsText(here.status)}/#{jsText(slug)}' && !c.closest('a, pre')) { const l = document.createElement('a'); l.href = 't.html#' + a; c.replaceWith(l); l.append(c); } } return ''; })()")
+
+\ The body: what follows the front matter and the title.
+bodyOf = (t Text) : Text -> {
+  rest Text = if (Text.starts_with(t, "---\n") and Text.contains(Text.after(t, "---\n"), "\n---\n")) Text.after(Text.after(t, "---\n"), "\n---\n") else t
   lines List[Text] = Text.split(Text.trim(rest), "\n")
   if (Text.starts_with(List.first(lines) ?? "", "# ")) List.join(List.from(lines, 1), "\n") else Text.trim(rest)
 }
 
+\ A text as a JS string literal's insides, for the JS grant.
+jsText = (t Text) -> Text.replace(Text.replace(Text.replace(t, "\\", "\\\\"), "'", "\\'"), "\n", " ")
+
 ------------------------------------------------------------------------
-The page's parts.
+The top of the ticket: all but its text.
 ------------------------------------------------------------------------
-\ A title's parts, its `code` as code: every other part, from the second.
-titled = (t Text) -> over(Text.split(t, "`")) (part Text, i Integer) -> if (i % 2 == 1) <code>#{part}</code> else <span>#{part}</span>
+waiting = (ticks Integer) ->
+  <div class="head">
+    <p class="status">#{if (ticks < 2) "Loading the ticket…" else "GitHub hasn't sent this ticket. It may have been renamed, or GitHub may be limiting reads from this network. The page tries again every minute."}</p>
+  </div>
 
-\ A ticket named by its title, a link to its page, its column after it.
-named = (s Text) -> {
-  place Place = placeOf(s)
-  return <li><a href="#{pageOf(place.status, s)}">{ titled(place.title) }</a><span class="column">#{if (place.column == "") "not on the board" else place.column}</span></li>
-}
+\ The tickets it names, each list its own actor, passed to its top together.
+term Named(up: Names, after: Names, children: Names)
 
-\ The tickets a field names, in the board's order, by column then place; those it hasn't seen last.
-inOrder = (names List[Text]) : List[Text] -> {
-  seen List[Text] = List.filter(slugs) (s Text) -> { List.contains(names, s) }
-  return List.concat(seen, List.filter(names) (s Text) -> { not List.contains(seen, s) })
-}
-links = (heading Text, names List[Text]) -> <div class="links"><h2>#{heading}</h2><ul>{ over(inOrder(names)) (s Text) -> named(s) }</ul></div>
+top = (t Tickets::Ticket, f Tickets::Face, n Named) ->
+  <div class="head">
+    <h1 class="#{if (t.parent) "parent" else ""}">{ titled(t.title) }</h1>
+    <div class="where">#{whereOf(t, f)}</div>
+    { if (f.parent == "") <span></span> else n.up.parent() }
+    <div class="front">{ over(shownAs(t.front)) (l Text) -> field(Text.before(l, ":"), Text.trim(Text.after(l, ":"))) }</div>
+    { if (List.empty?(t.after)) <span></span> else n.after.after() }
+    { if (t.parent) n.children.children() else <span></span> }
+  </div>
 
-\ A field's value. An address on this repo is a link, as is a ticket's branch, to its work.
-valueOf = (key Text, v Text) -> {
-  if (key == "branch") return <span><a href="#{repoUrl}/compare/main...#{v}">#{v}</a></span>
-  if (Text.starts_with(v, "#{repoUrl}/")) return <span><a href="#{v}">#{Text.after(v, "#{repoUrl}/")}</a></span>
-  return <span>#{v}</span>
+\ Its column, the day it was filed, its file and who works it, each where there's one.
+whereOf = (t Tickets::Ticket, f Tickets::Face) : Text -> {
+  parts List[Text] = [f.column, t.created, "#{slug}.md", if (f.station == "") "" else "worked by #{f.station}"]
+  return List.join(List.filter(parts) (s Text) -> { s != "" }, " · ")
 }
 
 \ The front matter shown as written, but what the page says elsewhere: the title, the day it was
 \ filed, what it comes after and its children.
 shownAs = (front List[Text]) : List[Text] -> List.filter(front) (l Text) -> {
-  key = Text.before(l, ":")
-  Text.contains(l, ":") and not List.contains(["title", "created", "after", "children"], key)
+  Text.contains(l, ":") and not List.contains(["title", "created", "after", "children"], Text.before(l, ":"))
 }
 
-\ Its column, the day it was filed, its file and who works it, each where there's one.
-whereOf = (created Text) : Text -> {
-  parts List[Text] = [here.column, created, "#{slug}.md", if (here.who == "") "" else "worked by #{here.who}"]
-  return List.join(List.filter(parts) (s Text) -> { s != "" }, " · ")
+\ A field, its value: an address on this repo a link, as is a ticket's branch, to its work.
+field = (key Text, v Text) -> <div class="f"><strong>#{key}</strong>{ valueOf(key, v) }</div>
+valueOf = (key Text, v Text) -> {
+  if (key == "branch") <span><a href="#{repoUrl}/compare/main...#{v}">#{v}</a></span>
+  else if (Text.starts_with(v, "#{repoUrl}/")) <span><a href="#{v}">#{Text.after(v, "#{repoUrl}/")}</a></span>
+  else <span>#{v}</span>
 }
 
-\ The head of the ticket: all but its text.
-headOf = (t Text) -> {
-  front List[Text] = frontOf(t)
-  kids List[Text] = slugsIn(fieldOf(front, "children"))
-  done = List.size(List.filter(kids) (s Text) -> { placeOf(s).status == "done" })
-  parent = not List.empty?(List.filter(front) (l Text) -> { Text.starts_with(l, "children:") })
-  after List[Text] = slugsIn(fieldOf(front, "after"))
-  up Place = placeOf(here.parent)
-  return <div class="head">
-    <h1 class="#{if (parent) "parent" else ""}">{ titled(titleOf(restOf(t))) }</h1>
-    <div class="where">#{whereOf(fieldOf(front, "created"))}</div>
-    { if (here.parent == "") <span></span> else <div class="child">A child of <a href="#{pageOf(up.status, up.slug)}">{ titled(up.title) }</a></div> }
-    <div class="front">{ over(shownAs(front)) (l Text) -> <div class="f"><strong>#{Text.before(l, ":")}</strong>{ valueOf(Text.before(l, ":"), Text.trim(Text.after(l, ":"))) }</div> }</div>
-    { if (List.empty?(after)) <span></span> else links("After", after) }
-    { if (parent) links("Children, #{done} of #{List.size(kids)} done", kids) else <span></span> }
-  </div>
-}
+\ A title's parts, its `code` as code: every other part, from the second.
+titled = (t Text) -> over(Text.split(t, "`")) (part Text, i Integer) -> if (i % 2 == 1) <code>#{part}</code> else <span>#{part}</span>
 
 ------------------------------------------------------------------------
-The page: the ticket read now and, until it's in, each minute. GitHub may
-not answer (it limits what one network reads in an hour), and a read
-that fails says nothing, so after 10 seconds without it the page says so.
+Tickets the page names, each by its title, a link to its page, with its
+column: in the board's order, those it hasn't placed last. Each list
+hears its tickets change on the board.
 ------------------------------------------------------------------------
-text *Text = ""
-waited *Integer = 0
+Names = (@slugs: List[Text]) -> *{
+  faces *List[Tickets::Face] = Tickets.faces(slugs)
+  done *Integer = 0
 
-waiting = (ticks Integer) -> <div class="head"><p class="status">#{if (ticks < 2) "Loading the ticket…" else "GitHub hasn't sent this ticket. It may have been renamed, or GitHub may be limiting reads from this network. The page tries again every minute."}</p></div>
+  sub Tickets.faces(slugs), (fs List[Tickets::Face]) -> {
+    if (fs != faces) { faces <- fs }
+    landed = List.size(List.filter(fs) (f Tickets::Face) -> { f.status == "done" })
+    if (landed != done) { done <- landed }
+  }
 
-back = if (here.column != "") here.column else if (from != "") from else "Board"
-md = <div class="md"></div>
-ticket = <article id="ticket-body">{ if (text == "") waiting(waited) else headOf(text) }</article>
-body = document.body()
-body.append!(<section id="ticket"><header><a id="back" href="./#c-#{if (from == "") "active" else from}"><span class="chev">‹</span><span>#{back}</span></a><a id="ticket-source" href="#{repoUrl}/blob/kanban/tickets/#{slug}.md">source</a></header>{ ticket }</section>)
-ticket.append!(md)
+  \ The tickets it comes after.
+  @after = () ->
+    <div class="links">
+      <h2>After</h2>
+      <ul>{ over(faces) (f Tickets::Face) -> named(f) }</ul>
+    </div>
 
-\ A text as a JS string literal's insides, for the JS grant.
-jsText = (t Text) -> Text.replace(Text.replace(Text.replace(t, "\\", "\\\\"), "'", "\\'"), "\n", " ")
+  \ Its children, and how many of them are done.
+  @children = () ->
+    <div class="links">
+      <h2>Children<span>{ ", #{done} of #{List.size(slugs)} done" }</span></h2>
+      <ul>{ over(faces) (f Tickets::Face) -> named(f) }</ul>
+    </div>
 
-\ Each other ticket the board has, `status/slug`, for the links in the text.
-others List[Place] = List.filter(places) (place Place) -> { place.slug != slug }
-addresses Text = List.join(List.map(others) (place Place) -> { "#{place.status}/#{place.slug}" }, " ")
-
-\ The ticket read; its text rendered, then shown, its head and text together, a slug written in
-\ it as code made a link to its ticket; the tab named for it.
-read! = () -> {
-  t Text = HTTP.get(rawUrl(slug))
-  md.inner_html <- Markdown.html(bodyOf(restOf(t)))
-  linked Text = eval("(() => { const at = new Map('#{jsText(addresses)}'.split(' ').filter(Boolean).map(a => [a.slice(a.indexOf('/') + 1), a])); for (const c of document.querySelectorAll('#ticket-body .md code')) { const a = at.get(c.textContent); if (a && !c.closest('a, pre')) { const l = document.createElement('a'); l.href = 't.html#' + a; c.replaceWith(l); l.append(c); } } return ''; })()")
-  text <- t
-  tab Text = eval("document.title = '#{jsText(Text.replace(titleOf(restOf(t)), "`", ""))} · Brevity task board'")
+  \ The one ticket this names, as the ticket's parent.
+  @parent = () -> <div class="child">A child of { over(faces) (f Tickets::Face) -> <a href="#{pageOf(f.status, f.slug)}">{ titled(f.title) }</a> }</div>
 }
-sub... Clock.every(seconds: 60, immediate: true), (now Text) -> { if (text == "") { read! } }
-sub... Clock.every(seconds: 5), (now Text) -> { if (text == "") { waited <- waited + 1 } }
+
+named = (f Tickets::Face) ->
+  <li>
+    <a href="#{pageOf(f.status, f.slug)}">{ titled(f.title) }</a>
+    <span class="column">#{if (f.column == "") "not on the board" else f.column}</span>
+  </li>

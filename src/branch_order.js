@@ -75,6 +75,9 @@ function walk(node) {
   // an `if` that stands as a statement its last too, down its chain. A call there is made for what
   // it does, whatever it replies (`if (c) { Storage.put!(k, t); n <- 1 }`).
   if (node.type === 'IfBranch' && Array.isArray(node.body)) statements(node.body, false);
+  // And a lambda's, as a function's are: a line but its last gives its value to no one, an
+  // `over` of `put!`s before the lambda's value among them.
+  if (node.type === 'Function' && Array.isArray(node.body)) statements(node.body, false);
   if (node.type === 'ExprStatement' && node.expr?.type === 'IfExpr' && !node.expr.boolOp) standing(node.expr);
   Object.values(node).forEach(walk);
 }

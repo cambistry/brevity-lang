@@ -1145,7 +1145,7 @@ ${bodyLines}
             self.bv_inst_sub_at(&_at, &_re);` : ''}
         }
     }`;
-  const subscribeReceiveCheck = subSlots.length > 0 ? `
+  const subscribeReceiveCheck = subSlots.length > 0 || G.ctx.instanceSubs ? `
             let msg_id = message.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
             if let Some(slot_val) = self.sub_slots.get(&format!("{}", msg_id)).cloned() {
                 let slot = slot_val.as_i64().unwrap_or(-1);
@@ -1163,7 +1163,15 @@ ${bodyLines}
                         bv_unwire_reply(&re, &bv_tags_at(&ty, &at, false))
                     }
                     None => re_val,
-                };
+                };${G.ctx.instanceSubs ? `
+                // An instance's subscription (\`class:id:slot\`): its callback, its state in. While an
+                // instance is dispatching it waits, as its subscription to itself does.
+                if let Some(at) = slot_val.as_str() {
+                    let re = bv_reply_in(re_val, ty_in);
+                    if self.inst_depth > 0 { self.pending_inst_subs.push((at.to_string(), re)); return; }
+                    self.bv_inst_sub_at(at, &re);
+                    return;
+                }` : ''}
                 self.dispatch_sub(slot, &bv_reply_in(re_val, ty_in));
                 return;
             }` : '';

@@ -243,6 +243,8 @@ export function lowerAs(ast) {
   // back its whole reply, as an own function's call does.
   const fnValueCall = (e) => e?.type === 'FunctionCallExpr' && e.callee?.type === 'Identifier' && !ownFns.has(e.callee.name)
     && !members_.has(e.callee.name) && !isCtorCall(e) && isFn(valueTy(e.callee));
+  // A call to a file this one uses (`Model.ticket(slug)`).
+  const depCall = (e) => e?.type === 'DotCallExpr' && e.object?.type === 'Identifier' && deps.has(e.object.name);
   // A call on an instance, or a read of one, left where it stands (a short-circuit's right operand:
   // builtinReads): its reply, read into its type. A dependency's comes as its type's tag (\`replyAs\`).
   const instanceRead = (e) => (e?.type === 'DotCallExpr' || e?.type === 'DotAccessExpr') && onActor(e)
@@ -935,8 +937,9 @@ export function lowerAs(ast) {
         if (desc !== null) tail.expr = asExpr(tail.expr, t, desc);
       }
       // A public handler's params come from another actor; any function's may be a call's
-      // reply, in its wire form: each is read into its type on arrival.
-      if (typeof node.name === 'string' && !node.name.startsWith('@@') && node.type !== 'Function') checkParams(node);
+      // reply, in its wire form; a subscription's handler's are its replies: each is read into
+      // its type on arrival.
+      if ((typeof node.name === 'string' && !node.name.startsWith('@@') && node.type !== 'Function') || node.type === 'SubscribeCall') checkParams(node);
       if (node.expr) visit(node.expr, inner);
       // A param's default, as the function's own code (a spread's block in it: src/placed_spreads.js).
       for (const p of node.params) if (p?.defaultValue && typeof p.defaultValue === 'object') visit(p.defaultValue, inner);
@@ -1007,9 +1010,10 @@ export function lowerAs(ast) {
       return;
     }
     // `f().status`: the call's reply comes back in its wire form, so it is read into
-    // the type its function returns before the field is. The function an own one, or a value
-    // holding one (a local lambda, a param, a capture) alike.
-    if (node.type === 'DotAccessExpr' && (ownCall(node.object) || fnValueCall(node.object)) && typeDecls.has(oneTy(node.object))) {
+    // the type its function returns before the field is. The function an own one, a value
+    // holding one (a local lambda, a param, a capture), or a file's this one uses
+    // (`Model.ticket(slug).title`) alike.
+    if (node.type === 'DotAccessExpr' && (ownCall(node.object) || fnValueCall(node.object) || depCall(node.object)) && typeDecls.has(oneTy(node.object))) {
       visit(node.object, env);
       const t = oneTy(node.object);
       node.object = asExpr(node.object, t, asDescriptor(t, typeDecls));

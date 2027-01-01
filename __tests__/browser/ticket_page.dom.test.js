@@ -2,37 +2,40 @@ import fs from 'fs';
 import { loadTestPage as loadPage } from '../../src/codegen/browser/harness.js';
 
 // A ticket's page (site/board/t.bv, `t.html#status/slug`): its title, where it is, its front matter,
-// the tickets it comes after and its children by the board's places (kept in Storage by the board,
-// seeded here as a visit to it leaves them), then its text, rendered by the page's Markdown. The
-// test page serves the ticket at GitHub's path, and its clock is ticked by hand.
-const ticketPage = fs.readFileSync(new URL('../../site/board/t.bv', import.meta.url), 'utf8');
+// the tickets it comes after and its children by their columns on the board, then its text,
+// rendered by the page's Markdown. The page reads the board's copy of the branch, as the board does
+// (site/board/copy.bv, tickets.bv), and the ticket's text whole. The test page serves a small
+// branch at GitHub's paths, and its clock is ticked by hand.
+const scripts = Object.fromEntries(['copy', 'tickets', 't'].map(n => [`/${n}.bv`, fs.readFileSync(new URL(`../../site/board/${n}.bv`, import.meta.url), 'utf8')]));
 
-const places = [
-  'x\tactive\tWIP\tFix: `over` stops\tmini\tp',
-  'a\tqueued\tQueued\tThe first\t\t',
-  'b\tdone\tDone\tThe second\t\t',
-  'p\tqueued\tQueued\tThe parent\t\t',
-].join('\n');
-
-const html = ({ refused = false, seeded = true } = {}) => `
+const html = ({ refused = false } = {}) => `
   <html>
   <head>
     <script>
       location.hash = '#active/x';
       localStorage.clear();
-      ${seeded ? `localStorage.setItem('places', ${JSON.stringify(places)});` : ''}
       ${refused ? `const F = window.fetch; let refusing = true; globalThis.__bv_answer__ = () => { refusing = false; }; window.fetch = (u, o) => refusing && String(u).includes('github') ? Promise.reject(new TypeError('refused')) : F(u, o);` : ''}
       const fns = [];
       globalThis.__bv_timers__ = { setInterval: (f) => fns.push(f), clearInterval: (t) => { fns[t - 1] = null; }, now: () => Date.UTC(2026, 11, 31) };
       globalThis.__bv_tick__ = () => { for (const f of fns) if (f) f(); };
     </script>
     <script type="module" src="/src/codegen/browser/brevity.js"></script>
+    <script type="text/brevity" src="/copy.bv"></script>
+    <script type="text/brevity" src="/tickets.bv"></script>
     <script type="text/brevity" src="/t.bv"></script>
   </head>
   <body></body>
   </html>
 `;
+// The branch: its head and tree at the API's paths, each file raw at the head, and the ticket's
+// text at the branch's name, where the page reads it whole.
 const path = '/cambistry/brevity-lang/kanban/tickets/x.md';
+const repo = '/repos/cambistry/brevity-lang';
+const branch = (files) => ({
+  [`${repo}/commits/kanban`]: JSON.stringify({ sha: 'h1' }),
+  [`${repo}/git/trees/h1`]: JSON.stringify({ tree: Object.keys(files).map((p, i) => ({ type: 'blob', sha: `s${i}`, path: p })) }),
+  ...Object.fromEntries(Object.entries(files).map(([p, text]) => [`/cambistry/brevity-lang/h1/${p}`, text])),
+});
 const until = (p, selector) => p.evaluate(async (s) => {
   for (let i = 0; i < 200 && !document.querySelector(s); i++) await new Promise(r => setTimeout(r, 25));
 }, selector);
@@ -56,10 +59,25 @@ const ticket = [
   '',
 ].join('\n');
 
+// The board as the ticket's place: `x` in WIP, worked by `mini`, a child of `p`; `a` and `p` queued,
+// `b` done.
+const board = (x) => branch({
+  columns: 'queued Queued\nactive WIP\ndone Done\n* Inbox\n',
+  'lists/queued': 'a\np\n',
+  'lists/active': 'x\n',
+  'lists/done': 'b\n',
+  'claims/x': 'station: mini\n',
+  'tickets/a.md': '# The first\n',
+  'tickets/b.md': '# The second\n',
+  'tickets/p.md': '---\nchildren: x\n---\n# The parent\n',
+  ...(x ? { 'tickets/x.md': x } : {}),
+});
+const sources = (x, served) => ({ ...scripts, ...board(x), [path]: served });
+
 describe('a ticket\'s page', () => {
   it("its title (the tab's too), where it is, its parent, its front matter, and what it comes after and its children by their columns", async () => {
-    const p = await loadPage(html(), { sources: { '/t.bv': ticketPage, [path]: ticket } });
-    await until(p, '#ticket-body h1');
+    const p = await loadPage(html(), { sources: sources(ticket, ticket) });
+    await until(p, '#ticket-body .child a');
     expect(await p.evaluate(() => {
       const head = document.querySelector('#ticket-body .head');
       const items = (h) => [...[...head.querySelectorAll('.links')].find(l => l.querySelector('h2').textContent.startsWith(h)).querySelectorAll('li')]
@@ -93,21 +111,21 @@ describe('a ticket\'s page', () => {
   });
 
   it('its text as GitHub renders Markdown, a script in it taken out, a slug in it as code a link to its ticket', async () => {
-    const p = await loadPage(html(), { sources: { '/t.bv': ticketPage, [path]: ticket } });
+    const p = await loadPage(html(), { sources: sources(ticket, ticket) });
     await until(p, '#ticket-body .md a');
     expect(await p.evaluate(() => [document.querySelector('#ticket-body .md').innerHTML, window.ran ?? null]))
       .toEqual(['<h2>Decision</h2>\n<ul>\n<li>one <code>x</code>, after <a href="t.html#queued/a"><code>a</code></a></li>\n<li><strong>two</strong></li>\n</ul>\n', null]);
   });
 
-  it('a ticket the board hasn\'t seen: its slug where its column would be, back to the column it came from', async () => {
-    const p = await loadPage(html({ seeded: false }), { sources: { '/t.bv': ticketPage, [path]: '# Here\n\nNow.\n' } });
+  it('a ticket not on the board: its slug where its column would be, back to the column it came from', async () => {
+    const p = await loadPage(html(), { sources: { ...scripts, ...branch({ columns: '* Inbox\n' }), [path]: '# Here\n\nNow.\n' } });
     await until(p, '#ticket-body h1');
     expect(await p.evaluate(() => [document.getElementById('back').textContent, document.querySelector('#ticket-body .where').textContent, document.querySelector('#ticket-body .child')]))
       .toEqual(['‹active', 'x.md', null]);
   });
 
   it('a ticket GitHub doesn\'t send: the page says so after two ticks, and shows it once it\'s sent', async () => {
-    const p = await loadPage(html({ refused: true }), { sources: { '/t.bv': ticketPage, [path]: '# Here\n\nNow.\n' } });
+    const p = await loadPage(html({ refused: true }), { sources: { ...scripts, ...branch({ columns: '* Inbox\n' }), [path]: '# Here\n\nNow.\n' } });
     await until(p, '#ticket-body .status');
     const status = () => p.evaluate(async () => { await new Promise(r => setTimeout(r, 100)); return document.querySelector('#ticket-body .status')?.textContent; });
     expect(await status()).toBe('Loading the ticket…');

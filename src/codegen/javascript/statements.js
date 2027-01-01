@@ -150,13 +150,13 @@ export function genSubscribeCall(ctx, expr) {
           ${handle}.host._receive({ id: _sub_id, ${opField}, to: (':' + ${handle}.cell), fr: '__parent', _route: (msg) => this._receive(msg) });
         }`;
   }
-  // Remote dep (declared via `( "Alias": Alias { ... } ) -> *{ }`): post through
-  // binding addressed to the dependency's source and the member: `./svc:member`.
+  // A dependency's member, `./svc:member`: sent as any send to another actor is (`#out`), so a
+  // class's goes by its file actor, which relays each reply back to it.
   if (ctx.dependencyNames?.has(objectName) && !ctx.stateVarNames?.has(objectName)) {
     const toExpr = JSON.stringify(joinAddress([ctx.depSource(objectName), toSelector]));
     return `
         {${pendingFor(JSON.stringify(ctx.depSource(objectName)))}
-          this.#binding.post({ id: _sub_id, ${opField}, to: ${toExpr}${fromField(expr)} });
+          this.#out({ id: _sub_id, ${opField}, to: ${toExpr}${fromField(expr)} });
         }`;
   }
   // An actor of a class from another file, by the address a name holds
@@ -168,7 +168,7 @@ export function genSubscribeCall(ctx, expr) {
     const tokens = [...(target.entryKey ? [`'[' + ${genExpr(ctx, target.entryKey)} + ']'`] : []), ...(!target.whole ? [JSON.stringify(toSelector)] : [])];
     return `
         {${pendingSetup}
-          this.#binding.post({ id: _sub_id, ${opField}, to: _addr_join([..._addr_split(_addr_unbracket(${addr})), ${tokens.join(', ')}])${fromField(expr)} });
+          this.#out({ id: _sub_id, ${opField}, to: _addr_join([..._addr_split(_addr_unbracket(${addr})), ${tokens.join(', ')}])${fromField(expr)} });
         }`;
   }
   // Local or state-held child actor instance: route via child.receive. `to`

@@ -145,3 +145,40 @@ describe('subscribe — a handler\'s last expression', () => {
     });
   });
 });
+
+// A param of a type the subscription's source declares is read into that type as its replies
+// come, as a bound reply is: its fields as the type says, a List field a List.
+const typed = `
+  use Store = "./store"
+  got *List[Text] = []
+  heading *Text = ""
+  @watch. = {
+    sub Store.face, (f Store::Face) -> {
+      got <- f.badges
+      heading <- f.title
+    }
+  }
+  @seen = () -> heading, List.size(got), List.join(got, "+")
+`;
+const STORE = {
+  public: { face: [{ re: [':Face'], writes: false }] },
+  types: { ':Face': [{ title: 'Text', badges: ['%t', 'List', ['Text']] }] },
+};
+
+describe("subscribe — a param of the source's own type", () => {
+  it('is read into the type, its List field a List', async () => {
+    await createActor(typed, {
+      compileOptions: { remotes: [{ path: './store', service: STORE }] },
+      expects: [
+        { input: { id: 'a', op: 'watch.', fr: 'c' } },
+        { output: { id: '1', op: '$sub', to: './store:face', fr: ':watch.' } },
+        { input: { id: '1', re: { title: 't', badges: ['x', 'y'] }, ty: ':Face', fr: './store:face' } },
+        { input: { id: 'b', op: 'seen', fr: 'c' } },
+        { output: { id: 'b', re: ['t', 2, 'x+y'], ty: ['Text', 'Integer', 'Text'], to: 'c' } },
+        { input: { id: '1', re: { title: 'u', badges: [] }, ty: ':Face', fr: './store:face' } },
+        { input: { id: 'd', op: 'seen', fr: 'c' } },
+        { output: { id: 'd', re: ['u', 0, ''], ty: ['Text', 'Integer', 'Text'], to: 'c' } },
+      ],
+    });
+  });
+});

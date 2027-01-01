@@ -1,5 +1,6 @@
 import { compileTree, functionIn, printContract, printScope } from '../helpers.js';
 import { domDocument as HTML_MANIFEST } from '../../../src/codegen/browser/runtime.js';
+import { documentDocument } from '../../../src/codegen/browser/dom_documents.js';
 
 // Each function value written in the program has its address, relative to the actor whose code
 // holds it, and a row in the program's table: the arm that answers it is that path, under that
@@ -106,6 +107,30 @@ describe("a hole's arm", () => {
       ':@0 (file) @0 () -> (Text)',
       ':@1:@0 (file) @1:@0 () -> (Text)',
       ':template:@0 (file) template:@0 () -> (Text)',
+    ]);
+  });
+});
+
+// A function with no params that reads a cell is the file's closure \`@0\` (src/extract_passes.js
+// assignClosureAddresses): a live slot at the file's level is a lambda numbered past it, \`:@1\`,
+// and the slot in \`bar\`'s template is at \`bar\`'s path.
+describe("a file-level slot beside a closure", () => {
+  const tree = compileTree(`
+    use document
+    use :div, :nav = HTML
+    xs *List[Integer] = [1]
+    document.body().append!(bar())
+    document.body().append!(<div>{ over(xs) (x Integer) -> <div>#{x}</div> }</div>)
+    bar = () -> <nav>{ over(xs) (x Integer) -> <div>#{x}</div> }</nav>
+  `, { remotes: [{ path: 'HTML', service: HTML_MANIFEST }, { path: 'document', service: documentDocument }] });
+
+  it('is numbered past the closure, and each arm is its own', () => {
+    expect(printContract(tree).split('\n').sort()).toEqual([
+      ':@0 (file) @0 () -> (HTML:nav)',
+      ':@0:@0 (file) @0:@0 () -> (List[HTML:div])',
+      ':@0:@0:@0 (file) @0:@0:@0 (Integer) ~> (HTML:div)',
+      ':@1 (file) @1 () -> (List[HTML:div])',
+      ':@1:@0 (file) @1:@0 (Integer) ~> (HTML:div)',
     ]);
   });
 });

@@ -1,0 +1,341 @@
+========================================================================
+The board's tickets
+
+What the board shows, read from the copy of the branch (copy.bv): each
+ticket as its file says it, the columns its lists make, and each card's
+face, what a card shows of its ticket. Both pages read it: the board
+(board.bv) its columns and faces, a ticket's page (t.bv) one ticket and
+the tickets it names.
+
+It follows the copy: when the copy says it has changed (`@version`), the
+tickets whose sha moved are read again, and the columns and faces made
+again from them. A page that subscribes to a face hears it change.
+
+What it offers, each of them subscribable:
+
+  @columns      the columns, each its tickets' slugs in order: those
+                the filter keeps
+  @face(slug)   what a ticket's card shows: its title and marks, its
+                column, who works it, its badges
+  @faces(slugs) the faces of these tickets, in the board's order, those
+                it hasn't placed last
+  @ticket(slug) the ticket as its file says it
+  @parsed(slug, text)  a ticket as this text of its file says it
+  @find!(q)     the filter: the cards whose title or slug holds each of
+                its words, any case
+========================================================================
+use Copy = "./copy"
+
+term Ticket(
+  slug: Text
+  title: Text
+  front: List[Text]
+  after: List[Text]
+  children: List[Text]
+  parent: Boolean
+  blocked: Text
+  assigned: Text
+  branch: Text
+  created: Text
+  rejected: Boolean
+)
+
+term Column(
+  status: Text
+  name: Text
+  about: Text
+  slugs: List[Text]
+)
+
+term Badge(
+  kind: Text
+  text: Text
+  about: Text
+)
+
+term Face(
+  slug: Text
+  title: Text
+  status: Text
+  column: Text
+  station: Text
+  parent: Text
+  marks: Text
+  shade: Text
+  badges: List[Badge]
+)
+
+\ Each ticket read, by its slug, and the sha of the file it was read from, by its path.
+tickets *Map[Text, Ticket] = {}
+read *Map[Text, Text] = {}
+\ The columns as the lists make them, and each ticket's face.
+placed *List[Column] = []
+faces *Map[Text, Face] = {}
+@columns *List[Column] = []
+query *Text = ""
+
+\ The columns a ticket ends in, shown newest first.
+endings = ["done", "nope"]
+
+\ What each column holds, said under its heading for a visitor.
+abouts Map[Text, Text] = {
+  "inbox" => "Filed and not yet sorted, newest first.",
+  "plan" => "Planned: designed and waiting to be scheduled.",
+  "hopper" => "Ideas and features to sort into the plan.",
+  "todo" => "Wanted soon: close to the work under way.",
+  "exterminate" => "Bugs, to be fixed soon.",
+  "queued" => "Next in line, in the order they'll be taken.",
+  "active" => "Being worked on now.",
+  "review" => "Done, waiting for review.",
+  "accepted" => "Reviewed and accepted, waiting to land.",
+  "done" => "Landed, newest first.",
+  "someday" => "Maybe, one day.",
+  "nope" => "Decided against, newest first.",
+}
+
+sub Copy.version, (v Integer) -> { if (v > 0) { refresh! } }
+
+------------------------------------------------------------------------
+What the pages read.
+------------------------------------------------------------------------
+@face = (slug Text) : Face -> faces[slug] ?? faceless(slug)
+
+@faces = (slugs List[Text]) : List[Face] -> {
+  onBoard List[Text] = List.filter(List.flatten(over(placed) (c Column) -> c.slugs)) (s Text) -> { List.contains(slugs, s) }
+  offBoard List[Text] = List.filter(slugs) (s Text) -> { not List.contains(onBoard, s) }
+  return over(List.concat(onBoard, offBoard)) (s Text) -> faces[s] ?? faceless(s)
+}
+
+@ticket = (slug Text) : Ticket -> ticketNamed(slug)
+
+@parsed = (slug Text, text Text) : Ticket -> ticketOf(slug, text)
+
+@find! = (q Text) -> {
+  query <- q
+  show!
+}
+
+------------------------------------------------------------------------
+The copy has changed: the tickets whose file it has at a sha not yet
+read are read, those the branch no longer holds dropped, and the columns
+and faces made again.
+------------------------------------------------------------------------
+refresh! = () -> {
+  files List[Text] = Copy.files()
+  kept Map[Text, Text] = Copy.kept()
+  ticketFiles List[Text] = List.filter(files) (p Text) -> { Text.starts_with(p, "tickets/") }
+  fresh List[Text] = List.filter(ticketFiles) (p Text) -> { kept[p] != null and kept[p] != read[p] }
+  texts List[Text] = Copy.texts(fresh)
+  over(fresh) (p Text, i Integer) -> {
+    slug = slugOf(p)
+    tickets.put!(slug, ticketOf(slug, List.at(texts, i) as Text))
+    read.put!(p, kept[p] as Text)
+  }
+  gone List[Text] = List.filter(Map.keys(read)) (p Text) -> { not List.contains(ticketFiles, p) }
+  over(gone) (p Text) -> {
+    tickets.remove!(slugOf(p))
+    read.remove!(p)
+  }
+  placed <- placement(files)
+  faces <- facesOf(placed, files)
+  show!
+}
+
+\ The columns, each with the tickets the filter keeps.
+show! = () -> {
+  words List[Text] = List.filter(Text.split(Text.lower(query), " ")) (w Text) -> { w != "" }
+  shown List[Column] = over(placed) (c Column) -> Column(status: c.status, name: c.name, about: c.about, slugs: List.filter(c.slugs) (s Text) -> passes(s, words))
+  if (shown != @columns) { @columns <- shown }
+}
+
+passes = (slug Text, words List[Text]) -> {
+  hay = Text.lower("#{ticketNamed(slug).title} #{slug}")
+  List.empty?(List.filter(words) (w Text) -> { not Text.contains(hay, w) })
+}
+
+------------------------------------------------------------------------
+The columns. The columns file names them in its order, a line each
+(`queued Queued`; `*` for Inbox). A list, `lists/<status>`, holds its
+column's tickets in order, a slug a line; Inbox holds the tickets no list
+holds, newest first, and Done and Won't Do show their newest first too,
+since a move puts a ticket at the bottom of its list. A list the columns
+file doesn't name shows as `?status`, before an Inbox it doesn't name,
+as the console board arranges them (kanban/bv/model/board.bv
+`arrangement!`). A ticket two lists hold shows in the first.
+------------------------------------------------------------------------
+term Spec(status: Text, name: Text)
+
+placement = (files List[Text]) : List[Column] -> {
+  statuses List[Text] = List.map(List.filter(files) (p Text) -> { Text.starts_with(p, "lists/") }) (p Text) -> { Text.after(p, "lists/") }
+  everyTicket List[Text] = List.map(List.filter(files) (p Text) -> { Text.starts_with(p, "tickets/") }) (p Text) -> { slugOf(p) }
+  specs List[Spec] = columnsNamed()
+  names List[Text] = List.map(specs) (s Spec) -> { s.status }
+  shown List[Text] = List.append(names, "inbox")
+  others List[Spec] = List.map(List.sort(List.filter(statuses) (s Text) -> { not List.contains(shown, s) })) (s Text) -> { Spec(status: s, name: "?#{s}") }
+  inbox List[Spec] = if (List.contains(names, "inbox")) [] else [Spec(status: "inbox", name: "Inbox")]
+  seen *List[Text] = []
+  lists List[Column] = List.map(List.concat(List.concat(specs, others), inbox)) (s Spec) -> {
+    held List[Text] = if (s.status == "inbox" or not List.contains(statuses, s.status)) [] else Copy.listed(s.status)
+    mine List[Text] = List.filter(held) (slug Text) -> { not List.contains(seen, slug) }
+    seen <- List.concat(seen, mine)
+    Column(status: s.status, name: s.name, about: abouts[s.status] ?? "", slugs: mine)
+  }
+  filed List[Text] = seen
+  unfiled List[Text] = List.filter(everyTicket) (slug Text) -> { not List.contains(filed, slug) }
+  columns List[Column] = List.map(lists) (c Column) -> {
+    slugs List[Text] = if (c.status == "inbox") newestFirst(unfiled) else if (List.contains(endings, c.status)) List.reverse(c.slugs) else c.slugs
+    Column(status: c.status, name: c.name, about: c.about, slugs: slugs)
+  }
+  return List.filter(columns) (c Column) -> { List.contains(shown, c.status) or not List.empty?(c.slugs) }
+}
+
+\ The columns the columns file names.
+columnsNamed = () : List[Spec] -> {
+  lines List[Text] = List.filter(List.map(Text.split(List.first(Copy.texts(["columns"])) ?? "", "\n")) (l Text) -> { Text.trim(l) }) (l Text) -> { l != "" and not Text.starts_with(l, "#") }
+  return List.map(lines) (line Text) -> {
+    first = Text.before(line, " ")
+    rest = Text.trim(Text.after(line, " "))
+    status = if (first == "*") "inbox" else first
+    Spec(status: status, name: if (rest == "") status else rest)
+  }
+}
+
+\ Tickets by the day they were filed, newest first; a day's in slug order.
+newestFirst = (slugs List[Text]) : List[Text] -> {
+  backwards List[Text] = List.reverse(List.sort(slugs))
+  oldest List[Text] = List.sort(backwards) (slug Text) -> { ticketNamed(slug).created }
+  return List.reverse(oldest)
+}
+
+------------------------------------------------------------------------
+The faces. A card shows its ticket's title; its marks say what marks it:
+`bang` (it comes after others), `bang late` (in Queued, and one of those
+won't land before it's reached), `parent`. Its shade is `short` for a
+ticket kept short. Its badges, as the console board shows them
+(kanban/bv/__main__.bv): the workstation working on it now, or the one
+it's assigned to; why it's blocked, a rejection not yet answered, work
+on its branch (`⎇`), a parent's children done (`2/5`), a child's `⤴`,
+and the day it was filed.
+------------------------------------------------------------------------
+facesOf = (columns List[Column], files List[Text]) : Map[Text, Face] -> {
+  statuses *Map[Text, Text] = {}
+  names *Map[Text, Text] = {}
+  over(columns) (c Column) -> {
+    over(c.slugs) (s Text) -> {
+      statuses.put!(s, c.status)
+      names.put!(s, c.name)
+    }
+  }
+  where Map[Text, Text] = statuses
+  status = (slug Text) : Text -> where[slug] ?? ""
+  \ Who works each ticket: its claim's station.
+  claims List[Text] = List.filter(files) (p Text) -> { Text.starts_with(p, "claims/") }
+  claimTexts List[Text] = Copy.texts(claims)
+  stations *Map[Text, Text] = {}
+  over(claims) (p Text, i Integer) -> { stations.put!(Text.after(p, "claims/"), fieldOf(Text.split(List.at(claimTexts, i) as Text, "\n"), "station")) }
+  \ Each child's parent.
+  parents *Map[Text, Text] = {}
+  over(Map.values(tickets)) (t Ticket) -> { over(t.children) (c Text) -> { parents.put!(c, t.slug) } }
+  \ A ticket in Queued is late while one it comes after won't land before it's reached: one that's
+  \ neither in WIP, Review or Accepted nor above it in Queued.
+  queued List[Text] = List.flatten(over(List.filter(columns) (c Column) -> { c.status == "queued" }) (c Column) -> c.slugs)
+  landsFirst = (d Text, at Integer) -> {
+    s = status(d)
+    ahead = List.index_of(queued, d)
+    s == "active" or s == "review" or s == "accepted" or (ahead >= 0 and ahead < at)
+  }
+  late = (t Ticket) -> status(t.slug) == "queued" and not List.empty?(List.filter(t.after) (d Text) -> { not landsFirst(d, List.index_of(queued, t.slug)) })
+  short List[Text] = Copy.short()
+  made *Map[Text, Face] = {}
+  over(columns) (c Column) -> {
+    over(c.slugs) (slug Text) -> {
+      t Ticket = ticketNamed(slug)
+      bang = if (List.empty?(t.after)) "" else if (late(t)) "bang late" else "bang"
+      station Text = stations[slug] ?? ""
+      parent Text = parents[slug] ?? ""
+      done = List.size(List.filter(t.children) (k Text) -> { status(k) == "done" })
+      made.put!(slug, Face(
+        slug: slug
+        title: t.title
+        status: c.status
+        column: c.name
+        station: station
+        parent: parent
+        marks: Text.trim("#{bang} #{if (t.parent) "parent" else ""}")
+        shade: if (List.contains(short, slug)) "short" else ""
+        badges: badgesOf(t, station, done, parent)
+      ))
+    }
+  }
+  return made
+}
+
+\ The badges a ticket has, in the order a card shows them: a badge with no text is left out.
+badgesOf = (t Ticket, station Text, done Integer, parent Text) : List[Badge] -> {
+  all List[Badge] = [
+    Badge(kind: "claim", text: station, about: "Being worked on now, by #{station}")
+    Badge(kind: "assigned", text: if (station == "") t.assigned else "", about: "Assigned to #{t.assigned}")
+    Badge(kind: "blocked", text: t.blocked, about: "Blocked: #{t.blocked}")
+    Badge(kind: "rejected", text: if (t.rejected) "rejected" else "", about: "Sent back, not yet answered")
+    Badge(kind: "branch", text: if (t.branch != "") "⎇" else "", about: "Work on #{t.branch}")
+    Badge(kind: "count", text: if (t.parent) "#{done}/#{List.size(t.children)}" else "", about: "Children done")
+    Badge(kind: "child", text: if (parent != "") "⤴" else "", about: "A child of #{parent}")
+    Badge(kind: "date", text: t.created, about: "Filed")
+  ]
+  return List.filter(all) (b Badge) -> { b.text != "" }
+}
+
+\ A ticket not on the board yet: its slug, and no marks.
+faceless = (slug Text) : Face -> Face(slug: slug, title: slug, status: "", column: "", station: "", parent: "", marks: "", shade: "", badges: [])
+
+------------------------------------------------------------------------
+A ticket, as its text says it: front matter between two `---` lines, then
+a `# ` title, then its body (kanban/README.md). One not read yet is its
+slug's words.
+------------------------------------------------------------------------
+ticketNamed = (slug Text) : Ticket -> tickets[slug] ?? ticketOf(slug, "")
+
+ticketOf = (slug Text, t Text) : Ticket -> {
+  front List[Text] = frontOf(t)
+  return Ticket(
+    slug: slug
+    title: titleOf(t, slug)
+    front: front
+    after: slugsIn(fieldOf(front, "after"))
+    children: slugsIn(fieldOf(front, "children"))
+    \ A `children:` line, even an empty one, makes a parent
+    parent: not List.empty?(List.filter(front) (l Text) -> { Text.starts_with(l, "children:") })
+    blocked: fieldOf(front, "blocked")
+    assigned: fieldOf(front, "assigned")
+    branch: fieldOf(front, "branch")
+    created: fieldOf(front, "created")
+    rejected: rejectedIn(t)
+  )
+}
+
+\ The front matter's lines: none when the text doesn't start with one.
+frontOf = (t Text) : List[Text] -> if (Text.starts_with(t, "---\n")) Text.split(Text.before(Text.after(t, "---\n"), "\n---\n"), "\n") else []
+
+\ A field's value, trimmed: "" for a field that isn't there.
+fieldOf = (front List[Text], key Text) : Text -> {
+  lines List[Text] = List.filter(front) (l Text) -> { Text.starts_with(l, "#{key}:") }
+  if (List.empty?(lines)) "" else Text.trim(Text.after(List.first(lines) as Text, ":"))
+}
+
+\ The slugs a field names, `a, b`, in order.
+slugsIn = (field Text) : List[Text] -> List.filter(List.map(Text.split(field, ",")) (s Text) -> { Text.trim(s) }) (s Text) -> { s != "" }
+
+\ The title, its `# ` line; a slug's words for a ticket with none.
+titleOf = (t Text, slug Text) -> {
+  hs List[Text] = List.filter(Text.split(t, "\n")) (l Text) -> { Text.starts_with(l, "# ") }
+  if (List.empty?(hs)) Text.replace(slug, "-", " ") else Text.after(List.first(hs) as Text, "# ")
+}
+
+\ Whether its last `## Rejected` section waits on an answer: none says `Answered by`.
+rejectedIn = (t Text) : Boolean -> {
+  sections List[Text] = List.filter(Text.split(t, "\n## ")) (s Text) -> { Text.starts_with(s, "Rejected") }
+  not List.empty?(sections) and not Text.contains(List.last(sections) as Text, "Answered by")
+}
+
+\ A file's slug, its name less `.md`.
+slugOf = (path Text) -> Text.before(List.last(Text.split(path, "/")) as Text, ".md")

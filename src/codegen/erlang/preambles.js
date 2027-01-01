@@ -3262,15 +3262,35 @@ bv_outer_post_(Pid, Msg, Silent) ->
     %% the class's, so it's kept under the class's scope too, which its replies name (\`to\`):
     %% never under ours, which a subscription of our own may hold (bv_reply_sub_key_).
     Key_ = {maps:get(<<"fr">>, Out_, undefined), maps:get(<<"id">>, Out_)},
+    %% A class's \`sub\` statement (\`{sub, At}\`, bv_sub_post_): every reply is the class's, its first
+    %% too, read by the dependency it's from, \`At\`.
     case {maps:get(<<"op">>, Out_, null), Silent} of
         {[_, <<"$sub">>], false} -> put({pending_subscribe, Key_}, fun(Re_) -> Pid ! {bv_notify, maps:get(<<"id">>, Out_), Re_} end);
         {<<"$sub">>, false} -> put({pending_subscribe, Key_}, fun(Re_) -> Pid ! {bv_notify, maps:get(<<"id">>, Out_), Re_} end);
-        {<<"$unsub">>, _} -> erase({pending_subscribe, Key_});
+        {_, {sub, At_}} ->
+            put({pending_subscribe_at, Key_}, At_),
+            put({pending_subscribe, Key_}, fun(Re_) -> Pid ! {bv_notify, maps:get(<<"id">>, Out_), Re_} end);
+        {<<"$unsub">>, _} -> erase({pending_subscribe, Key_}), erase({pending_subscribe_at, Key_});
         _ -> ok
     end,
     case Silent of
-        true -> ok;
-        false -> bv_add_line_waiter_(Pid, maps:get(<<"fr">>, Out_, undefined), maps:get(<<"id">>, Out_))
+        false -> bv_add_line_waiter_(Pid, maps:get(<<"fr">>, Out_, undefined), maps:get(<<"id">>, Out_));
+        _ -> ok
+    end.
+%% A \`sub\` to a dependency, sent: a file actor writes it; a class's goes by its file actor, which
+%% posts it as its own and passes each reply on (bv_outer_post_). \`At\`, the dependency, reads
+%% the replies' own types (bv_sub_unwire_).
+bv_sub_post_(Msg, At) ->
+    case bv_outer_() of
+        Self_ when Self_ =:= self() -> io:put_chars([json_line_(bv_reply_from_(Msg)), $\n]);
+        Outer_ -> Outer_ ! {bv_outer_post, self(), Msg, {sub, At}}
+    end.
+%% The dependency a subscription's reply is from: kept under the class's scope for a class's
+%% (bv_outer_post_), else under its id.
+bv_sub_at_(Message, Id) ->
+    case get({pending_subscribe_at, bv_reply_sub_key_(Message, Id)}) of
+        undefined -> get({pending_subscribe_at, Id});
+        At_ -> At_
     end.
 %% A class's call goes out as ours, so its relative addresses and tags are
 %% translated as we translate what it replies: under its address, when we

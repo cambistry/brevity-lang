@@ -158,7 +158,7 @@ for (const f of [
   // with them: a class block's layers (`singletonOf`, `membersOf`, `membersClass`, `enclosing`),
   // a function's or a type's names, a document's parts; `message` a collision (an error's).
   'singletonOf', 'membersOf', 'membersClass', 'enclosing', 'cellGetter', 'bareName', 'owner',
-  'ownerTokens', 'sourceName', 'interfaceDoc', 'instanceTypes', '__types', '__protected', 'message',
+  'ownerTokens', 'sourceName', 'interfaceDoc', '__types', '__protected', 'message',
   // An imported type's declaration (`importedTypes`).
   'decl',
 ]) UNCONTRACTED[f] = DECIDE;

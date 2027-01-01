@@ -124,3 +124,59 @@ describe("an over ending a subscription's callback", () => {
     expect(overs.map(printContract)).toEqual(['over unused, each call\'s args tagged "Integer"']);
   });
 });
+
+// A lambda's line but its last gives its value to no one, as a function's does: an `over` there is
+// unused, a lambda's last its value.
+describe("an over before a lambda's value", () => {
+  const tree = compileTree(`
+    @go = (xs List[Text]) -> {
+      seen *Map[Text, Boolean] = {}
+      ns List[Integer] = List.map(xs) (s Text) -> {
+        over(xs) (k Text) -> { seen.put!(k, true) }
+        Map.size(seen)
+      }
+      return ns
+    }
+  `);
+  const overs = [];
+  const walk = (x, seen = new Set()) => {
+    if (!x || typeof x !== 'object' || seen.has(x)) return;
+    seen.add(x);
+    if (x.type === 'OverExpr') overs.push(x);
+    for (const v of Object.values(x)) walk(v, seen);
+  };
+  walk(functionIn(tree, '@go'));
+
+  it('is unused, and the one whose lambda it is used', () => {
+    expect(overs.map(printContract)).toEqual(['over, each call\'s args tagged "Text"', 'over unused, each call\'s args tagged "Text"']);
+  });
+});
+
+// An `over` standing as a statement calls its function for its effects: a silent call may end it.
+// Where its value is used, the call's result is, and that's refused.
+describe("an over whose function ends on a silent call", () => {
+  const remotes = [{ path: 'Store', service: { public: { 'drop!': [{ args: ['Text'], re: [], writes: true }] } } }];
+
+  it('compiles standing as a statement, last or not', () => {
+    const tree = compileTree(`
+      use Store
+      n *Integer = 0
+      @go! = (xs List[Text]) -> {
+        over(xs) (s Text) -> { Store.drop!(s) }
+        n <- 1
+        over(xs) (s Text) -> {
+          n <- n + 1
+          Store.drop!(s)
+        }
+      }
+    `, { remotes });
+    expect(functionIn(tree, '@go!').body.filter(s => s.expr?.type === 'OverExpr').map(s => printContract(s.expr))).toEqual(['over unused, each call\'s args tagged "Text"', 'over unused, each call\'s args tagged "Text"']);
+  });
+
+  it('is refused where its value is used', () => {
+    expect(() => compileTree(`
+      use Store
+      @go = (xs List[Text]) : List[Integer] -> over(xs) (s Text) -> { Store.drop!(s) }
+    `, { remotes })).toThrow("Cannot use the result of 'Store.drop!()' — it is declared as silent (return .).");
+  });
+});
