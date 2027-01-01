@@ -12,4 +12,3 @@ js-calls-a-lambda-directly
 rust-calls-a-direct-call-directly
 erlang-calls-a-direct-call-directly
 direct-calls-are-on-by-default
-optimize-and-or-inline-local-self-call-messages
