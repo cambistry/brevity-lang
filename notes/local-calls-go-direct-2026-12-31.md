@@ -32,6 +32,17 @@ A call to self already never goes on the wire: its id is local. A direct call ke
 
 8. **Recursion goes direct,** and a direct call's stack is the target's: a deep recursion that ran as messages on js may overflow once direct, as it already may on rust. A loop of unbounded length is written with `repeat`, which has no depth.
 
-## Open
+## Silent calls today, by target
 
-- Whether rust and erlang run a silent self-call as js does (up to its first wait, then back to the caller). Where they differ, decision 3's order is the one every target keeps, and the pass's step tests it.
+Probed on `main` (e054f7080): a handler calls a silent function of its own, then appends `c` (`d` after the faulting one), and replies the log.
+
+| The silent callee | js | erlang | rust |
+|---|---|---|---|
+| appends `a`, no wait | `ac` | `ac` | `ac` |
+| appends `a`, waits on another actor, appends `b` | `ac`, then `b` | `abc` | `abc` |
+| appends `x`, then faults | `xd`, replied | the handler fails | the handler fails |
+
+js keeps decision 3; erlang and rust don't. They run a silent self-call to its end, through its
+waits, before the caller goes on, and a fault in it fails the caller. Their steps
+(`rust-calls-a-direct-call-directly`, `erlang-calls-a-direct-call-directly`) bring them to decision
+3's order and isolation, whether the call is direct or a message, and test both rows.
