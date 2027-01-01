@@ -1,5 +1,6 @@
 ---
 created: 2026-12-08
+commit: https://github.com/cambistry/brevity-lang/commit/f80567f21dc0b78a5da00437f207c8352f942638
 ---
 # Fix: merge trouble is flagged "blocked"; the board should show it, the scripts resolve it
 
