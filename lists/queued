@@ -6,7 +6,6 @@ a-list-spreads-into-tuple-slots
 erlang-doesn-t-read-a-function-value-s-own-type
 rust-doesn-t-read-a-function-value-s-own-type
 an-actor-literal-is-a-value-anywhere
-a-direct-call-keeps-what-a-message-means
 the-lowered-tree-marks-each-direct-call
 own-function-calls-are-direct
 js-calls-a-lambda-directly
