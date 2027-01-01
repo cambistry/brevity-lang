@@ -1,6 +1,5 @@
 ---
 created: 2026-12-31
-after: a-direct-call-keeps-what-a-message-means
 ---
 # The lowered tree should mark each call that may go direct
 
