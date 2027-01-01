@@ -1,4 +1,5 @@
 optimize-and-or-inline-local-self-call-messages
+fix-a-map-s-put-copies-the-whole-map
 a-function-value-reaches-the-function-it-names
 a-dynamic-value-is-read-by-what-it-is
 every-name-and-call-has-its-type-the-rest

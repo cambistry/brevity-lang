@@ -1,7 +1,6 @@
 fix-a-constructor-block-failure-test-and-the-markdown-dom-tests-fail-under-the-full-suite
 fix-a-read-of-a-field-a-list-hasn-t-says-only-that-it-has-no-type
 fix-a-call-form-on-a-cell-s-namespace-function-is-a-parse-error
-fix-a-map-s-put-copies-the-whole-map
 fix-a-used-file-s-term-named-bare-passes-the-type-check-and-fails-untyped
 fix-a-class-s-hole-reading-the-file-s-cell-reads-it-once
 fix-a-hole-in-an-over-lambda-gives-names-both-a-hole-and-a-function
