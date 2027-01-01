@@ -117,3 +117,18 @@ brought over, finished, and folded into one. That branch can go once this lands.
 | erlang and rust without their reader change | the new test's 6 cases fail |
 | `t.bv`'s `$new` for a paragraph, before the host fix | `children: [{ head: 'one two', tail: [] }]` read, `<p>[object Object]</p>` drawn |
 | front, js, erlang + rust, dom | 6026; 5137; 10274; 788 |
+
+## Paused (2026-12-31)
+
+Set aside at the user's word, to work `optimize-and-or-inline-local-self-call-messages`. The work is
+07d97b9b9 on `t/the-targets-agree`. Readying it failed on the board only (356 of 360 passed):
+
+- `kanban/bv/__tests__/tickets.test.js`, "a field written…": its own message carries the one-entry
+  form, `op: [["kappa", ["b"]], "set_children!"], ty: ["Text", ["%t", "List", ["Text"]]]`, now rightly
+  refused. It wants today's form: `"b"`, tagged `["%t", "List", "Text"]`.
+- `kanban/bv/__tests__/sync.test.js`: a card in Review whose branch holds origin's main shows `- `, not
+  `✓ ` (`checked`, kanban/bv/__main__.bv:258; its data from kanban/bv/model/sync.bv), so two tests fail
+  and a third (`t/alpha` already exists) follows from them. Reverting any one of classes.js, wire.js's
+  `_bv_own_tags`, the inner checks or dom_new_ty.js alone doesn't mend it; reverting all of `src` does.
+  Suspect: a List-of-Text reply from the wire host (`genericOf('List', ['Text'])`, wire/command.mjs:13,
+  wire/dir.mjs:29), in the one-entry form the reader now refuses.
