@@ -1,7 +1,6 @@
 ---
 title: "Fix: a `*Map`'s `put!` copies the whole Map, so building one is quadratic"
-assigned: christohersmbp3
-branch: t/fix-a-map-s-put-copies-the-whole-map
+commit: https://github.com/cambistry/brevity-lang/commit/c1b54437b97895732141ae7134452a1b52881798
 ---
 # Fix: a `*Map`'s `put!` copies the whole Map, so building one is quadratic
 
