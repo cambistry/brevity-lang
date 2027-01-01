@@ -4,6 +4,9 @@ import { RUNTIME_MODULE } from './src/codegen/erlang/preambles.js';
 import { settleOverrideTables } from './src/service_shape.js';
 import { extract } from './src/extract.js';
 import { collectWarnings } from './src/warnings.js';
+import { directs } from './src/direct_switch.js';
+
+export { directs };
 
 await loadTargets();
 
@@ -24,15 +27,6 @@ function flattens(target, options) {
   const env = process.env.BREVITY_FLATTEN;
   if (options.flatten === false || env === 'off') return false;
   return env === 'all' || options.flatten === true || target === 'rust' || target === 'erlang';
-}
-
-// Whether the compile marks the calls that may go direct (src/direct_calls.js;
-// notes/local-calls-go-direct-2026-12-31.md decision 7): `direct: true`, or BREVITY_DIRECT=on;
-// `direct: false`, or BREVITY_DIRECT=off, turns it off. Off by default.
-function directs(options) {
-  const env = process.env.BREVITY_DIRECT;
-  if (options.direct === false || env === 'off') return false;
-  return options.direct === true || env === 'on';
 }
 
 export function compile(ast, options = {}) {

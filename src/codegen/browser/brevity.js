@@ -41,10 +41,12 @@ function normalizeBigInts(val) {
 }
 
 // The compiler's warnings go to the caller's list (\`options.warnings\`), or to the
-// console when it passes none.
+// console when it passes none. Its direct calls are as \`options.direct\` says, else as the page's
+// \`__bv_direct__\` does (the harness's BREVITY_DIRECT), else off.
 export function compile(ast, options = {}) {
   const warnings = options.warnings ?? [];
-  const code = collectWarnings(warnings, () => compileAst(ast, options, jsCodegen));
+  const direct = options.direct ?? globalThis.__bv_direct__;
+  const code = collectWarnings(warnings, () => compileAst(ast, direct === undefined ? options : { ...options, direct }, jsCodegen));
   if (!options.warnings) for (const w of warnings) console.warn(`warning: ${w.message}${w.line === undefined ? '' : ` (line ${w.line})`}`);
   return code;
 }

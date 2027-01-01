@@ -192,7 +192,6 @@
   {"file":"src/codegen/javascript/classes.js","fn":"forwards","kind":"read:localObject","n":1,"ticket":"the-tree-fields-codegen-reads-are-each-decided"},
   {"file":"src/codegen/javascript/classes.js","fn":"genClass","kind":"read:__types","n":1,"ticket":"the-tree-fields-codegen-reads-are-each-decided"},
   {"file":"src/codegen/javascript/classes.js","fn":"genClass","kind":"read:base","n":2,"ticket":"the-tree-fields-codegen-reads-are-each-decided"},
-  {"file":"src/codegen/javascript/classes.js","fn":"genClass","kind":"read:block","n":3,"ticket":"the-tree-fields-codegen-reads-are-each-decided"},
   {"file":"src/codegen/javascript/classes.js","fn":"genClass","kind":"read:inheritedFunctions","n":1,"ticket":"the-tree-fields-codegen-reads-are-each-decided"},
   {"file":"src/codegen/javascript/classes.js","fn":"genClass","kind":"read:inheritedInit","n":1,"ticket":"the-tree-fields-codegen-reads-are-each-decided"},
   {"file":"src/codegen/javascript/classes.js","fn":"genClass","kind":"read:inheritedParams","n":1,"ticket":"the-tree-fields-codegen-reads-are-each-decided"},

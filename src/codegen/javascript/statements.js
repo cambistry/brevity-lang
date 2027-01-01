@@ -22,6 +22,8 @@ function genLaunch(ctx, s, indent) {
   const op = call.args.length === 0
     ? `"${wireLabel(call.callee.name)}"`
     : `[[${call.args.map(genArg).join(', ')}], "${wireLabel(call.callee.name)}"]`;
+  // A direct one (src/direct_calls.js) runs its function's arm here, up to its first wait.
+  if (call.direct && ctx.directArm) return `\n${indent}this.#_directSilent(null, this.#${ctx.directArm(call.callee.name)}, ${op}, ${selfScope(ctx, s)}, ${call.args.at(-1)?.type === 'NamedArgsBag'});`;
   return `\n${indent}this.#selfSend(${op}, ${selfScope(ctx, s)}, ${call.args.at(-1)?.type === 'NamedArgsBag'});`;
 }
 

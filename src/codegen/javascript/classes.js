@@ -259,11 +259,11 @@ function genPublicFn(ctx, { name, params, body: rawBody, actorDef, once }, state
     const arg = params.length > 0 ? '_s' : 'BvObject.pack(payload)';
     // A silent function sends no reply, early exit or not.
     if (rawBody.some(s => s.type === 'SilentTerminator')) {
-      return { condition, block: `${once ? ONCE_ANS : ''}${destructure}\n        await this.#${jsName}Fn(${arg}${ctx.inBlock ? ', _ctx' : ', null'}, _reqFrom, _bv_ans);\n        _handled = true;` };
+      return { condition, code: `${once ? ONCE_ANS : ''}${destructure}\n        await this.#${jsName}Fn(${arg}${ctx.inBlock ? ', _ctx' : ', null'}, _reqFrom, _bv_ans);\n        _handled = true;` };
     }
-    return { condition, block: `${once ? ONCE_ANS : ''}${destructure}\n        const _fnResult = await this.#${jsName}Fn(${arg}${ctx.inBlock ? ', _ctx' : ', null'}, _reqFrom, _bv_ans);\n        re = BvObject.splat(_fnResult);${delegatedTyLine(ctx, rawBody, tyLine)}\n        _handled = true;` };
+    return { condition, code: `${once ? ONCE_ANS : ''}${destructure}\n        const _fnResult = await this.#${jsName}Fn(${arg}${ctx.inBlock ? ', _ctx' : ', null'}, _reqFrom, _bv_ans);\n        re = BvObject.splat(_fnResult);${delegatedTyLine(ctx, rawBody, tyLine)}\n        _handled = true;` };
   }
-  return { condition, block: `${once ? ONCE_ANS : ''}${destructure}${locals}${reLine}${tyLine}${notifyBlock}\n        _handled = true;` };
+  return { condition, code: `${once ? ONCE_ANS : ''}${destructure}${locals}${reLine}${tyLine}${notifyBlock}\n        _handled = true;` };
 }
 
 // A delegated body can return from several paths, and only one tag is computed
@@ -293,6 +293,98 @@ function delegatedTyLine(ctx, rawBody, tyLine) {
 function forwardedHeld(ctx, fields) {
   const spread = fields.find(f => f.localObject && f.spread);
   return spread ? `BvObject.byTy(re, BvObject.splatTy(BvObject.pack(${ssaResolve(ctx, spread.name)})))` : 'BvObject.pack(re)';
+}
+
+// Direct calls (src/direct_calls.js, notes/local-calls-go-direct-2026-12-31.md): a call to a
+// function of ours runs its arm here, with no message between. Its args are made as a call to
+// ourself makes them (#selfSend), and its reply is read as that call reads it when it comes back
+// (#_receive), so what a call means is what its message would mean. What goes is the queue, the
+// pending promise and the search through #dispatch for the arm.
+//
+// Each function a call reaches so has a method of its own, \`#_arm_<name>\`: #dispatch's reading of
+// a message, for that one arm. A fault goes to the host as any arm's does, and comes back to the
+// caller as the one its message would: \`{ [op]: code }\`.
+function directArms(ctx, { actor, ext, directTargets, publicFnPairs, objectLine, tyDecl, usesObject, usesTypeMatching, hasLambdas }) {
+  if (directTargets.size === 0) return '';
+  const unpack = usesObject || hasLambdas;
+  const typesLines = usesTypeMatching || unpack
+    ? `\n    const _types = _ty != null ? BvObject.argTags(payload, _ty[0] ?? null) : null;${unpack ? `
+    if (_types && _s) {
+      try { Object.assign(_s, _bv_unwire_packed(_s, _types)); }
+      catch (err) { if (err?.bvEx !== 'bad_op') throw err; throw { [opName]: 'bad_op' }; }
+    }` : ''}`
+    : '';
+  const arms = [...directTargets].map((name) => {
+    const part = publicFnPairs.find(([h]) => h.name === name)?.[1];
+    if (!part) throw new Error(`internal: a direct call to ${name} reached js codegen with no arm`);
+    const { condition, code } = part;
+    return `  // ${name}'s arm, for a direct call.
+  async #_arm_${methodNameFor(name)}(message) {
+    const id = message.id;${ext ? `
+    const _ctx = ${ext.isBlock ? 'message._ctx ?? null' : "'_ctx' in message ? message._ctx : this.#_layerCtx"};` : ''}
+    const from = message.fr;
+    const _reqFrom = message._scope ?? from;
+    const _replyTo = from;
+    let opName = typeof message.op === 'string' ? message.op : message.op[message.op.length - 1];
+    const _lambdaArm = undefined;
+    const _capAt = null;
+    const _capSet = undefined;
+    const _toFnValue = false;
+    const _target = null;
+    const _write = null;
+    const _rawPayload = Array.isArray(message.op) && message.op.length > 1 ? message.op[0] : null;
+    const payload = _rawPayload ?? {};${objectLine}${tyDecl}${typesLines}
+    let re;
+    let _ty_re;
+    let _handled = false;
+    const _bv_ans = message._ans ?? null;
+    try {
+${answeringReads(`    if (${condition}) {${code}
+    }`)}
+    } catch (err) {
+      this.#binding.fault?.({ op: opName, message, error: err });
+      throw { [opName]: err?.bvEx ?? 'error' };
+    }
+    if (!_handled) throw { [opName]: 'unhandled' };
+    return { re, ty: _ty_re };
+  }`;
+  }).join('\n\n');
+  const self = JSON.stringify(declaredActor(actor) ? '*' : ':*');
+  return `
+
+  // A direct call: \`arm\` run on its args as #selfSend makes them, and its reply read as
+  // #_receive reads one.
+  async #_direct(ans, arm, op, scope, named = false, tags = undefined) {
+    let ty = Array.isArray(op) && op.length > 1 && Array.isArray(op[0]) ? [tags ? tags(op[0]) : BvObject.argsTy(op[0], named)] : undefined;
+    ({ op, ty } = _bv_call_op(op, ty));
+    if (ty !== undefined) op = [_bv_text_map(op[0], _bv_arg_tags(op[0], _bv_op_tys({ op, ty })[0]), _bv_text_esc), ...op.slice(1)];
+    let { re, ty: _ty_re } = await arm.call(this, { id: _bvLocalId(), op, ...(ty !== undefined && { ty }), fr: '__self', ...(scope !== undefined && { _scope: scope }), ...(ans !== null && { _ans: ans }) });
+    // An arm that replies nothing answers no call: it is waited on as its message's reply would be.
+    if (re === undefined) return new Promise(() => {});
+    if (!Array.isArray(re)) {
+      if (_ty_re === undefined && re === '#<:>') _ty_re = ${self};
+      re = [re];
+      if (_ty_re !== undefined && !Array.isArray(_ty_re)) _ty_re = [_ty_re];
+    }
+    ({ re, ty: _ty_re } = _bv_reply_of(re, _ty_re));
+    if (_ty_re !== undefined) re = _bv_text_map(re, _ty_re, _bv_text_esc);
+    if (_bv_bracketed(re, _ty_re)) throw new Error('a one-slot reply in brackets');
+    const _lone = _ty_re !== undefined && _bv_lone_tag(_ty_re) || !Array.isArray(re);
+    const _ty = _lone && _ty_re !== undefined ? [_ty_re] : _ty_re;
+    let _r;
+    try { _r = _bv_unwire_reply(_bv_re_of(re, _ty_re), _ty); }
+    catch (err) { if (err?.bvEx !== 'bad_op') throw err; throw new Error('a Blob not in base64'); }
+    if (Array.isArray(_r) && _ty !== undefined) Object.defineProperty(_r, '_ty', { value: _ty });
+    return _r;
+  }
+
+  // A silent direct call: run up to its first wait, then the caller goes on. What it does after,
+  // and its fault, don't reach the caller (the host is told of a fault, as of any arm's).
+  #_directSilent(ans, arm, op, scope, named = false, tags = undefined) {
+    this.#_direct(ans, arm, op, scope, named, tags).catch(() => {});
+  }
+
+${arms}`;
 }
 
 function genFnMethod(ctx, { name, params, body: rawBody, once }, stateNames = []) {
@@ -349,6 +441,8 @@ function genFnMethod(ctx, { name, params, body: rawBody, once }, stateNames = []
 const answeringReads = (code) => code
   .replaceAll('this.#send(', 'this.#_read(_bv_ans, ')
   .replaceAll('this.#selfSend(', 'this.#_selfRead(_bv_ans, ')
+  .replaceAll('this.#_direct(null, ', 'this.#_direct(_bv_ans, ')
+  .replaceAll('this.#_directSilent(null, ', 'this.#_directSilent(_bv_ans, ')
   .replaceAll('this.#childSend(', 'this.#_childRead(_bv_ans, ');
 
 // An actor no `new` builds: the file, or a singleton (a class block's included).
@@ -858,7 +952,13 @@ function genClass(ctx, actor, exportKw, remotes = null) {
   // All functions (public + private) go through dispatch as self-send targets
   const allDispatchFns = [...publicFns, ...privateFns];
   ctx._allDispatchFns = allDispatchFns;
-  const publicFnParts = allDispatchFns.map(h => genPublicFn(ctx, h, stateNames)).filter(Boolean);
+  // A direct call (src/direct_calls.js) runs its function's arm in a method of its own
+  // (\`#_arm_<name>\`, directArms): each function a call reaches so is named here as its call is made.
+  const directTargets = new Set();
+  ctx.directArm = (name) => { directTargets.add(name); return `_arm_${methodNameFor(name)}`; };
+  ctx.silentFns = silentFnNames;
+  const publicFnPairs = allDispatchFns.map(h => [h, genPublicFn(ctx, h, stateNames)]);
+  const publicFnParts = publicFnPairs.map(([, part]) => part).filter(Boolean);
 
   // Init-body codegen runs BEFORE the lambda-arm loop so any `over(...)` (or
   // other lambda-emitting forms) inside subscribe handlers / construction-time
@@ -1046,7 +1146,7 @@ function genClass(ctx, actor, exportKw, remotes = null) {
     } else {
       condition = `opName === "${dispatchKey}"`;
     }
-    lambdaParts.push({ condition, block });
+    lambdaParts.push({ condition, code: block });
     if (silentLambda) silentFnNames.add(dispatchKey);
   }
 
@@ -1060,7 +1160,7 @@ function genClass(ctx, actor, exportKw, remotes = null) {
       return {
         condition: `opName === ${JSON.stringify(wireLabel('@' + accessorName))}`,
         // Typed as the param is.
-        block: `\n        re = [this.#${stateKey(internalName)}];\n        _ty_re = [${jsTag(p.slotTag, `this.#${stateKey(internalName)}`) ?? 'null'}];\n        _handled = true;`,
+        code: `\n        re = [this.#${stateKey(internalName)}];\n        _ty_re = [${jsTag(p.slotTag, `this.#${stateKey(internalName)}`) ?? 'null'}];\n        _handled = true;`,
       };
     })
     .filter(Boolean);
@@ -1075,7 +1175,7 @@ function genClass(ctx, actor, exportKw, remotes = null) {
     const tag = clause.negated ? '_rawPayload[0]' : jsTag(asClauseTag(clause), 're[0]') ?? 'null';
     return {
       condition: `opName === "$as" && Array.isArray(_rawPayload) && typeof _rawPayload[0] === "string" && ${typeCond}`,
-      block: `\n        re = [${val}];\n        _ty_re = [${tag}];\n        _handled = true;`,
+      code: `\n        re = [${val}];\n        _ty_re = [${tag}];\n        _handled = true;`,
     };
   });
 
@@ -1098,9 +1198,9 @@ function genClass(ctx, actor, exportKw, remotes = null) {
   // The file's \`use\` names, each with the source its parent knows it by (\`Svc\`: \`svc.bv\`).
   const useNames = Object.fromEntries(ctx.useSources || []);
   const ifChain = allParts.length > 0
-    ? allParts.map(({ condition, block }, i) => {
+    ? allParts.map(({ condition, code }, i) => {
         const kw = i === 0 ? '    if' : '    } else if';
-        return `${kw} (${condition}) {${block}`;
+        return `${kw} (${condition}) {${code}`;
       }).join('\n') + '\n    }'
     : '';
 
@@ -1152,7 +1252,7 @@ function genClass(ctx, actor, exportKw, remotes = null) {
   // so the helper is declared even for named classes that don't use Self()
   // but do dispatch to ref-cell-held actor refs (e.g. @peer Self | null).
   const childCall = /#(?:child(?:Send|Fire)|_childRead)\(/;
-  if (allParts.some(p => p.block && childCall.test(p.block)) || childCall.test(fnSection)) {
+  if (allParts.some(p => p.code && childCall.test(p.code)) || childCall.test(fnSection)) {
     ctx.usesChildSend = true;
   }
 
@@ -1208,6 +1308,7 @@ function genClass(ctx, actor, exportKw, remotes = null) {
   if (hasDeferred) allInitLines.push(`    await Promise.all(this.#_joins);`);
   // A class block that extends another registers with it before its own block runs.
   const ext = blockExtension(ctx, actor);
+  const directSection = directArms(ctx, { actor, ext, directTargets, publicFnPairs, objectLine, tyDecl, usesObject, usesTypeMatching, hasLambdas });
   // The file's side of instance layers: its classes' handshakes, and its layers.
   const homeExt = !actor.name ? homeExtension(ctx) : null;
   if (homeExt?.initLines.length) allInitLines.unshift(...homeExt.initLines);
@@ -1754,7 +1855,7 @@ ${actor.spawnable ? `
     child._receive({ id, op: call.op, to: dep.to, ...(call.ty !== undefined && { ty: call.ty }), fr: '__parent', _route: (m) => this._receive(m), ...(scope !== undefined && { _scope: scope }) });
     return dep.value;
   }
-` : ''}${fnSection}
+` : ''}${fnSection}${directSection}
 
   #capture() {
     // Each cell by its wire name: ~val, pub.

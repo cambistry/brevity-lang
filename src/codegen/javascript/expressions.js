@@ -189,6 +189,13 @@ function genOwnCallReply(ctx, expr) {
   // A base layer's (`base::h()`) goes to it, `to.owner`; an inherited one's to the layer that
   // answers it (the actor's `forwards`, blockExtension).
   if (ctx.inBlock) return `await this.#_ctxSend(_ctx, ${op}, ${isBaseCall(expr)}, ${JSON.stringify(layerOf(ctx.currentActor, expr) ?? null)}, ${tags})`;
+  // A direct call (src/direct_calls.js) runs its function's arm here; a silent one, or one to a
+  // function that replies nothing, goes on without waiting for it, as its message would.
+  if (expr.direct && ctx.directArm) {
+    const args = `this.#${ctx.directArm(name)}, ${op}, ${selfScope(ctx, expr)}, ${expr.args.at(-1)?.type === 'NamedArgsBag'}, ${tags}`;
+    if (expr.direct.silent || ctx.silentFns?.has(name)) return `await this.#_directSilent(null, ${args})`;
+    return `await this.#_direct(null, ${args})`;
+  }
   return `await this.#selfSend(${op}, ${selfScope(ctx, expr)}, ${expr.args.at(-1)?.type === 'NamedArgsBag'}, ${tags})`;
 }
 

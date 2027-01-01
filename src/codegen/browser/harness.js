@@ -19,6 +19,7 @@ import http from 'http';
 import { resolve } from 'path';
 import { fileURLToPath } from 'url';
 import { serveStatic } from './static_server.js';
+import { directs } from '../../direct_switch.js';
 
 const __dirname = fileURLToPath(new URL('.', import.meta.url));
 const PROJECT_ROOT = resolve(__dirname, '../../..');
@@ -82,6 +83,10 @@ export async function getHarness() {
   const browser = endpoint ? await chromium.connect(endpoint) : await chromium.launch({ headless: true });
 
   const runnerContext = await browser.newContext({ baseURL });
+  // The direct-call switch (src/direct_switch.js, notes/local-calls-go-direct-2026-12-31.md decision 7)
+  // reaches a page's compile as \`__bv_direct__\`, which brevity.js's compile reads.
+  const directScript = directs() ? 'globalThis.__bv_direct__ = true;' : null;
+  if (directScript) await runnerContext.addInitScript(directScript);
   const runnerPage = await runnerContext.newPage();
   wireLogs(runnerPage, 'runner');
 
@@ -89,6 +94,7 @@ export async function getHarness() {
   await runnerPage.waitForFunction(() => !!globalThis.__bv_harness__, null, { timeout: 30000 });
 
   const testContext = await browser.newContext({ baseURL });
+  if (directScript) await testContext.addInitScript(directScript);
 
   let nextTestId = 0;
   function mountTestPage(html) {
