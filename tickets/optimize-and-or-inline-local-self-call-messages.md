@@ -2,7 +2,7 @@
 created: 2026-05-12
 children: a-direct-call-keeps-what-a-message-means, the-lowered-tree-marks-each-direct-call, own-function-calls-are-direct, js-calls-a-lambda-directly, rust-calls-a-direct-call-directly, erlang-calls-a-direct-call-directly, direct-calls-are-on-by-default
 ---
-# Epic: an actor's calls of its own code are direct, with every message's meaning kept
+# Epic: an actor's calls of its own code should be direct, with every message's meaning kept
 
 Today: every call inside an actor is a message to self (notes/every-call-is-a-message-2026-12-24.md, decisions 4 to 7): an own function, a lambda given to `over`/`List.map`/`filter`/`reduce`/`sort`, a closure. On js each goes through `#selfSend` and `#dispatch`, tagged and escaped, with a pending promise; on rust through `self_send` and `handle_op`. Decision 6 of that note calls the direct call "the local-call optimization (a later epic)": it may change how a call is delivered, never its reply.
 

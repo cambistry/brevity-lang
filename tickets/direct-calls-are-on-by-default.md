@@ -2,7 +2,7 @@
 created: 2026-12-31
 after: js-calls-a-lambda-directly, rust-calls-a-direct-call-directly, erlang-calls-a-direct-call-directly
 ---
-# Direct calls are on by default
+# Direct calls should be on by default
 
 The last step of `optimize-and-or-inline-local-self-call-messages`.
 

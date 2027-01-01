@@ -2,7 +2,7 @@
 created: 2026-12-31
 after: the-lowered-tree-marks-each-direct-call
 ---
-# rust calls a marked call directly
+# rust should call a marked call directly
 
 A step of `optimize-and-or-inline-local-self-call-messages`.
 

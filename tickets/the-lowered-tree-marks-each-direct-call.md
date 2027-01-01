@@ -2,7 +2,7 @@
 created: 2026-12-31
 after: a-direct-call-keeps-what-a-message-means
 ---
-# The lowered tree marks each call that may go direct
+# The lowered tree should mark each call that may go direct
 
 The second step of `optimize-and-or-inline-local-self-call-messages`, by the rules of `a-direct-call-keeps-what-a-message-means`.
 

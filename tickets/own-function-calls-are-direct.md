@@ -2,7 +2,7 @@
 created: 2026-12-02
 after: the-lowered-tree-marks-each-direct-call
 ---
-# js calls an own function directly where the tree marks it
+# js should call an own function directly where the tree marks it
 
 A step of `optimize-and-or-inline-local-self-call-messages`. Split from `known-object-shapes-compile-to-slots` (the user, 2026-12-02: "Direct call optimization will be a separate epic").
 
