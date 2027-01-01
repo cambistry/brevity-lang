@@ -16,6 +16,5 @@ a-file-binding-takes-its-value-s-type
 a-destructure-of-an-optional-shape-field-drops-the-reply-s-ty
 a-local-named-function-s-type-settles-its-writes
 an-element-bound-as-element-is-refused
-fix-a-station-s-name-changes-with-the-network
 a-dynamic-value-is-read-by-its-slot-s-type
 a-bare-method-on-a-text-local-and-prepend-in-an-expression-give-internal-errors
