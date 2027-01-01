@@ -1,3 +1,10 @@
+wire-values-carry-their-types-in-their-heads
+the-type-forms-take-the-equals-prefix
+the-front-end-gives-each-value-its-wire-head
+the-tests-and-fixtures-write-heads-not-ty
+js-writes-and-reads-a-value-s-head
+erlang-writes-and-reads-a-value-s-head
+rust-writes-and-reads-a-value-s-head
 overlapping-map-writes-keep-both-entries
 an-inherited-function-and-a-lambda-given-by-name-go-direct
 a-single-expression-if-s-value-may-stand-on-the-next-line
