@@ -23,7 +23,8 @@ function genLaunch(ctx, s, indent) {
     ? `"${wireLabel(call.callee.name)}"`
     : `[[${call.args.map(genArg).join(', ')}], "${wireLabel(call.callee.name)}"]`;
   // A direct one (src/direct_calls.js) runs its function's arm here, up to its first wait.
-  if (call.direct && ctx.directArm) return `\n${indent}this.#_directSilent(null, this.#${ctx.directArm(call.callee.name)}, ${op}, ${selfScope(ctx, s)}, ${call.args.at(-1)?.type === 'NamedArgsBag'});`;
+  const directArm = call.direct && ctx.directArm ? ctx.directArm(call.direct.arm) : null;
+  if (directArm) return `\n${indent}this.#_directSilent(this.#${directArm}, ${op}, ${selfScope(ctx, s)}, ${call.args.at(-1)?.type === 'NamedArgsBag'});`;
   return `\n${indent}this.#selfSend(${op}, ${selfScope(ctx, s)}, ${call.args.at(-1)?.type === 'NamedArgsBag'});`;
 }
 
@@ -988,7 +989,10 @@ function genLiftedLambdaBind(ctx, s, emitBinding, indent = '        ') {
     const src = ctx.stateVarNames.has(v) ? `this.#${stateKey(v)}` : (ctx.ssaScope?.get(v) || jsIdent(v));
     captureCode += `\n${indent}this.#${fieldName} = ${src};`;
   }
-  if (!existing) ctx.lambdaHandlers.push({ name: lambdaName, selector, varName: s.name, fn: s.value, captures: freeVars.map(v => ({ name: v, lambdaName, ty: captureTy(s.value, v) })) });
+  if (!existing) {
+    ctx.lambdaHandlers.push({ name: lambdaName, selector, varName: s.name, fn: s.value, captures: freeVars.map(v => ({ name: v, lambdaName, ty: captureTy(s.value, v) })) });
+    ctx.armsHeld.add(selector);
+  }
   const snap = snapshotCaptures(ctx, s.name, lambdaName, freeVars);
   if (snap) captureCode += `\n${indent}${snap}`;
   // Each construction its own (src/captures.js perConstruction): its site's path and an id, the

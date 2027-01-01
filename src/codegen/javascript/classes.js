@@ -39,6 +39,11 @@ import { replaysOn } from '../ref_captures.js';
 // A silent name's trailing `.` (`log.`, `@go.`) becomes `$` and a writing name's
 // trailing `!` becomes `$w` — `$` is a JS identifier character no Brevity name
 // uses, so `log`, `log.` and `log!` stay distinct.
+// A direct arm's method, by the tree's arm: every other character spelled out, so no two arms share one.
+function directArmName(arm) {
+  return '_arm_' + arm.replace(/[^a-zA-Z0-9_]/g, c => `$${c.charCodeAt(0).toString(36)}`);
+}
+
 function methodNameFor(name) {
   const n = name.replace(/\.$/, '$').replace(/!$/, '$w');
   if (n.startsWith('#')) return `priv_${n.slice(1)}`;
@@ -78,6 +83,8 @@ function createContext() {
     childActorVars: new Map(),
     wrappedChildParams: new Set(),
     lambdaHandlers: [],
+    // The arms lambdas are registered as (their paths, `g:@0`): the ones a direct call may run.
+    armsHeld: new Set(),
     lambdaVarNames: new Set(),
     lambdaCaptureFields: [],
     // Active catch labels — outermost first. Each entry:
@@ -304,7 +311,7 @@ function forwardedHeld(ctx, fields) {
 // Each function a call reaches so has a method of its own, \`#_arm_<name>\`: #dispatch's reading of
 // a message, for that one arm. A fault goes to the host as any arm's does, and comes back to the
 // caller as the one its message would: \`{ [op]: code }\`.
-function directArms(ctx, { actor, ext, directTargets, publicFnPairs, objectLine, tyDecl, usesObject, usesTypeMatching, hasLambdas }) {
+function directArms(ctx, { actor, ext, directTargets, publicFnPairs, lambdaParts, armsJs, capSitesJs, objectLine, tyDecl, usesObject, usesTypeMatching, hasLambdas }) {
   if (directTargets.size === 0) return '';
   const unpack = usesObject || hasLambdas;
   const typesLines = usesTypeMatching || unpack
@@ -314,22 +321,30 @@ function directArms(ctx, { actor, ext, directTargets, publicFnPairs, objectLine,
       catch (err) { if (err?.bvEx !== 'bad_op') throw err; throw { [opName]: 'bad_op' }; }
     }` : ''}`
     : '';
-  const arms = [...directTargets].map((name) => {
-    const part = publicFnPairs.find(([h]) => h.name === name)?.[1];
-    if (!part) throw new Error(`internal: a direct call to ${name} reached js codegen with no arm`);
-    const { condition, code } = part;
-    return `  // ${name}'s arm, for a direct call.
-  async #_arm_${methodNameFor(name)}(message) {
+  const arms = [...directTargets].map((key) => {
+    // The tree's arm (`direct.arm`): an own function's wire label, or a lambda's path (`g:@0`),
+    // whose overloads share it.
+    const fnPart = publicFnPairs.find(([h]) => wireLabel(h.name) === key)?.[1];
+    const parts = fnPart ? [fnPart] : lambdaParts.filter(p => p.key === key);
+    if (parts.length === 0) throw new Error(`internal: a direct call to ${key} reached js codegen with no arm`);
+    const lambda = !fnPart;
+    const chain = parts.map(({ condition, code }, i) => `${i ? ' else ' : '    '}if (${condition}) {${code}
+    }`).join('');
+    return `  // ${key}'s arm, for a direct call.
+  async #${directArmName(key)}(message) {
     const id = message.id;${ext ? `
     const _ctx = ${ext.isBlock ? 'message._ctx ?? null' : "'_ctx' in message ? message._ctx : this.#_layerCtx"};` : ''}
     const from = message.fr;
     const _reqFrom = message._scope ?? from;
     const _replyTo = from;
     let opName = typeof message.op === 'string' ? message.op : message.op[message.op.length - 1];
-    const _lambdaArm = undefined;
+    const _lambdaArm = ${lambda ? JSON.stringify(key) : 'undefined'};${lambda ? `
+    // One construction of a closure: the captures it was made with.
+    const _capAt = message._cap ?? null;
+    const _capSet = _capAt !== null ? this.#_caps.get(_capAt) : undefined;` : `
     const _capAt = null;
-    const _capSet = undefined;
-    const _toFnValue = false;
+    const _capSet = undefined;`}
+    const _toFnValue = ${lambda};
     const _target = null;
     const _write = null;
     const _rawPayload = Array.isArray(message.op) && message.op.length > 1 ? message.op[0] : null;
@@ -339,8 +354,7 @@ function directArms(ctx, { actor, ext, directTargets, publicFnPairs, objectLine,
     let _handled = false;
     const _bv_ans = message._ans ?? null;
     try {
-${answeringReads(`    if (${condition}) {${code}
-    }`)}
+${answeringReads(chain)}
     } catch (err) {
       this.#binding.fault?.({ op: opName, message, error: err });
       throw { [opName]: err?.bvEx ?? 'error' };
@@ -354,11 +368,24 @@ ${answeringReads(`    if (${condition}) {${code}
 
   // A direct call: \`arm\` run on its args as #selfSend makes them, and its reply read as
   // #_receive reads one.
-  async #_direct(ans, arm, op, scope, named = false, tags = undefined) {
+  async #_directAs(ans, arm, op, scope, named = false, tags = undefined) {${armsJs !== '{}' ? `
+    // A lambda's address, as #selfSend reads it: ours at our root path, and one construction of a
+    // closure, whose captures go with the call (\`_cap\`).
+    let _cap = null;
+    {
+      let _fv = Array.isArray(op) ? op[op.length - 1] : op;
+      const _mine = this._localFn(_fv);
+      if (_mine !== null) _fv = _mine;
+      if (typeof _fv === 'string' && _fv.startsWith('#<:') && _fv.endsWith('>')) {
+        _cap = _bv_cap_key(${armsJs}, _fv.slice(2, -1), this.#_caps, ${capSitesJs});
+        _fv = _bv_arm(${armsJs}, _fv.slice(2, -1), this.#_caps, ${capSitesJs}) ?? _fv.slice(3, -1);
+      }
+      op = Array.isArray(op) ? [...op.slice(0, -1), _fv] : _fv;
+    }` : ''}
     let ty = Array.isArray(op) && op.length > 1 && Array.isArray(op[0]) ? [tags ? tags(op[0]) : BvObject.argsTy(op[0], named)] : undefined;
     ({ op, ty } = _bv_call_op(op, ty));
     if (ty !== undefined) op = [_bv_text_map(op[0], _bv_arg_tags(op[0], _bv_op_tys({ op, ty })[0]), _bv_text_esc), ...op.slice(1)];
-    let { re, ty: _ty_re } = await arm.call(this, { id: _bvLocalId(), op, ...(ty !== undefined && { ty }), fr: '__self', ...(scope !== undefined && { _scope: scope }), ...(ans !== null && { _ans: ans }) });
+    let { re, ty: _ty_re } = await arm.call(this, { id: _bvLocalId(), op, ...(ty !== undefined && { ty }), fr: '__self', ...(scope !== undefined && { _scope: scope }), ...(ans !== null && { _ans: ans })${armsJs !== '{}' ? ', ...(_cap !== null && { _cap })' : ''} });
     // An arm that replies nothing answers no call: it is waited on as its message's reply would be.
     if (re === undefined) return new Promise(() => {});
     if (!Array.isArray(re)) {
@@ -380,8 +407,17 @@ ${answeringReads(`    if (${condition}) {${code}
 
   // A silent direct call: run up to its first wait, then the caller goes on. What it does after,
   // and its fault, don't reach the caller (the host is told of a fault, as of any arm's).
-  #_directSilent(ans, arm, op, scope, named = false, tags = undefined) {
-    this.#_direct(ans, arm, op, scope, named, tags).catch(() => {});
+  #_directSilentAs(ans, arm, op, scope, named = false, tags = undefined) {
+    this.#_directAs(ans, arm, op, scope, named, tags).catch(() => {});
+  }
+
+  // The same, made where no subscription is answered (answeringReads and plainReads give the
+  // others theirs).
+  #_direct(arm, op, scope, named = false, tags = undefined) {
+    return this.#_directAs(null, arm, op, scope, named, tags);
+  }
+  #_directSilent(arm, op, scope, named = false, tags = undefined) {
+    this.#_directSilentAs(null, arm, op, scope, named, tags);
   }
 
 ${arms}`;
@@ -441,8 +477,8 @@ function genFnMethod(ctx, { name, params, body: rawBody, once }, stateNames = []
 const answeringReads = (code) => code
   .replaceAll('this.#send(', 'this.#_read(_bv_ans, ')
   .replaceAll('this.#selfSend(', 'this.#_selfRead(_bv_ans, ')
-  .replaceAll('this.#_direct(null, ', 'this.#_direct(_bv_ans, ')
-  .replaceAll('this.#_directSilent(null, ', 'this.#_directSilent(_bv_ans, ')
+  .replaceAll('this.#_direct(', 'this.#_directAs(_bv_ans, ')
+  .replaceAll('this.#_directSilent(', 'this.#_directSilentAs(_bv_ans, ')
   .replaceAll('this.#childSend(', 'this.#_childRead(_bv_ans, ');
 
 // An actor no `new` builds: the file, or a singleton (a class block's included).
@@ -807,6 +843,7 @@ function genClass(ctx, actor, exportKw, remotes = null) {
   ctx.instanceAt = !!actor.name && !!ctx.readsOuter;
   ctx.currentActor = actor;
   ctx.lambdaHandlers = [];
+  ctx.armsHeld = new Set();
   ctx.lambdaVarNames = new Set();
   ctx.lambdaCaptureFields = [];
 
@@ -955,8 +992,15 @@ function genClass(ctx, actor, exportKw, remotes = null) {
   // A direct call (src/direct_calls.js) runs its function's arm in a method of its own
   // (\`#_arm_<name>\`, directArms): each function a call reaches so is named here as its call is made.
   const directTargets = new Set();
-  ctx.directArm = (name) => { directTargets.add(name); return `_arm_${methodNameFor(name)}`; };
-  ctx.silentFns = silentFnNames;
+  // The arm a direct call runs, by the tree's `direct.arm`: an own function's, or a lambda's
+  // registered as an arm. A lambda js holds as a closure (one that reads an outer cell) has none,
+  // and its call is already to the closure: null.
+  const ownArms = new Set(allDispatchFns.map(h => wireLabel(h.name)));
+  ctx.directArm = (arm) => {
+    if (!ownArms.has(arm) && !ctx.armsHeld.has(arm)) return null;
+    directTargets.add(arm);
+    return directArmName(arm);
+  };
   const publicFnPairs = allDispatchFns.map(h => [h, genPublicFn(ctx, h, stateNames)]);
   const publicFnParts = publicFnPairs.map(([, part]) => part).filter(Boolean);
 
@@ -1146,7 +1190,7 @@ function genClass(ctx, actor, exportKw, remotes = null) {
     } else {
       condition = `opName === "${dispatchKey}"`;
     }
-    lambdaParts.push({ condition, code: block });
+    lambdaParts.push({ condition, code: block, key: dispatchKey });
     if (silentLambda) silentFnNames.add(dispatchKey);
   }
 
@@ -1308,7 +1352,7 @@ function genClass(ctx, actor, exportKw, remotes = null) {
   if (hasDeferred) allInitLines.push(`    await Promise.all(this.#_joins);`);
   // A class block that extends another registers with it before its own block runs.
   const ext = blockExtension(ctx, actor);
-  const directSection = directArms(ctx, { actor, ext, directTargets, publicFnPairs, objectLine, tyDecl, usesObject, usesTypeMatching, hasLambdas });
+  const directSection = directArms(ctx, { actor, ext, directTargets, publicFnPairs, lambdaParts, armsJs, capSitesJs, objectLine, tyDecl, usesObject, usesTypeMatching, hasLambdas });
   // The file's side of instance layers: its classes' handshakes, and its layers.
   const homeExt = !actor.name ? homeExtension(ctx) : null;
   if (homeExt?.initLines.length) allInitLines.unshift(...homeExt.initLines);

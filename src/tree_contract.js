@@ -64,6 +64,9 @@ export const CONTRACT = {
   // function: what each arg given to a param of Anything or a union is held as (`argHeld`).
   // A call of the actor's own code whose target is fixed (`direct`, src/direct_calls.js): the arm
   // that answers it, and what the callee needs of the call.
+  // A direct mark's arm (\`direct.arm\`): an own function's wire label, or a lambda's path (\`g:@0\`),
+  // the arm a target runs for the call.
+  Direct: { arm: 'functions/direct_calls.front.test.js' },
   FunctionCallExpr: { direct: 'functions/direct_calls.front.test.js', replyShape: 'functions/call_replies.front.test.js', replyOrSelf: 'functions/call_replies.front.test.js', to: 'functions/call_to.front.test.js', op: 'functions/call_to.front.test.js', argTags: 'values/slot_tags.front.test.js' , heldTag: 'values/slot_tags.front.test.js', argHeld: 'values/slot_tags.front.test.js' },
   // A member call's and a member read's reply, read as its type's tag where it's one type (\`replyAs\`).
   DotCallExpr: { to: 'functions/call_to.front.test.js', op: 'functions/call_to.front.test.js', replyAs: 'values/slot_tags.front.test.js' },

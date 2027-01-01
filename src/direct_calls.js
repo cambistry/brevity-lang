@@ -9,7 +9,8 @@
 //           `{ arm, scope?, captures?, silent? }`, the arm that answers it (the function's op, a
 //           lambda's row of `ast.arms`), and what the callee needs of the call: the calling scope,
 //           which it reads as `(:fr)` (decision 2); its captures; and whether the call is silent,
-//           run up to its first wait with the caller going on (decision 3).
+//           run up to its first wait with the caller going on (decision 3): written so, or to a
+//           function that replies nothing.
 //   mayWait on every function, declared or a value: whether it may wait (decision 1). It may when
 //           its code sends a message (a node with a `to` no direct mark covers, a subscription, a
 //           set on another actor) other than a silent one, or calls directly, not silently, a
@@ -40,6 +41,11 @@ const LIST_FNS = new Set(['OverExpr', 'ReduceExpr', 'SortByExpr']);
 const neverInherited = (name) => typeof name === 'string' && name.startsWith('#');
 // A call not waited on: a silent function's (`fire...`), or one launched.
 const isSilent = (call) => call.launched === true || (call.type === 'FunctionCallExpr' ? call.callee?.name : call.method)?.endsWith?.('.') === true;
+// A function that replies nothing: a silent one (`f. = …`), a body ending in `.` with no reply, or a
+// lambda typed `-> .`. Its caller goes on at its first wait, as after a silent call.
+const repliesNothing = (fn) => (fn.type === 'FunctionDecl'
+  ? fn.name.endsWith('.') || (fn.body.some(s => s.type === 'SilentTerminator') && !fn.body.some(s => s.type === 'Reply' || s.type === 'ImplicitReturn'))
+  : fn.returnType === '.');
 // A message its sender waits on: not a silent call, nor a set not written to wait.
 const waitedOn = (n) => (n.type === 'FunctionCallExpr' || n.type === 'DotCallExpr' ? !isSilent(n) : !(SETS.has(n.type) && !n.waits));
 
@@ -75,6 +81,7 @@ export function markDirectCalls(ast) {
   };
   const armOf = (fn) => (fn.type === 'FunctionDecl' ? wireLabel(fn.name) : rowOf.get(fn.at).op);
   const mark = (node, fn, silent) => {
+    silent = silent || repliesNothing(fn);
     node.direct = {
       arm: armOf(fn),
       ...(fn.requestFields?.length && { scope: true }),

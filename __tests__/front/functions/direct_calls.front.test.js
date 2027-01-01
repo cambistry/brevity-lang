@@ -90,6 +90,26 @@ describe("the calls of an actor's own code that go direct", () => {
   });
 });
 
+describe('a call to a lambda that replies nothing', () => {
+  const source = `
+    last *Integer = 0
+    @go! = (xs List[Integer]) -> {
+      apply! = (x Integer) -> last <- x .
+      apply!(2)
+      over(xs) (x Integer) -> last <- x .
+      return last
+    }
+  `;
+  const tree = compileTree(source, { direct: true });
+
+  it('is silent, as one written so is: the caller goes on at its first wait', () => {
+    expect(callsIn(functionIn(tree, '@go!').body)).toEqual([
+      'apply!() to value apply! or self, args tagged "Integer", direct to go!:apply!, silent',
+      'over unused, each call\'s args tagged "Integer", direct to go!:@0, silent',
+    ]);
+  });
+});
+
 describe('the calls that stay messages', () => {
   const tree = compileTree(`
     Box = (n Integer) -> *{

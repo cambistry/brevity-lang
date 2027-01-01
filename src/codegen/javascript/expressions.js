@@ -189,12 +189,13 @@ function genOwnCallReply(ctx, expr) {
   // A base layer's (`base::h()`) goes to it, `to.owner`; an inherited one's to the layer that
   // answers it (the actor's `forwards`, blockExtension).
   if (ctx.inBlock) return `await this.#_ctxSend(_ctx, ${op}, ${isBaseCall(expr)}, ${JSON.stringify(layerOf(ctx.currentActor, expr) ?? null)}, ${tags})`;
-  // A direct call (src/direct_calls.js) runs its function's arm here; a silent one, or one to a
-  // function that replies nothing, goes on without waiting for it, as its message would.
-  if (expr.direct && ctx.directArm) {
-    const args = `this.#${ctx.directArm(name)}, ${op}, ${selfScope(ctx, expr)}, ${expr.args.at(-1)?.type === 'NamedArgsBag'}, ${tags}`;
-    if (expr.direct.silent || ctx.silentFns?.has(name)) return `await this.#_directSilent(null, ${args})`;
-    return `await this.#_direct(null, ${args})`;
+  // A direct call (src/direct_calls.js) runs its function's arm here; a silent one (`direct.silent`:
+  // written so, or to a function that replies nothing) goes on without waiting, as its message would.
+  const directArm = expr.direct && ctx.directArm ? ctx.directArm(expr.direct.arm) : null;
+  if (directArm) {
+    const args = `this.#${directArm}, ${op}, ${selfScope(ctx, expr)}, ${expr.args.at(-1)?.type === 'NamedArgsBag'}, ${tags}`;
+    if (expr.direct.silent) return `await this.#_directSilent(${args})`;
+    return `await this.#_direct(${args})`;
   }
   return `await this.#selfSend(${op}, ${selfScope(ctx, expr)}, ${expr.args.at(-1)?.type === 'NamedArgsBag'}, ${tags})`;
 }
@@ -363,6 +364,7 @@ export function genLambdaArgLabel(ctx, funcNode) {
       ctx.lambdaCaptureFields.push(fieldName);
     }
     ctx.lambdaHandlers.push({ name: lambdaName, selector, fn: funcNode, captures });
+    ctx.armsHeld.add(selector);
   }
   const labelValue = lambdaValue(funcNode);
   // If there are captures, emit an IIFE that stores them and returns the label.
@@ -405,9 +407,13 @@ export function restoreCaptures(ctx, name) {
 // one value (\`replyShape\`) is read as it comes; any other is unpacked. A closure takes an
 // Tuple of its args, so it's given one.
 // \`unused\`: an \`over\` standing as a statement (src/validate.js), whose function's replies none reads.
-export function genLambdaAwareFnArg(ctx, fnExpr, unused = false) {
+// \`direct\`: the List function's mark (src/direct_calls.js), its callee called by the arm it names.
+export function genLambdaAwareFnArg(ctx, fnExpr, unused = false, direct = undefined) {
   const send = (to, shape) => {
-    const reply = `await this.#selfSend([_bvA, ${to}], undefined, false)`;
+    const arm = direct && ctx.directArm ? ctx.directArm(direct.arm) : null;
+    const reply = arm
+      ? `await this.#${direct.silent ? '_directSilent' : '_direct'}(this.#${arm}, [_bvA, ${to}], undefined, false)`
+      : `await this.#selfSend([_bvA, ${to}], undefined, false)`;
     if (unused) return `(async (..._bvA) => { ${reply}; return null; })`;
     return `(async (..._bvA) => ${shape?.pos === 1 && shape.named.length === 0 ? `(${reply})[0]` : `BvObject.one(BvObject.pack(${reply}), '_')`})`;
   };
@@ -483,6 +489,8 @@ const ONCE_WRAPPING = new Set();
 export const plainReads = (code) => code
   .replaceAll('this.#send(', 'this.#_read(null, ')
   .replaceAll('this.#selfSend(', 'this.#_selfRead(null, ')
+  .replaceAll('this.#_direct(', 'this.#_directAs(null, ')
+  .replaceAll('this.#_directSilent(', 'this.#_directSilentAs(null, ')
   .replaceAll('this.#childSend(', 'this.#_childRead(null, ');
 
 export function genExpr(ctx, expr) {
@@ -809,15 +817,15 @@ export function genExpr(ctx, expr) {
   // The list a List function walks: a call's is its reply's one value, a list in its wire form.
   const listOf = (e) => (CALL_LIKE.has(e.type) ? `_bvWireList(${jsOne(ctx, e, '_')}, 'List', true)` : genExpr(ctx, e));
   if (expr.type === 'OverExpr') {
-    const fnCode = genLambdaAwareFnArg(ctx, expr.fn, expr.unused);
+    const fnCode = genLambdaAwareFnArg(ctx, expr.fn, expr.unused, expr.direct);
     return `await _List.mapAsync(${listOf(expr.collection)}, ${fnCode}${takesIndex(expr) ? ', true' : ''})`;
   }
   if (expr.type === 'SortByExpr') {
-    return `await _List.sortByAsync(${listOf(expr.list)}, ${genLambdaAwareFnArg(ctx, expr.fn)}, ${expr.byKey})`;
+    return `await _List.sortByAsync(${listOf(expr.list)}, ${genLambdaAwareFnArg(ctx, expr.fn, false, expr.direct)}, ${expr.byKey})`;
   }
   if (expr.type === 'ReduceExpr') {
     const init = expr.initial ? genExpr(ctx, expr.initial) : 'undefined';
-    const fnCode = genLambdaAwareFnArg(ctx, expr.fn);
+    const fnCode = genLambdaAwareFnArg(ctx, expr.fn, false, expr.direct);
     return `await _List.foldAsync(${listOf(expr.collection)}, ${init}, ${fnCode}${takesIndex(expr) ? ', true' : ''})`;
   }
   if (expr.type === 'BinaryExpr') {
@@ -1145,7 +1153,13 @@ export function genExpr(ctx, expr) {
       // Its captures written back after its args are made, as it goes (restoreCaptures).
       const scope = `(${restoreCaptures(ctx, calleeName)}${selfScope(ctx, expr)})`;
       const tags = expr.args.length === 0 ? 'undefined' : genCallTags(ctx, expr);
-      return `(typeof ${calleeExpr} === 'string' ? BvObject.pack(await this.#selfSend(${op}, ${scope}, ${expr.args.at(-1)?.type === 'NamedArgsBag'}, ${tags})) : await (${calleeExpr})(${closurePayload}))`;
+      const named = expr.args.at(-1)?.type === 'NamedArgsBag';
+      // A lambda the tree marks direct (src/direct_calls.js) is called by its arm.
+      const arm = expr.direct && ctx.directArm ? ctx.directArm(expr.direct.arm) : null;
+      const sent = arm
+        ? `this.#${expr.direct.silent ? '_directSilent' : '_direct'}(this.#${arm}, ${op}, ${scope}, ${named}, ${tags})`
+        : `this.#selfSend(${op}, ${scope}, ${named}, ${tags})`;
+      return `(typeof ${calleeExpr} === 'string' ? BvObject.pack(await ${sent}) : await (${calleeExpr})(${closurePayload}))`;
     }
     const hasRefArg = expr.args.some(a => a.type === 'RefArg') ||
       expr.args.some(a => a.type === 'NamedArgsBag' && Object.values(a.fields).some(v => v.type === 'RefArg'));
