@@ -8,5 +8,6 @@ rust-doesn-t-read-a-function-value-s-own-type
 an-actor-literal-is-a-value-anywhere
 js-calls-a-lambda-directly
 rust-calls-a-direct-call-directly
+fix-an-empty-text-pattern-fails-on-erlang
 erlang-calls-a-direct-call-directly
 direct-calls-are-on-by-default
