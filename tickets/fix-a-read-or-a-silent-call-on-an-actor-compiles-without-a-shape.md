@@ -185,3 +185,47 @@ A fixup of this child's commit on `t/a-send-is-checked-against-its-shape` (1ede0
 | `R(Box()).p()`, `R(a).p()` (`a Actor`), `keep(R(Box()))`, `Q(Box())` reading `inner.k` | refused | | | |
 | `W(Box()).w()`, `w = W(Box())`, Box answering `who` | compile | | | |
 | front `types/a_send_needs_a_shape` (13), runtime (32 across 4 targets) | pass | | | |
+
+## Sent back from review (2026-12-31, second)
+
+Reviewed at 1ede0dfc2. The send-back's cases are right on every target (`viaShape`, `viaParam`, a handler's
+`(a Actor)` param, `inClass`, a lambda in a class's function, a coerced writer then a read), and the `*`
+param check holds (chained, in a class's function and a lambda, `R(a)` of an `Actor`, a read through the
+param; `W(Box()).w()` replies `b` everywhere). The read isn't its call everywhere: on rust, as an operand
+or interpolated, with the shape alone in its file.
+
+```brevity
+@Box = (n Integer) -> *{
+  @count *Integer = 3
+}
+pass = (x Anything) -> x
+@operand = {
+  x = pass(@Box(5)) as { count () -> (Integer) }
+  return x.count * 10
+}
+@interp = {
+  x = pass(@Box(5)) as { count () -> (Integer) }
+  return "n=#{x.count}"
+}
+```
+
+```
+→ { id: '1', op: 'operand', fr: 'c' }
+js, erlang  ← { id: '1', re: 30, ty: 'Integer', to: 'c' }
+rust        ← { id: '1', re: 0, ty: 'Integer', to: 'c' }              (main the same)
+→ { id: '2', op: 'interp', fr: 'c' }
+js, erlang  ← { id: '2', re: 'n=3', ty: 'Text', to: 'c' }
+rust        ← { id: '2', re: 'n=[3]', ty: 'Text', to: 'c' }           (main the same)
+```
+
+Written as a call, `x.count() * 10`, rust replies 30. Rust's code for the read is a member read on an
+instance, `self.child_box__pub_dispatch_at(bv_inst_id(&x__1), "count", &json!({}), "", "__parent")`, its
+packed reply read as a number; for the call, the same dispatch through `bv_call_in` and
+`bv_as(…, "Integer")`. In a file holding the other probed shapes too, the same read replied 30 and `n=3`:
+whether it's lowered hangs on what else is in the file.
+
+Before readying again (a fixup of this child's commit on `t/a-send-is-checked-against-its-shape`):
+1. A coerced read is its op's call wherever it stands, an operand and an interpolation included: rust
+   replies 30 and `n=3` for the shapes above, each alone in its file, as js and erlang do.
+2. Why it's lowered in one file and not the other found, and made one rule.
+3. `operand` and `interp` in `types/a_send_needs_a_shape`, every target.
