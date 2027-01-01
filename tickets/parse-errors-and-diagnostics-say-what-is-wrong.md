@@ -1,7 +1,7 @@
 ---
 created: 2026-12-29
 children: a-grouped-value-replied-with-an-operator-after-it-doesn-t-parse, a-bare-method-on-a-text-local-and-prepend-in-an-expression-give-internal-errors
-branch: t/parse-errors-and-diagnostics-say-what-is-wrong
+commit: https://github.com/cambistry/brevity-lang/commit/97d2f6a86c9af05378cf7493e7d17b80e4e4f0f2
 ---
 # Parse errors and diagnostics should say what is wrong
 
