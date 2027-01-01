@@ -70,7 +70,6 @@ private-types
 blob-text-grapheme-coercion-and-comparison
 repeat
 how-do-libraries-work-such-as-for-array-map
-optimize-and-or-inline-local-self-call-messages
 release-expired-dom-rep-actors-reference-counting-gc
 docs-on-github
 represent-negated-self-as-clauses-in-service-document
