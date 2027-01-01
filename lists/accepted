@@ -20,3 +20,4 @@ parking-a-resumed-ticket-can-t-push-its-rebased-branch
 fix-a-station-s-name-changes-with-the-network
 a-dynamic-value-is-read-by-its-slot-s-type
 merge-trouble-isn-t-blocked
+a-bare-method-on-a-text-local-and-prepend-in-an-expression-give-internal-errors
