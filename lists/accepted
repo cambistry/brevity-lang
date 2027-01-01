@@ -7,7 +7,6 @@ a-body-s-cell-written-by-a-function-it-passes-fails-in-two-places
 a-subscription-to-a-local-closure-is-not-replayed-when-a-cell-it-reads-changes
 a-tuple-bound-to-a-union-name-is-refused-only-as-it-runs
 js-text-of-an-integer-compiles-and-throws-at-runtime
-a-grouped-value-replied-with-an-operator-after-it-doesn-t-parse
 fix-a-coercion-s-interface-is-read-by-another-syntax-at-file-and-class-level
 a-grant-reaches-a-callee-known-by-value-or-by-its-document
 a-term-field-typed-a-list-of-a-shape-compiles

@@ -1,5 +1,6 @@
 ---
 created: 2026-12-07
+commit: https://github.com/cambistry/brevity-lang/commit/97d2f6a86c9af05378cf7493e7d17b80e4e4f0f2
 ---
 # Fix: a grouped value replied with an operator after it doesn't parse
 
