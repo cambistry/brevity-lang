@@ -1,6 +1,7 @@
 ---
 created: 2026-05-12
 children: a-direct-call-keeps-what-a-message-means, the-lowered-tree-marks-each-direct-call, own-function-calls-are-direct, js-calls-a-lambda-directly, rust-calls-a-direct-call-directly, erlang-calls-a-direct-call-directly, direct-calls-are-on-by-default
+assigned: Chriss-Mac-mini
 ---
 # Epic: an actor's calls of its own code should be direct, with every message's meaning kept
 
