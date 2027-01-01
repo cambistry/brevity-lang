@@ -1,6 +1,5 @@
 ---
 created: 2027-01-01
-blocked: design
 ---
 # Type forms should take the `=` prefix, and a tuple of slots' types be headed `"="`
 
