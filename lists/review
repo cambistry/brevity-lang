@@ -1,4 +1,3 @@
-the-ticket-scripts-do-what-work-md-says
 parse-errors-and-diagnostics-say-what-is-wrong
 a-literal-arg-to-an-overloaded-function-picks-its-clause-differently-per-target
 a-bare-method-on-a-text-local-and-prepend-in-an-expression-give-internal-errors
