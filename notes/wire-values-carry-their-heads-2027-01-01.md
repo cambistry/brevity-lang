@@ -15,7 +15,7 @@ Supersedes:
 - `wire-addresses-and-tags-2026-12-27.md`, "Tagging a mixed tuple": a reference's head settles it.
 
 Not in this pass: chains, the empty op (construction stays `{ "$new": … }`), the clause-list service doc
-(`=a`, `=def`), reserved-op prefixes (`%` and `$`), literal types and enums.
+of `=a` and `=def`, reserved-op prefixes (`%` and `$`), literal types and enums.
 
 ## The rule (the user)
 
@@ -120,10 +120,46 @@ one slot collapses, none is `[]`.
 `re: ["Integer"]` is `re: "Integer"`. A tuple of slots' types is never a head: only a type is, and a tuple
 value's head is `"="` alone.
 
+### The service document writes each op as its `=f` (the user)
+
+An op's clauses are its function type: one `=f` form, its profiles as operands, in order, tried in order
+(the overload rule). The document and a function value's head share the form.
+
+```
+"public": { "$new": ["=f", { "args": "Integer", "re": ":C", "writes": false }],
+            "go": ["=f", { "args": "Text", "re": "Text", "writes": false }, { "re": [], "writes": true }] }
+```
+
+A term's definition is its slots' types, as a tuple: `":Widget": ["=", "Text", "Text"]`, `":P": "Integer"`.
+
+## Later: the empty op and chains (the user)
+
+Not in this pass; recorded for the one that takes them. At the top of `op`:
+
+| `op` | Meaning |
+|---|---|
+| `""` | the empty op, no args: its name is the empty one, as `"go"` is op `go` with none |
+| `["=", …args]` | the empty op with args: the "type" of a raw actor payload |
+| `["=ops", …steps]` | a chain, each step by this same rule (leaning) |
+
+```
+op: ["=ops", "", { "inc!": 5 }, ["=", 1, 2]]
+```
+
+- **A chain is headed `"=ops"`** (the user; leaning): every array at the top of `op` is then headed, as
+  everywhere, with no exception for a chain. An array there headed by anything else is malformed. A
+  chain may start with any step, `""` and `["=", …]` included; a one-step chain is redundant, and legal.
+- **Set aside: a headless chain,** `["", "val", ["=", 1, 2]]`, any array not led by `"="`. It parses, but only
+  by a rule of its own, that a chain never leads with `"="` (`["=", "", { "inc!": 5 }, …]` is the empty op with
+  three args), and its first element is a step, where everywhere else it's a head.
+- **A step keeps a one-slot payload's brackets** (`["=", x]`), as the top of `op` does: a bare string or
+  one-key object there is an op, so the collapse of value position doesn't reach it.
+- Against `wire-payloads-and-the-literal-head-2026-12-31.md`: `""` takes the place of its `[]` as the empty
+  op with no args, and `"=ops"` heads what it left headless.
+
 ## Open
 
 1. **A literal type.** In `wire-payloads-and-the-literal-head-2026-12-31.md`, `["=", "done"]` was the type
    whose one value is `"done"`, and the light enum `["=or", ["=", "done"], ["=", "closed"]]`. Under this
    note that is a one-slot tuple, malformed; a literal type is a type, and needs a form of its own.
-2. **A service document's overload list** (`$new: [{ args, re, writes }, …]`, a list of `=f` profiles): its
-   form under "brackets are a type frame", `=or` of the profiles or a form of its own.
+2. **`[]` at the top of `op`** once `""` is the empty op with no args: the same call, or malformed.
