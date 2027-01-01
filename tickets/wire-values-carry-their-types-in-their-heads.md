@@ -1,6 +1,7 @@
 ---
 created: 2027-01-01
 children: the-type-forms-take-the-equals-prefix, the-front-end-gives-each-value-its-wire-head, the-tests-and-fixtures-write-heads-not-ty, js-writes-and-reads-a-value-s-head, erlang-writes-and-reads-a-value-s-head, rust-writes-and-reads-a-value-s-head
+assigned: christohersmbp3
 ---
 # Wire values should carry their types in their heads, with no `ty`
 
