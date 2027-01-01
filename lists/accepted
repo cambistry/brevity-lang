@@ -15,3 +15,4 @@ a-destructure-of-an-optional-shape-field-drops-the-reply-s-ty
 a-local-named-function-s-type-settles-its-writes
 an-element-bound-as-element-is-refused
 a-dynamic-value-is-read-by-its-slot-s-type
+fix-a-map-s-put-copies-the-whole-map
