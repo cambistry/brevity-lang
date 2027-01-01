@@ -203,7 +203,7 @@ describe('an unclaimed dependency — requires a document', () => {
       use Thing = "./thing"
 
       @go = () -> 1
-    `)).toThrow(/has no type/);
+    `)).toThrow("'./thing' (bound as 'Thing') has no type — declare its interface with 'use … as { … }', or supply its document via options.remotes");
   });
 
   it('with construction, throws without options.remotes', () => {
@@ -214,6 +214,15 @@ describe('an unclaimed dependency — requires a document', () => {
 
       @go. = { t.ping... }
     `)).toThrow(/has no type/);
+  });
+});
+
+// A type written by a dependency's name (\`Foo::Bar\`) names one brought in by \`use\`.
+describe('a type by a name no use binds', () => {
+  it('is refused', () => {
+    expect(() => compileTree(`
+      x Foo::Bar = 1
+    `)).toThrow("'Foo' in 'Foo::Bar' isn't a 'use' name");
   });
 });
 

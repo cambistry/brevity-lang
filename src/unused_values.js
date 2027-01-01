@@ -27,7 +27,7 @@ export function effectFree(e) {
   }
 }
 
-const lineOf = (node) => {
+export const lineOf = (node) => {
   if (!node || typeof node !== 'object') return undefined;
   if (node.loc?.line !== undefined) return node.loc.line;
   for (const [k, v] of Object.entries(node)) if (k !== 'loc' && v && typeof v === 'object') { const l = lineOf(v); if (l !== undefined) return l; }
@@ -70,7 +70,7 @@ const textOf = (e) => {
 };
 
 // How the error names the value: its text, where it is short.
-const shown = (e) => {
+export const shown = (e) => {
   if (e.type === 'Function') return "'{ … }', a function,";
   if (e.type === 'FnRef') return `'&${e.name}', a function,`;
   const t = textOf(e);

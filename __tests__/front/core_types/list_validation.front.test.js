@@ -31,6 +31,56 @@ describe('a method call on a value of a built-in type', () => {
   });
 });
 
+// A field read of a value without that field names it, as a call of a method it hasn't does,
+// wherever the read stands, before any 'needs a type': a scalar has no fields.
+describe('a field read on a value of a built-in type', () => {
+  it('a Text has no field', () => {
+    expect(() => compileTree(`
+      @go = {
+        t Text = "hello"
+        result Text = t.upper
+        return :result
+      }
+    `)).toThrow("'t.upper': a Text has no field 'upper' (line 4)");
+  });
+
+  it('as a reply', () => {
+    expect(() => compileTree(`
+      @go = {
+        t Text = "hello"
+        return t.upper
+      }
+    `)).toThrow("'t.upper': a Text has no field 'upper' (line 4)");
+  });
+
+  it('read through, in an untyped bind', () => {
+    expect(() => compileTree(`
+      @go = {
+        t Text = "hello"
+        r = t.upper.lower
+        return r
+      }
+    `)).toThrow("'t.upper': a Text has no field 'upper' (line 4)");
+  });
+
+  it('as an arg', () => {
+    expect(() => compileTree(`
+      @go = (n Integer) -> {
+        return Text.size(n.digits)
+      }
+    `)).toThrow("'n.digits': an Integer has no field 'digits' (line 3)");
+  });
+
+  it('of a field\'s value', () => {
+    expect(() => compileTree(`
+      term P(a: Integer)
+      @go = (p P) -> {
+        return p.a.b
+      }
+    `)).toThrow("'(…).b': an Integer has no field 'b' (line 4)");
+  });
+});
+
 // A List's element is one value (notes/tuple-is-the-supertype-of-terms-2026-12-19.md): values
 // written together, or a function's several, aren't one; a term is.
 describe('a List of tuples', () => {

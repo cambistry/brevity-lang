@@ -24,11 +24,15 @@ import { sortsByKey } from './list_methods.js';
 import { claimedAs, typeByRules, joinedType, joinBranchTypes, withoutNull, nullableElement, mapLiteralType, bodyValue, bodyTail, isSilentFn, fallsThroughLoneIf, fallsOutOfIf, endsSilent } from './type_infer.js';
 import { returnsOnlySelf } from './chains.js';
 import { assignable } from './assignable.js';
+import { lineOf } from './unused_values.js';
 import {
   intern, fnOf, isFn, fnSignature, fnSignatures, isShape, isNamedEntries, ownNames, ownPath, isInstance, isList, listElement,
   genericOf, members, replyUnionOf, isUnion, show, isRun, runType, hasRun, slotAt, slotOf,
   optionalOf,
 } from './type_enc.js';
+
+// The types with no fields: a read of one of theirs is refused (field).
+const FIELDLESS = new Set(['Integer', 'Text', 'Boolean', 'Float', 'Decimal', 'Blob']);
 
 
 // The statements a body holds; any other node a walk meets is a value.
@@ -644,7 +648,7 @@ class Typer {
     if (e.type === 'IfExpr' && !statement) refuseSilentBranch(e);
     const ty = this.exprTy(e, ctx);
     set(e, 'ty', ty);
-    if (ty === undefined && !statement) this.untyped.set(e, { type: e.type, line: e.loc?.line });
+    if (ty === undefined && !statement) this.untyped.set(e, { type: e.type, line: e.loc?.line, node: e });
     else this.untyped.delete(e);
     return ty;
   }
@@ -1365,7 +1369,16 @@ class Typer {
       const ts = members(t).map(m => this.fieldTy(m, e.property));
       return ts.some(x => x === undefined) ? undefined : collapse(joinReplies(ts.map(x => intern([x]))));
     }
-    return this.fieldTy(t, e.property);
+    const ty = this.fieldTy(t, e.property);
+    // A field of a scalar, refused where it's read, whatever holds it: a scalar has none. (A term's
+    // undeclared field is refused saying what the term has, src/validate.js.)
+    if (ty === undefined && members(t).every(m => FIELDLESS.has(m))) {
+      const shown = show(t);
+      const of = e.object.type === 'Identifier' || e.object.type === 'RefRead' ? e.object.name : '(…)';
+      const line = lineOf(e);
+      throw new Error(`'${of}.${e.property}': ${/^[AEIOU]/.test(shown) ? 'an' : 'a'} ${shown} has no field '${e.property}'${line !== undefined ? ` (line ${line})` : ''}`);
+    }
+    return ty;
   }
 
   // A field of a value of type `t`: a term's, a tuple's, an instance's published param or cell,

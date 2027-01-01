@@ -125,7 +125,7 @@ export function lowerPublicClassCalls(ast, remotesParsed, factoryDecls, dependen
       const member = tokens[1];
       const written = `${alias}::${member}`;
       const dep = depNamed(alias);
-      if (!dep) throw new Error(`'${alias}' in '${written}' isn't in the header`);
+      if (!dep) throw new Error(`'${alias}' in '${written}' isn't a 'use' name`);
       const doc = remotesParsed[alias];
       if (!doc) continue;
       if (doc.__types?.[member]) {

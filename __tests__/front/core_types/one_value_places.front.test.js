@@ -77,7 +77,7 @@ describe('several values bound to a bind of one — compile errors', () => {
     expect(() => compileTree(`
       c *Anything = (1, 2, 3)
       @tuple = { return v: c }
-    `)).toThrow("The tuple written for 'c' is 3 values, and a bind takes one. Take them apart: 'a, b, c = …', or hold them: '...c = …'");
+    `)).toThrow("The tuple written for 'c' is 3 values, and a bind takes one (line 2). Take them apart: 'a, b, c = …', or hold them: '...c = …'");
   });
 
   it("a call's, by the same message", () => {

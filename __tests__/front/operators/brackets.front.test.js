@@ -7,6 +7,15 @@ describe('[] — compile errors', () => {
     `)).toThrow("'n[…]': Integer has no '[]'");
   });
 
+  it('a scalar has no [], whatever indexes it', () => {
+    expect(() => compileTree(`
+      @f = { t Text = "a"; x Text = t[0]; return x }
+    `)).toThrow("'t[…]': Text has no '[]' (line 2)");
+    expect(() => compileTree(`
+      @f = (b Boolean) -> { x Integer = b[0]; return x }
+    `)).toThrow("'b[…]': Boolean has no '[]' (line 2)");
+  });
+
   it('a type with no []', () => {
     expect(() => compileTree(`
       term Item(n: Integer)

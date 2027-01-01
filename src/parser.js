@@ -370,6 +370,19 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     if (line !== undefined) Object.defineProperty(node, 'loc', { value: { line }, configurable: true, enumerable: false, writable: true });
     return node;
   };
+  // A cell's declaration keeps its name's line (\`h *T = …\`), not its value's last: the nearest
+  // token of its name that starts a line.
+  AST.refDecl = (name, ...rest) => {
+    const node = ASTNodes.refDecl(name, ...rest);
+    if (tokens !== fileTokens) return node;
+    const bare = String(name).replace(/^[@#]/, '');
+    for (let i = pos - 1; i >= 0; i--) {
+      const t = tokens[i];
+      const starts = i === 0 || ['NEWLINE', 'BLOCK_SEP', 'LBRACE', 'INDENT'].includes(tokens[i - 1]?.type) || tokens[i - 1]?.type === 'AT';
+      if (t.type === 'IDENT' && t.value === bare && starts) { if (t.line !== undefined) node.loc = { line: t.line }; break; }
+    }
+    return node;
+  };
   for (const k of ['identifier', 'refRead', 'fnRef', 'refArg', 'assign', 'functionDecl', 'setStatement', 'actorSetStatement', 'actorFieldSet', 'reply', 'returnNode', 'functionCallExpr', 'implicitReturn', 'exprStatement']) {
     AST[k] = located(ASTNodes[k]);
   }
@@ -8147,13 +8160,10 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     }
 
     // ── File-level constructor header — delimited ─────────────────────────
-    //   ( "/path": Alias ) -> *{ body }                  — service ref, fetched externally
-    //   ( "/path": Alias { iface } ) -> *{ body }        — service ref, inline interface
-    //   ( "/path": Alias (p: Type) -> *{ iface } ) -> *{ body } — inline manifest
-    //   ( name: Type ) -> *{ body }
+    //   ( name Type ) -> *{ body }   — its params; a dependency is a \`use\`
     if (isDelimitedClassStart()) {
       if (headerSeen) {
-        throw new Error(`Multiple constructor headers are not allowed — combine all dependencies into a single ( ... ) -> *{ ... } header`);
+        throw new Error(`A file has one header: its params, in a single '( params ) -> *{ body }'`);
       }
       headerSeen = true;
       fileKind = 'factory';

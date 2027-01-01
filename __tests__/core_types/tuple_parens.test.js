@@ -1,7 +1,8 @@
 import { expectBehavior, compileSource } from '../helpers.js';
 
 // Parens build a tuple wherever a value may stand (notes/tuple-is-a-form-2026-12-07.md): a comma
-// or a leading name inside them makes one; `(x)` is `x`. A name holding one is bound untyped, or
+// or a leading name inside them makes one; `(x)` is `x`. A reply's parens are its own only when
+// they close it: `(n + 1) * 2` replied groups. A name holding one is bound untyped, or
 // typed by a `term`: a shape types only a function's args and reply
 // (notes/a-tuple-shape-types-only-a-function-2026-12-16.md). A List's elements are values, never
 // tuples (notes/wire-op-args-bracketed-re-collapsed-2026-12-11.md).
@@ -39,6 +40,10 @@ describe('parens build a tuple', () => {
       g Integer = (n) * 2
       return g
     }
+    @groupedReply = (n Integer) -> (n + 1) * 2
+    @groupedReturn = (n Integer) -> {
+      return (n + 1) * 3
+    }
     @read = (n Integer) -> {
       ...o = (n, a: "x")
       ...p = (n, a: "y")
@@ -55,7 +60,7 @@ describe('parens build a tuple', () => {
     );
   });
 
-  it('in an if branch, a pipe, and (x) as x', async () => {
+  it('in an if branch, a pipe, and (x) as x, a reply\'s included', async () => {
     await expectBehavior(script,
       { input: { id: '4', op: { chosen: 4 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '4', re: false, ty: 'Boolean', to: 'c' } },
@@ -65,6 +70,10 @@ describe('parens build a tuple', () => {
       { output: { id: '7', re: 6, ty: 'Integer', to: 'c' } },
       { input: { id: '6', op: { grouped: 4 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '6', re: 8, ty: 'Integer', to: 'c' } },
+      { input: { id: '9', op: { groupedReply: 4 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '9', re: 10, ty: 'Integer', to: 'c' } },
+      { input: { id: '10', op: { groupedReturn: 4 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '10', re: 15, ty: 'Integer', to: 'c' } },
     );
   });
 

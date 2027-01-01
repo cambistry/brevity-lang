@@ -43,7 +43,8 @@ import { resolveSuperclassChain, PUBLIC_CLASS_SUFFIX } from './subclass.js';
 import { buildsBase } from './super_calls.js';
 import { lowerBareCalls, lowerBareMemberCalls, refuseFunctionAs } from './bare_calls.js';
 import { classEncIn, receiverClassesBy } from './receiver_classes.js';
-import { rejectUnusedValues } from './unused_values.js';
+import { rejectUnusedValues, lineOf } from './unused_values.js';
+import { rejectPrependValues } from './prepends.js';
 import { refuseUntypedEmptyLists } from './empty_lists.js';
 import { checkEmptyBlocks } from './empty_blocks.js';
 import { lowerRemoteCalls, resolveLoweredCall, receiverDoc, receiverLabel, remoteMember } from './wire.js';
@@ -1363,7 +1364,7 @@ function validateProgram(ast, options = {}) {
   for (const d of (ast.dependencies || [])) {
     if (d.path && !d.interface && !remotesParsed[d.name] && !coercedDeps.has(d.name)) {
       if (d.hidden) throw new Error(`'use(${JSON.stringify(d.path)})' has no type — claim one with 'as { … }', or supply its document via options.remotes`);
-      throw new Error(`'${d.path}' (bound as '${d.name}') has no type — declare one in the header, or supply its document via options.remotes`);
+      throw new Error(`'${d.path}' (bound as '${d.name}') has no type — declare its interface with 'use … as { … }', or supply its document via options.remotes`);
     }
   }
   lowerRemotePointerWrites(ast, remotesParsed, factoryDecls);
@@ -1744,6 +1745,8 @@ function validateProgram(ast, options = {}) {
   validateCrossModuleTypeRefs(ast, dependencyNames, remotesParsed);
   // ── Every name in type position is a type (src/type_names.js) ──────────
   resolveTypeNames(ast, remotesParsed);
+  // A prepend is a write, never a value: refused where one stands, before anything types it.
+  rejectPrependValues(ast);
   // ── Every value and binding typed (src/typing.js) ───────────────────────
   // An element's type first: its document's, what the calls that reply one take.
   markElementTypes(ast, remotesParsed);
@@ -2432,7 +2435,19 @@ function validateProgram(ast, options = {}) {
   }
   // A value no rule types (notes/typed-tree-one-typer-2026-12-12.md): after the checks, so a
   // check's own message comes first.
-  if (untyped) throw new Error(`No type for this ${untyped.type}${untyped.line ? ` (line ${untyped.line})` : ''}`);
+  if (untyped) {
+    const at = untyped.line ?? lineOf(untyped.node);
+    const line = at !== undefined ? ` (line ${at})` : '';
+    // A field read of a value that has none of that name (\`t.upper\` on a Text), as a call of a
+    // method it hasn't is refused (checkMethodCall).
+    const n = untyped.node;
+    if (n?.type === 'DotAccessExpr' && n.object?.ty !== undefined) {
+      const held = show(n.object.ty);
+      const of = n.object.type === 'Identifier' || n.object.type === 'RefRead' ? n.object.name : '(…)';
+      throw new Error(`'${of}.${n.property}': ${/^[AEIOU]/.test(held) ? 'an' : 'a'} ${held} has no field '${n.property}'${line}`);
+    }
+    throw new Error(`No type for this ${untyped.type}${line}`);
+  }
   // A taken-apart \`if\`'s branch of one value made a tuple of it before \`as\` is lowered, so a call
   // there is its one value as any tuple's slot's is. Marked again below, on the nodes lowered.
   markTupleIfs(ast);
@@ -6977,7 +6992,8 @@ function checkFunctionTypeClauses(ast, actorByName) {
   };
   // As a function's type is written: those it can do without bracketed (\`([Integer]) -> …\`).
   const showSlots = (slots) => `(${bracketOptional(slots.map(x => ({ named: x.name !== null, optional: isOptional(x.typeEnc), text: (x.name ? `${x.name}: ` : '') + (x.typeEnc === undefined ? 'Anything' : shown(optionalType(x.typeEnc))) })))})`;
-  const check = (name, typeEnc, fn) => {
+  const check = (name, typeEnc, fn, line) => {
+    const at = line !== undefined ? ` (line ${line})` : '';
     const sigs = fnSignatures(typeEnc);
     if (!Array.isArray(sigs) || !fn) return;
     // An overload in parens: each profile the type gives is taken by one of its clauses, as for
@@ -6986,13 +7002,13 @@ function checkFunctionTypeClauses(ast, actorByName) {
       if (sigs.every(sig => fn.clauses.some(c => fitsSig(c, sig)))) return;
       const restOf = (c) => ((c.params || []).some(p => p.rest) ? [{ name: null, typeEnc: '...Anything' }] : []);
       const profile = (c) => `${showSlots([...paramsOf(c), ...restOf(c)])} -> ${repliesOf(c).alternatives.map(showSlots).join(' | ') || '()'}`;
-      throw new Error(`'${name}' is declared ${shown(typeEnc)}, and no clause of this overload takes and gives that: ${fn.clauses.map(profile).join(', ')}`);
+      throw new Error(`'${name}' is declared ${shown(typeEnc)}, and no clause of this overload takes and gives that: ${fn.clauses.map(profile).join(', ')}${at}`);
     }
     if (!sigs.some(sig => fitsSig(fn, sig))) {
       const { alternatives } = repliesOf(fn);
       // A body's last value (\`{ 100 }\`) is no reply \`returnShapes\` finds: the typer's.
       const gives = alternatives.length ? alternatives.map(showSlots).join(' | ') : fnSignature(fn.ty)?.re ? replyShapes(fnSignature(fn.ty).re).map(sh => showSlots(slotsOf(sh))).join(' | ') : '()';
-      throw new Error(`'${name}' is declared ${shown(typeEnc)}, and this function is ${showSlots(paramsOf(fn))} -> ${gives}`);
+      throw new Error(`'${name}' is declared ${shown(typeEnc)}, and this function is ${showSlots(paramsOf(fn))} -> ${gives}${at}`);
     }
   };
   const visitBody = (list) => {
@@ -7002,32 +7018,33 @@ function checkFunctionTypeClauses(ast, actorByName) {
       if (!s || typeof s !== 'object') continue;
       if (undeclaredBind(s) && s.value?.type === 'Function') {
         if (s.value.emptyOverload && s.value.declaredTypeEnc !== undefined) declared.set(s.name, s.value.declaredTypeEnc);
-        else if (s.value.overloadMode === 'append' && declared.has(s.name)) check(s.name, declared.get(s.name), s.value);
+        else if (s.value.overloadMode === 'append' && declared.has(s.name)) check(s.name, declared.get(s.name), s.value, lineOf(s));
       }
       // A typed name's or cell's value.
-      if (declaredBind(s) || s.type === 'RefDecl') checkValue(s.name, typedTy(s), s.value);
+      if (declaredBind(s) || s.type === 'RefDecl') checkValue(s.name, typedTy(s), s.value, lineOf(s));
     }
   };
   // A function, or an overload in parens lifted to the actor (src/parser.js settleClauseCalls):
   // its clauses.
-  const checkValue = (name, typeEnc, value) => {
-    if (value?.type === 'Function') check(name, typeEnc, value);
+  const checkValue = (name, typeEnc, value, line) => {
+    const at = line !== undefined ? ` (line ${line})` : '';
+    if (value?.type === 'Function') check(name, typeEnc, value, line);
     else if (value?.type === 'FnRef' && /^__clauses\d+!?$/.test(value.name)) {
-      check(name, typeEnc, { clauseList: true, clauses: (actorOf.functions || []).filter(f => f.name === value.name) });
+      check(name, typeEnc, { clauseList: true, clauses: (actorOf.functions || []).filter(f => f.name === value.name) }, line);
     } else if (isFn(typeEnc) && value && value.type !== 'FnRef' && value.ty !== undefined && !isFn(value.ty) && !overload(value.ty) && !encMembers(value.ty).some(m => m === 'Function' || m === 'Anything')) {
       // A value no function: a call's reply (a bare name of a function that needs no args is its
       // call, \`g\`), a name of one.
-      throw new Error(`'${name}' is declared ${shown(typeEnc)}, and ${shownExpr(value) === '…' ? 'this value' : `'${shownExpr(value)}'`} is ${shown(value.ty)}, which isn't a function`);
+      throw new Error(`'${name}' is declared ${shown(typeEnc)}, and ${shownExpr(value) === '…' ? 'this value' : `'${shownExpr(value)}'`} is ${shown(value.ty)}, which isn't a function${at}`);
     } else if (isFn(typeEnc) && value?.type !== 'FnRef' && isFn(value?.ty)) {
       // A name holding a function (a param of a function type, a typed name): its type, as a
       // function-typed param's arg's is judged.
-      if (assignable(value.ty, typeEnc, inClasses(actorByName)) === false) throw new Error(`'${name}' is declared ${shown(typeEnc)}, and '${shownExpr(value)}' is ${shown(value.ty)}`);
+      if (assignable(value.ty, typeEnc, inClasses(actorByName)) === false) throw new Error(`'${name}' is declared ${shown(typeEnc)}, and '${shownExpr(value)}' is ${shown(value.ty)}${at}`);
     } else if (value?.type === 'FnRef') {
       // A reference to a function of the file's, or to a lambda bound here (\`&g\`): that function.
       const clauses = (actorOf.functions || []).filter(f => f.name === value.name);
       const fn = calleeFn(value);
-      if (clauses.length > 1) check(name, typeEnc, { clauseList: true, clauses });
-      else if (fn) check(name, typeEnc, fn);
+      if (clauses.length > 1) check(name, typeEnc, { clauseList: true, clauses }, line);
+      else if (fn) check(name, typeEnc, fn, line);
     }
   };
   const walk = (node) => {
@@ -7050,7 +7067,7 @@ function checkFunctionTypeClauses(ast, actorByName) {
     // A file's cell given a function.
     for (const s of actor.initBody || []) {
       const cell = s?.type === 'StateAssign' && s.isRef && (actor.stateVarDecls || []).find(v => v.name === s.name && v.isRef);
-      if (cell) checkValue(s.name, cell.typeNameEnc, s.value);
+      if (cell) checkValue(s.name, cell.typeNameEnc, s.value, lineOf(s));
     }
     walk(actor);
   }

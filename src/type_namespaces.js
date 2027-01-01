@@ -21,9 +21,13 @@ import { returnShapes, withTailReply } from './return_shapes.js';
 import { isFn, isList, isMap, ownNames, unionOf } from './type_enc.js';
 import { inferType } from './type_infer.js';
 import { typeShown } from './type_shown.js';
+import { lineOf } from './unused_values.js';
 import { entryWrite } from './entry_grants.js';
 import { declaredBind, undeclaredBind } from './ast.js';
 import { receiverClassesBy } from './receiver_classes.js';
+
+// The types with no entries: an index of one is refused.
+const INDEXLESS = new Set(['Integer', 'Text', 'Boolean', 'Float', 'Decimal', 'Blob']);
 
 // A lambda's body as a function declaration's: its top-level `return` is the reply.
 const asDeclBody = (body) => body.map(st => (st?.type === 'Return' ? { ...st, type: 'Reply' } : st));
@@ -737,7 +741,11 @@ export function lowerTypeNamespaces(program) {
           if (givesType(entry) !== undefined) n.resultTypeEnc = givesType(entry);
           return;
         }
-        if (n.expr !== undefined) throw new Error(`'${shownSubscript(n)}': ${enc === undefined ? 'its receiver' : typeShown(enc)} has no '[]'`);
+        // A scalar has no entries, whatever indexes it.
+        if (n.expr !== undefined || INDEXLESS.has(enc)) {
+          const line = lineOf(n);
+          throw new Error(`'${shownSubscript(n)}': ${enc === undefined ? 'its receiver' : typeShown(enc)} has no '[]'${line !== undefined ? ` (line ${line})` : ''}`);
+        }
       });
 
       // `x.lines` on a cell or value of a type with an entry `lines`: that entry.
