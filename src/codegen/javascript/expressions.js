@@ -620,6 +620,9 @@ export function genExpr(ctx, expr) {
   // A dependency as a value is its address (src/codegen/dep_address.js), as `Self` is.
   if (expr.type === 'Identifier' && isDependencyValue(ctx, expr)) return JSON.stringify('#<' + ctx.depAddress(expr.name) + '>');
   if (expr.type === 'Identifier')     return ctx.stateVarNames.has(expr.name) ? `this.#${stateKey(expr.name)}` : ssaResolve(ctx, expr.name);
+  // A read of a cell written in place that keeps nothing of its Map reads the Map as the cell
+  // holds it (src/in_place_writes.js); any other read leaves it held by another value.
+  if (expr.type === 'RefRead' && expr.passing) return ctx.stateVarNames.has(expr.name) ? `this.#${stateKey(expr.name)}$` : `${jsIdent(expr.name)}.raw`;
   if (expr.type === 'RefRead')        return ctx.stateVarNames.has(expr.name) ? `this.#${stateKey(expr.name)}` : `${jsIdent(expr.name)}.value`;
   if (expr.type === 'RefArg')        return expr.name;
   if (expr.type === 'IntLiteral')     return `${expr.value}n`;
@@ -680,6 +683,9 @@ export function genExpr(ctx, expr) {
   }
   if (expr.type === 'MapMethodExpr') {
     const [m, ...rest] = expr.args.map(a => genValue(ctx, a));
+    // A cell's write of its own value in place (src/in_place_writes.js): its key and value first,
+    // then its Map.
+    if (expr.inPlace) return `_bv_map_${expr.method}_own(${[...rest, m].join(', ')})`;
     return JS_MAP_METHODS[expr.method](m, ...rest);
   }
   if (expr.type === 'ListMethodExpr') {

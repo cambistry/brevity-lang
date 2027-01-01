@@ -960,3 +960,4 @@ the-test-harness-ends-and-caches-truly
 a-held-actor-is-reached-wherever-it-is-held
 the-ticket-scripts-do-what-work-md-says
 parse-errors-and-diagnostics-say-what-is-wrong
+fix-a-map-s-put-copies-the-whole-map

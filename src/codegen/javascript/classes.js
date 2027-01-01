@@ -1162,7 +1162,12 @@ function genClass(ctx, actor, exportKw, remotes = null) {
     ...constructorParams.map(p => p.name),
     ...serviceCoercions.map(s => s.name),
   ]);
-  const stateFields = [...allFieldNames].map(n => `  #${stateKey(n)}`).join('\n');
+  // A cell written in place (src/in_place_writes.js) holds its Map in \`#<cell>$\`: each read of
+  // \`#<cell>\` leaves the Map held by another value (runtime/map.js _bv_share).
+  const inPlaceCells = new Set(stateVarDecls.filter(v => v.inPlace).map(v => v.name));
+  const stateFields = [...allFieldNames].map(n => (inPlaceCells.has(n)
+    ? `  #${stateKey(n)}$\n  get #${stateKey(n)}() { return _bv_share(this.#${stateKey(n)}$); }\n  set #${stateKey(n)}(v) { this.#${stateKey(n)}$ = v; }`
+    : `  #${stateKey(n)}`)).join('\n');
   const captureFields = ctx.lambdaCaptureFields.map(n => `  #${n}`).join('\n');
   const fieldSection = [stateFields, captureFields].filter(Boolean).join('\n');
 

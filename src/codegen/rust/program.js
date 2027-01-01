@@ -3890,6 +3890,9 @@ fn bv_map_values(v: &Value) -> Value { Value::Array(bv_map_of(v).values().cloned
 fn bv_map_get(v: &Value, k: &Value) -> Value { bv_map_of(v).get(&BvKey::of(k)).cloned().unwrap_or(Value::Null) }
 fn bv_map_put(v: &Value, k: &Value, x: Value) -> Value { let mut m = bv_map_of(v).clone(); m.insert(BvKey::of(k), x); Value::Map(m) }
 fn bv_map_remove(v: &Value, k: &Value) -> Value { let mut m = bv_map_of(v).clone(); m.remove(&BvKey::of(k)); Value::Map(m) }
+// A cell's Map written in place (src/in_place_writes.js): the cell's own, taken out of it.
+fn bv_map_put_owned(mut v: Value, k: &Value, x: Value) -> Value { match &mut v { Value::Map(m) => { m.insert(BvKey::of(k), x); } _ => panic!("a Map's function given no Map") } v }
+fn bv_map_remove_owned(mut v: Value, k: &Value) -> Value { match &mut v { Value::Map(m) => { m.remove(&BvKey::of(k)); } _ => panic!("a Map's function given no Map") } v }
 fn bv_list_size(v: &Value) -> BigInt {
     BigInt::from(v.as_array().map_or(0, |a| a.len()))
 }

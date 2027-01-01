@@ -16,6 +16,7 @@ import { lowerCallAddresses } from './call_to.js';
 import { addressActorValues } from './actor_values.js';
 import { tagSlots } from './slot_tags.js';
 import { nameRootPaths } from './root_paths.js';
+import { markInPlaceWrites } from './in_place_writes.js';
 
 // `codegen(ast, options)` generates it; `flatten`, for a target that runs classes as one actor.
 export function compileAst(ast, options, codegen, { flatten = false } = {}) {
@@ -44,6 +45,8 @@ export function compileAst(ast, options, codegen, { flatten = false } = {}) {
     lowerCaptures(ast);
     // Each reply slot's wire tag.
     tagSlots(ast);
+    // Where a `*Map` cell is written in place.
+    markInPlaceWrites(ast);
     return codegen(ast, options);
   });
 }

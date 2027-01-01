@@ -27,6 +27,25 @@ export function _bv_map_entries(m) { return [...m.entries()].sort((p, q) => _bv_
 export function _bv_map_get(m, k) { return m.has(k) ? m.get(k) : null; }
 export function _bv_map_put(m, k, v) { const n = new Map(m); n.set(k, v); return n; }
 export function _bv_map_remove(m, k) { if (!m.has(k)) return m; const n = new Map(m); n.delete(k); return n; }
+// A cell's write of its own value in place (src/in_place_writes.js): its key and value had first,
+// then its Map. A Map the cell owns is written; one another value may hold is copied, the copy the
+// cell's own. \`_bv_own\` marks a cell's own Map; a read keeping it (_bv_share) drops the mark.
+export function _bv_map_put_own(k, v, m) {
+  if (!m._bv_own) { m = new Map(m); Object.defineProperty(m, '_bv_own', { value: true, writable: true }); }
+  m.set(k, v);
+  return m;
+}
+export function _bv_map_remove_own(k, m) {
+  if (!m.has(k)) return m;
+  if (!m._bv_own) { m = new Map(m); Object.defineProperty(m, '_bv_own', { value: true, writable: true }); }
+  m.delete(k);
+  return m;
+}
+export function _bv_share(m) { if (m instanceof Map && m._bv_own) m._bv_own = false; return m; }
+// A function's own cell written in place: its Map in \`raw\`, each read of \`value\` a read keeping it.
+export function _bv_own_box(v) {
+  return { raw: v, get value() { return _bv_share(this.raw); }, set value(x) { this.raw = x; } };
+}
 // A Map's tag (notes/map-and-collection-literals-2026-12-26.md, "On the wire"): `['%t', 'Map', E]`,
 // `E` its entries' tags, a `[kt, vt]` pair each, in its entries' order; none for an empty Map. A
 // Map of one entry is that entry, `[k, v]`, its tag the entry's alone, `['%t', 'Map', [kt, vt]]`,

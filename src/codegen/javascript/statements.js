@@ -330,7 +330,7 @@ export function genFunctionBodyCode(ctx, params, body, declaredReturnType = null
       _lastTypedName = null;
       _lastSetName = null;
       const rhs = s.value ? genExpr(ctx, s.value) : 'undefined';
-      out += `\n  const ${jsIdent(s.name)} = {value: ${rhs}};`;
+      out += `\n  const ${jsIdent(s.name)} = ${cellBox(s, rhs)};`;
     } else if (s.type === 'SetStatement') {
       _lastTypedName = null;
       _lastSetName = s.name;
@@ -530,7 +530,7 @@ function genIfBlockStatements(ctx, body, tmpVar, tuple) {
     } else if (s.type === 'RefDecl') {
       lastTypedName = null;
       const rhs = s.value ? genExpr(ctx, s.value) : 'undefined';
-      code += `\n        const ${jsIdent(s.name)} = {value: ${rhs}};`;
+      code += `\n        const ${jsIdent(s.name)} = ${cellBox(s, rhs)};`;
     } else if (s.type === 'ExprStatement' && s.expr?.type === 'IfExpr') {
       lastTypedName = null;
       code += genStatementIf(ctx, s.expr, '        ');
@@ -868,7 +868,7 @@ export function genLocals(ctx, body, declared) {
     if (catchCode !== null) return catchCode;
     if (s.type === 'RefDecl') {
       const rhs = s.value ? genExpr(ctx, s.value) : 'undefined';
-      return `\n        const ${jsIdent(s.name)} = {value: ${rhs}};`;
+      return `\n        const ${jsIdent(s.name)} = ${cellBox(s, rhs)};`;
     }
     if (s.type === 'SetStatement') {
       const resolved = ctx.ssaScope?.get(s.name) || jsIdent(s.name);
@@ -1114,6 +1114,12 @@ function genActorSet(ctx, s) {
   return `\n        await this.#childSend(${target}, [${payload}, "${wireOp}"], undefined, ${named.length > 0});`;
 }
 
+// A function's own cell: its value in a box; one written in place (src/in_place_writes.js) holds
+// its Map as the box's \`raw\` (runtime/map.js _bv_own_box).
+function cellBox(s, rhs) {
+  return s.inPlace ? `_bv_own_box(${rhs})` : `{value: ${rhs}}`;
+}
+
 // A write to a cell or a local ref. A cell holding an actor stores the new one; its
 // `set` is an ActorSetStatement (src/validate.js lowerPointerWrites).
 // A cell set from a call to the actor's own function takes the reply's one value
@@ -1148,7 +1154,7 @@ function genCatchBodyStmt(ctx, s, indent, counters, opts = {}) {
   if (s.type === 'BareTypeDecl') return '';
   if (s.type === 'RefDecl') {
     const rhs = s.value ? genExpr(ctx, s.value) : 'undefined';
-    return `\n${indent}const ${jsIdent(s.name)} = {value: ${rhs}};`;
+    return `\n${indent}const ${jsIdent(s.name)} = ${cellBox(s, rhs)};`;
   }
   if (s.type === 'Assign') {
     if (CALL_LIKE.has(s.value.type)) {

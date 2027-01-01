@@ -74,7 +74,10 @@ export const CONTRACT = {
     late: 'functions/call_to.front.test.js', reply: 'functions/call_to.front.test.js' },
   // A read or write of an enclosing actor's cell: its address (src/call_to.js).
   Identifier: { to: 'functions/call_to.front.test.js' },
-  RefRead: { to: 'functions/call_to.front.test.js' },
+  // A read of a cell written in place that keeps nothing of its Map (`passing`, src/in_place_writes.js).
+  RefRead: { to: 'functions/call_to.front.test.js', passing: 'core_types/in_place_writes.front.test.js' },
+  // A \`*Map\` cell's write of its own value in place (`inPlace`, src/in_place_writes.js).
+  MapMethodExpr: { inPlace: 'core_types/in_place_writes.front.test.js' },
   // A write to an enclosing actor's cell, or a base's: where it's sent, and its cell's tag.
   OuterSet: { to: 'functions/call_to.front.test.js', slotTag: 'values/slot_tags.front.test.js' },
   // An \`if\` whose value is a tuple, held or taken apart (src/call_types.js markTupleIfs): each
@@ -96,7 +99,8 @@ export const CONTRACT = {
   // A cell's declaration (an actor's \`stateVarDecls\`) and a param (a constructor's, a setter's,
   // an overload clause's making a class): the wire tag its value goes with, by its type, where it's
   // replied, published or read inside; a notice to a cell's subscribers carries its cell's.
-  Cell: { slotTag: 'values/slot_tags.front.test.js' },
+  // One written in place (src/in_place_writes.js): `inPlace`.
+  Cell: { slotTag: 'values/slot_tags.front.test.js', inPlace: 'core_types/in_place_writes.front.test.js' },
   Param: { slotTag: 'values/slot_tags.front.test.js' },
   CellNotify: { slotTag: 'values/slot_tags.front.test.js' },
   // A message's arg (\`{ expr | name, positional }\`, a member call's, a set's): its tag, read off
@@ -126,7 +130,7 @@ export const CONTRACT = {
   // An `as` (src/as_check.js): the check's descriptor (null: none), and `ask`, an actor asked for
   // the type first: 'actor' where the value is one, 'either' where it may be, asked only if it is.
   AsExpr: { desc: 'types/held_actor_as.front.test.js', ask: 'types/held_actor_as.front.test.js' },
-  RefDecl: { holdsInstance: 'types/held_actor_as.front.test.js' },
+  RefDecl: { holdsInstance: 'types/held_actor_as.front.test.js', inPlace: 'core_types/in_place_writes.front.test.js' },
   // A cell set from an own call: `soleValue`, the reply's one value is what the cell holds.
   SetStatement: { soleValue: 'types/held_actor_as.front.test.js' },
 };

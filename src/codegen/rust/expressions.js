@@ -1094,7 +1094,18 @@ ${subRegLines.join('\n')}
     return `bv_map_new(vec![${pairs.join(', ')}])`;
   }
   if (expr.type === 'MapMethodExpr') {
-    const [m, ...rest] = expr.args.map(a => rustAsValue(a, typeEnv, eCtx));
+    const [recv, ...others] = expr.args;
+    const rest = others.map(a => rustAsValue(a, typeEnv, eCtx));
+    // A cell written in place, or read keeping nothing of its Map (src/in_place_writes.js): its
+    // Map where the cell holds it. A write has its key and value first, then takes the Map out
+    // of the cell, writes it and gives it back for the cell's write.
+    const at = recv?.type === 'RefRead' && (expr.inPlace || recv.passing)
+      ? { store: rsStore(recv.name), key: JSON.stringify(G.ctx.stateVarNames.has(recv.name) ? stateKey(recv.name) : recv.name) } : null;
+    if (expr.inPlace) {
+      const vals = rest.map((r, i) => `let _ip${i} = ${r};`).join(' ');
+      return `{ ${vals} bv_map_${expr.method}_owned(${at.store}.remove(${at.key}).unwrap_or(Value::Null), ${rest.map((_, i) => (i === 0 ? `&_ip${i}` : `_ip${i}`)).join(', ')}) }`;
+    }
+    const m = at ? `(*${at.store}.get(${at.key}).unwrap_or(&Value::Null))` : rustAsValue(recv, typeEnv, eCtx);
     return RUST_MAP_METHODS[expr.method](m, ...rest);
   }
   if (expr.type === 'ListLiteral') {
