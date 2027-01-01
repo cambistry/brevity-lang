@@ -1,5 +1,6 @@
 ---
 created: 2027-01-01
+branch: t/fix-the-rust-board-faults-as-list-ticket-on-the-live-board
 ---
 # Fix: the rust board faults `as List[Ticket]` on the live board
 
