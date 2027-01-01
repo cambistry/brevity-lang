@@ -224,6 +224,6 @@ const script = String.raw`
 
 describe('passing an actor to a function', () => {
   it('the doc names the param\'s type without its @', () => {
-    expect(extract(script).interface.service.public.takes).toEqual([{ args: [':Box'], re: ['Text'], writes: false }]);
+    expect(extract(script).interface.service.public.takes).toEqual(['=f', { args: ['&', ':Box'], re: 'Text', writes: false }]);
   });
 });

@@ -401,14 +401,14 @@ describe('calling a function value', () => {
   it('in a list', async () => {
     await expectBehavior(script,
       { input: { id: '22', op: 'inList', fr: 'c' } },
-      { output: { id: '22', re: { r: [2, 3] }, ty: { r: ['%t', 'List', ['Integer', 'Integer']] }, to: 'c' } },
+      { output: { id: '22', re: { r: [2, 3] }, ty: { r: ['=t', 'List', ['Integer', 'Integer']] }, to: 'c' } },
     );
   });
 
   it('in a list, called directly', async () => {
     await expectBehavior(script,
       { input: { id: '23', op: 'inListDirect', fr: 'c' } },
-      { output: { id: '23', re: { r: [2, 3] }, ty: { r: ['%t', 'List', ['Integer', 'Integer']] }, to: 'c' } },
+      { output: { id: '23', re: { r: [2, 3] }, ty: { r: ['=t', 'List', ['Integer', 'Integer']] }, to: 'c' } },
     );
   });
 

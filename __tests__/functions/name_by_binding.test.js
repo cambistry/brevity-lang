@@ -47,14 +47,14 @@ describe('a name, by its binding', () => {
   it("a lambda's param shadowing a local function of params is read", async () => {
     await expectBehavior(script,
       { input: { id: '2', op: 'shadow', fr: 'c' } },
-      { output: { id: '2', re: [1, 2], ty: ['%t', 'List', ['Integer', 'Integer']], to: 'c' } },
+      { output: { id: '2', re: [1, 2], ty: ['=t', 'List', ['Integer', 'Integer']], to: 'c' } },
     );
   });
 
   it("a lambda's param shadowing a local function of none is read", async () => {
     await expectBehavior(script,
       { input: { id: '3', op: 'shadowOfNone', fr: 'c' } },
-      { output: { id: '3', re: [1, 2], ty: ['%t', 'List', ['Integer', 'Integer']], to: 'c' } },
+      { output: { id: '3', re: [1, 2], ty: ['=t', 'List', ['Integer', 'Integer']], to: 'c' } },
     );
   });
 

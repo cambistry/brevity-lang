@@ -42,7 +42,7 @@ describe('a subscribed function\'s reads through held instances', () => {
       { input: { id: '2', op: { 'put!': 5 }, ty: 'Integer', fr: 'c' } },
       { output: expect.objectContaining({ id: '2', to: 'c' }) },
       { input: { id: '3', op: 'seen', fr: 'c' } },
-      { output: { id: '3', re: [5, 5, 5], ty: ['%t', 'List', ['Integer', 'Integer', 'Integer']], to: 'c' } },
+      { output: { id: '3', re: [5, 5, 5], ty: ['=t', 'List', ['Integer', 'Integer', 'Integer']], to: 'c' } },
     );
   });
 });

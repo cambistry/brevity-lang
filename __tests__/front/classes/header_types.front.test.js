@@ -146,7 +146,7 @@ describe("a header's types come from outside its body", () => {
       @go = { return 1 }
     `);
     const box = tree.actors.find(a => a.name === 'Box');
-    expect(box.initParams.map(p => [p.name, p.typeEnc])).toEqual([['p', ':P'], ['b', ['%or', ':~Box', null]], ['k', ':~K']]);
+    expect(box.initParams.map(p => [p.name, p.typeEnc])).toEqual([['p', ':P'], ['b', ['=or', ':~Box', null]], ['k', ':~K']]);
   });
 
   it('sibling classes each declare a type of one name', () => {

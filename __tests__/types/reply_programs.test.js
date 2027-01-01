@@ -90,7 +90,7 @@ describe('a reply after a guard or a write', () => {
   it('a map of a named lambda inside an if: ty the declared List[Integer], by position', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'mapOfNamedLambda', fr: 'c' } },
-      { output: { id: '1', re: [2, 3], ty: ['%t', 'List', ['Integer', 'Integer']], to: 'c' } },
+      { output: { id: '1', re: [2, 3], ty: ['=t', 'List', ['Integer', 'Integer']], to: 'c' } },
     );
   });
 

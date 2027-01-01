@@ -295,7 +295,7 @@ describe('a function whose value is a call on an actor', () => {
       { input: { id: '1', op: 'builtInterp', fr: 'c' } },
       { output: { id: '1', re: '5!', ty: 'Text', to: 'c' } },
       { input: { id: '2', op: 'builtListElem', fr: 'c' } },
-      { output: { id: '2', re: [5, 1], ty: ['%t', 'List', ['Integer', 'Integer']], to: 'c' } },
+      { output: { id: '2', re: [5, 1], ty: ['=t', 'List', ['Integer', 'Integer']], to: 'c' } },
       { input: { id: '3', op: 'builtInLambda', fr: 'c' } },
       { output: { id: '3', re: 6, ty: 'Integer', to: 'c' } },
     );
@@ -354,7 +354,7 @@ describe('a List function\'s lambda ending in a writer', () => {
   it('a writer that declares its reply type', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'declared!', fr: 'c' } },
-      { output: { id: '1', re: [10, 20], ty: ['%t', 'List', ['Integer', 'Integer']], to: 'c' } },
+      { output: { id: '1', re: [10, 20], ty: ['=t', 'List', ['Integer', 'Integer']], to: 'c' } },
     );
   });
 });

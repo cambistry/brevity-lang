@@ -123,7 +123,7 @@ bv_bracketed_(_) -> false.
 %% Whether a value is an actor to ask: one of ours (a pid), an address, or an actor held remotely,
 %% by its tag (bv_dyn_); a function value is no actor.
 bv_holds_actor_(V) when is_pid(V) -> true;
-bv_holds_actor_({bv_dyn, _, [<<"%f">> | _]}) -> false;
+bv_holds_actor_({bv_dyn, _, [<<"=f">> | _]}) -> false;
 bv_holds_actor_({bv_dyn, A, _}) -> bv_bracketed_(A);
 bv_holds_actor_(V) -> bv_bracketed_(V).
 bv_any_bracketed_(V) when is_binary(V) -> bv_bracketed_(V);
@@ -280,7 +280,7 @@ bv_addr_unquote_(<<$', R/binary>>, Acc) -> {Acc, R};
 bv_addr_unquote_(<<C, R/binary>>, Acc) -> bv_addr_unquote_(R, <<Acc/binary, C>>).
 bv_addr_quote_(self) -> <<>>;
 bv_addr_quote_(T) ->
-    case T =:= <<>> orelse binary:match(T, <<":">>) =/= nomatch orelse binary:first(T) =:= $' of
+    case T =:= <<>> orelse binary:match(T, <<":">>) =/= nomatch orelse binary:first(T) =:= $' orelse binary:first(T) =:= $= of
         true -> <<$', (binary:replace(T, <<"'">>, <<"''">>, [global]))/binary, $'>>;
         false -> T
     end.
@@ -402,7 +402,7 @@ bv_dyn_(V, T) when is_binary(V), is_binary(T), T =/= <<"Text">>, T =/= <<"Anythi
         true -> {bv_dyn, V, T};
         false -> V
     end;
-bv_dyn_(V, [<<"%f">> | _] = T) when is_binary(V) -> {bv_dyn, V, T};
+bv_dyn_(V, [<<"=f">> | _] = T) when is_binary(V) -> {bv_dyn, V, T};
 bv_dyn_(V, _) -> V.
 %% The value itself, where a type says what it is.
 bv_undyn_({bv_dyn, V, _}) -> V;
@@ -927,7 +927,7 @@ json_parse_object(Bin, Acc) ->
 %% A value's own tag, never a tuple's: a type, or a % form. A plain list of tags is a tuple's,
 %% a map a named part's.
 bv_lone_tag_(T) when is_binary(T) -> true;
-bv_lone_tag_([<<"%", _/binary>> | _]) -> true;
+bv_lone_tag_([<<"=", _/binary>> | _]) -> true;
 bv_lone_tag_(_) -> false.
 %% A one-slot tuple: a list of one positional value and no named part. A typed value is a value.
 bv_one_slot_([V]) -> not is_map(V) orelse is_map_key(<<"__type">>, V);
@@ -983,14 +983,14 @@ bv_arg_tags_(_, T) -> T.
 bv_reduce_ty_([T]) -> T;
 bv_reduce_ty_(Ts) -> Ts.
 
-%% A List's tag: [%t, List, T], T its elements' tags by position, a tuple: one element's tag
+%% A List's tag: [=t, List, T], T its elements' tags by position, a tuple: one element's tag
 %% alone, none for an empty List (notes/wire-one-slot-inside-2026-12-10.md). A List's type, as
-%% the compiler writes a declared one, is [%t, List, [El]]: each element is an El.
-bv_is_list_tag_([<<"%t">>, <<"List">>]) -> true;
-bv_is_list_tag_([<<"%t">>, <<"List">>, _]) -> true;
+%% the compiler writes a declared one, is [=t, List, [El]]: each element is an El.
+bv_is_list_tag_([<<"=t">>, <<"List">>]) -> true;
+bv_is_list_tag_([<<"=t">>, <<"List">>, _]) -> true;
 bv_is_list_tag_(_) -> false.
 %% A List type's element type; undefined for a List's tag.
-bv_list_el_([<<"%t">>, <<"List">>, [El]]) -> case bv_lone_tag_([El]) of true -> undefined; false -> El end;
+bv_list_el_([<<"=t">>, <<"List">>, [El]]) -> case bv_lone_tag_([El]) of true -> undefined; false -> El end;
 bv_list_el_(_) -> undefined.
 %% The tags of a List's N elements, by its tag or its type.
 bv_list_tags_(Tag, N) ->
@@ -1003,14 +1003,14 @@ bv_list_tags_(Tag, N) ->
         El -> lists:duplicate(N, El)
     end.
 %% A List's tag from its elements' tags.
-bv_list_tag_([]) -> [<<"%t">>, <<"List">>];
-bv_list_tag_([T]) -> [<<"%t">>, <<"List">>, T];
-bv_list_tag_(Ts) -> [<<"%t">>, <<"List">>, Ts].
-%% A Map's tag (notes/map-and-collection-literals-2026-12-26.md): [%t, Map, E], E its entries'
+bv_list_tag_([]) -> [<<"=t">>, <<"List">>];
+bv_list_tag_([T]) -> [<<"=t">>, <<"List">>, T];
+bv_list_tag_(Ts) -> [<<"=t">>, <<"List">>, Ts].
+%% A Map's tag (notes/map-and-collection-literals-2026-12-26.md): [=t, Map, E], E its entries'
 %% tags, a [KT, VT] pair each, in its entries' order; none for an empty Map. A Map of one entry is
 %% that entry, [K, V], its tag the entry's alone, as a List of one is its element. A Map's type,
-%% as the compiler writes a declared one, is the same form, [%t, Map, [K, V]]: each entry a (K, V).
-bv_is_map_tag_([<<"%t">>, <<"Map">> | _]) -> true;
+%% as the compiler writes a declared one, is the same form, [=t, Map, [K, V]]: each entry a (K, V).
+bv_is_map_tag_([<<"=t">>, <<"Map">> | _]) -> true;
 bv_is_map_tag_(_) -> false.
 %% Whether a Map's tag is one entry's, or its type: its key's tag a name or a tagged form.
 bv_map_one_([_, _, [K, _]]) -> bv_lone_tag_(K);
@@ -1025,9 +1025,9 @@ bv_map_pairs_(_, _) -> undefined.
 bv_map_tags_([_, _], _) -> [];
 bv_map_tags_([_, _, P] = T, N) -> case bv_map_one_(T) of true -> lists:duplicate(N, P); false -> P end.
 %% A Map's tag from its entries' tags: one entry's alone.
-bv_map_tag_([]) -> [<<"%t">>, <<"Map">>];
-bv_map_tag_([T]) -> [<<"%t">>, <<"Map">>, T];
-bv_map_tag_(Ts) -> [<<"%t">>, <<"Map">>, Ts].
+bv_map_tag_([]) -> [<<"=t">>, <<"Map">>];
+bv_map_tag_([T]) -> [<<"=t">>, <<"Map">>, T];
+bv_map_tag_(Ts) -> [<<"=t">>, <<"Map">>, Ts].
 %% A value and its tag as a message holds them, from the value as the program holds it and its
 %% slot's type: a List's tag its elements' tags by position, and a List of one that element, its
 %% tag saying it's a List; a tuple's values and a named part's each so. A value in a message's
@@ -1037,7 +1037,7 @@ bv_map_tag_(Ts) -> [<<"%t">>, <<"Map">>, Ts].
 bv_msg_tagged_({[X], []}, T) ->
     bv_msg_tagged_(X, case T of [T1] when not is_map(T1) -> case bv_lone_tag_(T) of true -> T; false -> T1 end; _ -> T end);
 %% A Map's entries, each key and value tagged by its own; one entry is its pair alone.
-bv_msg_tagged_(V, [<<"%t">>, <<"Map">> | _] = T) ->
+bv_msg_tagged_(V, [<<"=t">>, <<"Map">> | _] = T) ->
     case bv_map_pairs_(T, bv_out_(V)) of
         undefined -> {V, T};
         Ps_ ->
@@ -1064,10 +1064,10 @@ bv_msg_tagged_(V, T) ->
             end;
         true -> {V, T};
         %% A value in a union slot is tagged with its own type (notes/wire-list-tags-2026-12-10.md).
-        false when is_list(T), T =/= [], hd(T) =:= <<"%or">> ->
+        false when is_list(T), T =/= [], hd(T) =:= <<"=or">> ->
             K_ = bv_as_kind(V),
             %% A function's address (#<:~f>), where Text isn't a member, is the union's one function.
-            Fns_ = [M_ || [<<"%f">> | _] = M_ <- tl(T)],
+            Fns_ = [M_ || [<<"=f">> | _] = M_ <- tl(T)],
             case {lists:member(K_, tl(T)), V, Fns_, lists:member(<<"Text">>, tl(T))} of
                 {true, _, _, _} -> {V, K_};
                 {false, <<"#<", _/binary>>, [Fn_], false} -> {V, Fn_};
@@ -2473,8 +2473,8 @@ bv_type_tuple_(_, _, _) -> false.
 %% Whether a type's first field is a List.
 bv_list_field_(K) ->
     case (bv_mod_()):bv_type_tys(K) of
-        [[<<"%t">>, <<"List">>, _] | _] -> true;
-        [[<<"%opt">>, [<<"%t">>, <<"List">>, _]] | _] -> true;
+        [[<<"=t">>, <<"List">>, _] | _] -> true;
+        [[<<"=opt">>, [<<"=t">>, <<"List">>, _]] | _] -> true;
         _ -> false
     end.
 %% A typed value handed on in this process is one already.
@@ -2904,7 +2904,7 @@ bv_wire_call_(To, Op, Payload, As, Wait, TyOver) ->
     Ty_ = case {HasArgs_, TyOver} of
         {true, undefined} when ArgTy_ =/= undefined -> #{<<"ty">> => ArgTy_};
         %% \`$extend\`'s record: the names it overrides, its block's and its instances', Lists of Text.
-        {true, undefined} when WOp_ =:= <<"$extend">>, is_list(Arg_) -> #{<<"ty">> => bv_reduce_ty_([case X_ of XM_ when is_map(XM_) -> maps:map(fun(_, _) -> [<<"%t">>, <<"List">>, [<<"Text">>]] end, XM_); _ -> <<"Anything">> end || X_ <- Arg_])};
+        {true, undefined} when WOp_ =:= <<"$extend">>, is_list(Arg_) -> #{<<"ty">> => bv_reduce_ty_([case X_ of XM_ when is_map(XM_) -> maps:map(fun(_, _) -> [<<"=t">>, <<"List">>, [<<"Text">>]] end, XM_); _ -> <<"Anything">> end || X_ <- Arg_])};
         {true, undefined} when WOp_ =/= <<"$extend">>, As =:= undefined -> #{<<"ty">> => case Arg_ of L_ when is_list(L_) -> bv_reduce_ty_([<<"Anything">> || _ <- L_]); _ -> <<"Anything">> end};
         {true, undefined} -> #{};
         {true, _} -> #{<<"ty">> => TyOver};
@@ -3190,7 +3190,7 @@ bv_class_extend_(Sel, Names, Message, Payload, From) ->
 bv_class_handshake_(From, Address, Inst) ->
     Id_ = integer_to_binary(bv_next_seq_()),
     Msg0_ = #{<<"id">> => Id_, <<"op">> => [[#{<<"block">> => [], <<"instance">> => Inst}], <<"$extend">>], <<"to">> => Address, <<"fr">> => From,
-        <<"ty">> => #{<<"block">> => [<<"%t">>, <<"List">>, [<<"Text">>]], <<"instance">> => [<<"%t">>, <<"List">>, [<<"Text">>]]}},
+        <<"ty">> => #{<<"block">> => [<<"=t">>, <<"List">>, [<<"Text">>]], <<"instance">> => [<<"=t">>, <<"List">>, [<<"Text">>]]}},
     Msg_ = bv_op_msg_(Msg0_),
     io:put_chars([json_line_(bv_reply_from_(Msg_)), $\n]),
     await_response_(Id_),
@@ -3460,7 +3460,7 @@ bv_text_map_(V, <<"Blob">>, F) when is_binary(V) -> F({bv_blob, V});
 bv_text_map_({bv_dyn, V, <<"Blob">>}, <<"Blob">>, F) when is_binary(V) -> {bv_dyn, F({bv_blob, V}), <<"Blob">>};
 %% A List, by its type (each element an El) or, in a message's form, its tag (its elements' tags
 %% by position; one element's, that element).
-bv_text_map_(V, [<<"%t">>, <<"List">>, _] = T, F) ->
+bv_text_map_(V, [<<"=t">>, <<"List">>, _] = T, F) ->
     case bv_list_el_(T) of
         undefined ->
             case bv_list_tags_(T, 0) of
@@ -3473,7 +3473,7 @@ bv_text_map_(V, [<<"%t">>, <<"List">>, _] = T, F) ->
     end;
 %% An optional Text, or a union holding Text: a binary there is the Text.
 %% A Map in its wire form, its pairs: each key and value by its entry's tag.
-bv_text_map_(V, [<<"%t">>, <<"Map">> | _] = T, F) ->
+bv_text_map_(V, [<<"=t">>, <<"Map">> | _] = T, F) ->
     case bv_map_pairs_(T, V) of
         undefined -> V;
         Ps_ ->
@@ -3485,10 +3485,10 @@ bv_text_map_(V, [<<"%t">>, <<"Map">> | _] = T, F) ->
                     case Ps_ =:= V of true -> Out_; false -> hd(Out_) end
             end
     end;
-bv_text_map_(V, [<<"%opt">>, T], F) when V =/= null -> bv_text_map_(V, T, F);
-bv_text_map_(V, [<<"%or">> | Ms], F) when is_binary(V) ->
+bv_text_map_(V, [<<"=opt">>, T], F) when V =/= null -> bv_text_map_(V, T, F);
+bv_text_map_(V, [<<"=or">> | Ms], F) when is_binary(V) ->
     case lists:member(<<"Text">>, Ms) of true -> F(V); false -> V end;
-bv_text_map_(V, [<<"%", _/binary>> | _], _) -> V;
+bv_text_map_(V, [<<"=", _/binary>> | _], _) -> V;
 %% A typed value in its wire form, its positionals and named map: each field by its type. One of
 %% a type of one positional field, with no named part, is that field's value.
 bv_text_map_(V, T, F) when is_binary(T) ->
@@ -3599,7 +3599,7 @@ bv_reply_from_noted_(M) when is_map(M) ->
         false -> M
     end;
 bv_reply_from_noted_(M) -> M.
-%% A function of ours whose value leaves us (\`#<:~g>\`, tagged \`%f\`) is answered at its address
+%% A function of ours whose value leaves us (\`#<:~g>\`, tagged \`=f\`) is answered at its address
 %% from then on, as an instance is once it's published (bv_fn_admit_).
 bv_fn_note_msg_(M) ->
     Ty_ = maps:get(<<"ty">>, M, null),
@@ -3609,9 +3609,9 @@ bv_fn_note_msg_(M) ->
         _ -> ok
     end.
 bv_fn_note_({bv_dyn, V, _}, T) -> bv_fn_note_(V, T);
-bv_fn_note_(<<"#<:", R/binary>>, [<<"%f">> | _]) when byte_size(R) > 1 ->
+bv_fn_note_(<<"#<:", R/binary>>, [<<"=f">> | _]) when byte_size(R) > 1 ->
     put({bv_fn_out_, binary:part(R, 0, byte_size(R) - 1)}, true);
-bv_fn_note_([<<"%", _/binary>> | _], _) -> ok;
+bv_fn_note_([<<"=", _/binary>> | _], _) -> ok;
 bv_fn_note_(V, T) when is_list(V), is_list(T), length(V) =:= length(T) -> lists:foreach(fun({X, Y}) -> bv_fn_note_(X, Y) end, lists:zip(V, T));
 bv_fn_note_(V, T) when is_map(V), is_map(T) -> maps:foreach(fun(K, Y) -> case maps:find(K, V) of {ok, X} -> bv_fn_note_(X, Y); error -> ok end end, T);
 bv_fn_note_(_, _) -> ok.
@@ -3704,23 +3704,23 @@ type_member_of(_, <<"Anything">>) -> true;
 %% A tagged form (notes/wire-tagged-forms-2026-11-24.md): a union expects any of its
 %% members (an actual one, each of its own); a generic, its name and parameters; a shape,
 %% its entries.
-type_member_of([<<"%or">> | As], Expected) -> lists:all(fun(A) -> type_member_of(A, Expected) end, As);
-type_member_of(Actual, [<<"%or">> | Ms]) -> lists:any(fun(M) -> type_member_of(Actual, M) end, Ms);
+type_member_of([<<"=or">> | As], Expected) -> lists:all(fun(A) -> type_member_of(A, Expected) end, As);
+type_member_of(Actual, [<<"=or">> | Ms]) -> lists:any(fun(M) -> type_member_of(Actual, M) end, Ms);
 %% A Map's tag, its entries' by position: each key and value a member of the Map type's.
-type_member_of([<<"%t">>, <<"Map">>], [<<"%t">>, <<"Map">> | _]) -> true;
-type_member_of([<<"%t">>, <<"Map">>, AP] = Actual, [<<"%t">>, <<"Map">>, [EK, EV]]) ->
+type_member_of([<<"=t">>, <<"Map">>], [<<"=t">>, <<"Map">> | _]) -> true;
+type_member_of([<<"=t">>, <<"Map">>, AP] = Actual, [<<"=t">>, <<"Map">>, [EK, EV]]) ->
     lists:all(fun([AK, AV]) -> type_member_of(AK, EK) andalso type_member_of(AV, EV); (_) -> false end,
         case bv_map_one_(Actual) of true -> [AP]; false -> AP end);
 %% A List's tag, its elements' by position: each a member of the List type's element type.
-type_member_of([<<"%t">>, <<"List">> | _] = Actual, [<<"%t">>, <<"List">>, _] = Expected)
-        when Actual =:= [<<"%t">>, <<"List">>]; length(Actual) =:= 3 ->
+type_member_of([<<"=t">>, <<"List">> | _] = Actual, [<<"=t">>, <<"List">>, _] = Expected)
+        when Actual =:= [<<"=t">>, <<"List">>]; length(Actual) =:= 3 ->
     case {bv_list_el_(Actual), bv_list_el_(Expected)} of
         {undefined, undefined} -> Actual =:= Expected;
         {undefined, El_} -> lists:all(fun(A_) -> type_member_of(A_, El_) end, bv_list_tags_(Actual, 0));
         {AEl_, El_} -> type_member_of(AEl_, El_)
     end;
-type_member_of([<<"%t">>, AN, AP], [<<"%t">>, EN, EP]) -> type_member_of(AN, EN) andalso bv_entries_of_(AP, EP);
-type_member_of(_, [<<"%t">> | _]) -> false;
+type_member_of([<<"=t">>, AN, AP], [<<"=t">>, EN, EP]) -> type_member_of(AN, EN) andalso bv_entries_of_(AP, EP);
+type_member_of(_, [<<"=t">> | _]) -> false;
 type_member_of(Actual, Expected) when is_list(Expected) ->
     (not bv_tagged_form_(Expected)) andalso bv_entries_of_(Actual, Expected);
 %% \`*\` expects an actor, any actor: one no \`new\` built (\`*\`), or one tagged with
@@ -3743,7 +3743,7 @@ type_member_of(Actual, Expected) when is_binary(Expected) ->
 type_member_of(_, _) -> false.
 
 %% A tagged form: a list headed by a binary starting with %.
-bv_tagged_form_([<<"%", _/binary>> | _]) -> true;
+bv_tagged_form_([<<"=", _/binary>> | _]) -> true;
 bv_tagged_form_(_) -> false.
 %% Entry lists, entry by entry: positional ones in order, named ones by name.
 bv_entries_of_(A, E) when is_list(A), is_list(E), length(A) =:= length(E) ->
@@ -3754,8 +3754,8 @@ bv_entry_of_(A, E) when is_map(E) ->
         lists:all(fun({K, V}) -> case maps:find(K, A) of {ok, X} -> type_member_of(X, V); error -> false end end, maps:to_list(E));
 bv_entry_of_(A, E) -> type_member_of(A, E).
 
-%% A function is tagged with its signature ([<<"%f">>, Sig]): the same one, or any for Function.
-bv_fn_tag_fits_([<<"%f">> | _] = Actual, Expected) -> Actual =:= Expected orelse Expected =:= <<"Function">>;
+%% A function is tagged with its signature ([<<"=f">>, Sig]): the same one, or any for Function.
+bv_fn_tag_fits_([<<"=f">> | _] = Actual, Expected) -> Actual =:= Expected orelse Expected =:= <<"Function">>;
 bv_fn_tag_fits_(_, _) -> false.
 
 match_types(Message, Pairs) ->
@@ -3973,8 +3973,8 @@ bv_sub_unwire_(Message, _) ->
     end.
 %% Tags with only the dependency's own types kept (read as \`At:T\`), every other passed over.
 bv_own_tags_(<<":", _/binary>> = T, At) when byte_size(T) > 1 -> <<At/binary, T/binary>>;
-bv_own_tags_([<<"%t">>, <<"List">> | R], At) -> [<<"%t">>, <<"List">> | [bv_own_tags_(X, At) || X <- R]];
-bv_own_tags_([<<"%opt">>, X], At) -> [<<"%opt">>, bv_own_tags_(X, At)];
+bv_own_tags_([<<"=t">>, <<"List">> | R], At) -> [<<"=t">>, <<"List">> | [bv_own_tags_(X, At) || X <- R]];
+bv_own_tags_([<<"=opt">>, X], At) -> [<<"=opt">>, bv_own_tags_(X, At)];
 bv_own_tags_(L, At) when is_list(L) -> [bv_own_tags_(X, At) || X <- L];
 bv_own_tags_(M, At) when is_map(M) -> maps:map(fun(_, X) -> bv_own_tags_(X, At) end, M);
 bv_own_tags_(_, _) -> <<"%pass">>.

@@ -378,6 +378,6 @@ describe('constructor delimited form — expression defaults', () => {
     const { interface: iface } = compileSource(`
       @C = (a Integer, b = a + 1) -> *{}
     `);
-    expect(iface.service[':C'].public.$new[0].args).toEqual(['Integer', ['%opt', 'Integer']]);
+    expect(iface.service[':C'].public.$new[1].args).toEqual(['=', 'Integer', ['=opt', 'Integer']]);
   });
 });

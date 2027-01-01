@@ -163,7 +163,7 @@ describe('explicit form — method call validation', () => {
 });
 
 describe('constructor block — calls are checked as in a handler body', () => {
-  const GREETER_MANIFEST = { public: { greet: [{ args: [{ name: 'Text' }], re: ['Text'], writes: false }] } };
+  const GREETER_MANIFEST = { public: { greet: ['=f', { args: { name: 'Text' }, re: 'Text', writes: false }] } };
 
   const remotes = [{ path: './greeter', service: GREETER_MANIFEST }];
 
@@ -228,9 +228,9 @@ describe('a type by a name no use binds', () => {
 
 describe('an unclaimed dependency — document from options.remotes', () => {
   const ctorManifest = {
-    public: { $new: [{ args: [{ a: 'Integer' }], re: [':'], writes: false }] },
+    public: { $new: ['=f', { args: { a: 'Integer' }, re: ['&', ':'], writes: false }] },
     instance: {
-      public: { 'ping.': [{ writes: true }], get: [{ re: [{ value: 'Integer' }], writes: false }] },
+      public: { 'ping.': ['=f', { writes: true }], get: ['=f', { re: { value: 'Integer' }, writes: false }] },
     },
   };
 
@@ -284,8 +284,8 @@ describe('coercion to typed class — compilation', () => {
 describe('destructure entries — must be exported by the manifest', () => {
   const MATH_MANIFEST = {
     public: {
-      double: [{ args: [{ n: 'Integer' }], re: [{ result: 'Integer' }], writes: false }],
-      inc: [{ args: [{ n: 'Integer' }], re: [{ result: 'Integer' }], writes: false }],
+      double: ['=f', { args: { n: 'Integer' }, re: { result: 'Integer' }, writes: false }],
+      inc: ['=f', { args: { n: 'Integer' }, re: { result: 'Integer' }, writes: false }],
     },
   };
 
@@ -346,9 +346,9 @@ describe('destructure entries — must be exported by the manifest', () => {
 describe('spread `(...)` — compilation', () => {
   const MATH_MANIFEST = {
     public: {
-      double: [{ args: [{ n: 'Integer' }], re: [{ result: 'Integer' }], writes: false }],
-      inc: [{ args: [{ n: 'Integer' }], re: [{ result: 'Integer' }], writes: false }],
-      dec: [{ args: [{ n: 'Integer' }], re: [{ result: 'Integer' }], writes: false }],
+      double: ['=f', { args: { n: 'Integer' }, re: { result: 'Integer' }, writes: false }],
+      inc: ['=f', { args: { n: 'Integer' }, re: { result: 'Integer' }, writes: false }],
+      dec: ['=f', { args: { n: 'Integer' }, re: { result: 'Integer' }, writes: false }],
     },
   };
 
@@ -364,8 +364,8 @@ describe('spread `(...)` — compilation', () => {
   it('two spreads sharing a manifest op is a compile error', () => {
     const OTHER = {
       public: {
-        double: [{ args: [{ n: 'Integer' }], re: [{ result: 'Integer' }], writes: false }],
-        square: [{ args: [{ n: 'Integer' }], re: [{ result: 'Integer' }], writes: false }],
+        double: ['=f', { args: { n: 'Integer' }, re: { result: 'Integer' }, writes: false }],
+        square: ['=f', { args: { n: 'Integer' }, re: { result: 'Integer' }, writes: false }],
       },
     };
     expect(() => compileTree(`

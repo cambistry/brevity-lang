@@ -15,39 +15,39 @@ import { extract } from '../../index.js';
 
 const DOC = {
   ':G': {
-    public: { $new: [{ re: [':G'], writes: false }] },
-    instance: { protected: { '~g': [{ re: ['Integer'], writes: false }] } },
+    public: { $new: ['=f', { re: ['&', ':G'], writes: false }] },
+    instance: { protected: { '~g': ['=f', { re: 'Integer', writes: false }] } },
   },
   ':T': {
     extends: [':G'],
-    public: { $new: [{ args: [{ n: 'Integer' }], re: [':T'], writes: false }] },
+    public: { $new: ['=f', { args: { n: 'Integer' }, re: ['&', ':T'], writes: false }] },
     instance: {
       public: {
-        n: [{ re: ['Integer'], writes: false }],
-        get: [{ re: ['Integer'], writes: false }],
-        gee: [{ re: ['Integer'], writes: false }],
-        'bump!': [{ re: [':*'], writes: true }],
+        n: ['=f', { re: 'Integer', writes: false }],
+        get: ['=f', { re: 'Integer', writes: false }],
+        gee: ['=f', { re: 'Integer', writes: false }],
+        'bump!': ['=f', { re: ':*', writes: true }],
       },
       protected: {
-        '~count': [{ re: ['Integer'], writes: false }],
-        '~g': [{ re: ['Integer'], writes: false }],
-        '~step': [{ re: ['Integer'], writes: false }],
+        '~count': ['=f', { re: 'Integer', writes: false }],
+        '~g': ['=f', { re: 'Integer', writes: false }],
+        '~step': ['=f', { re: 'Integer', writes: false }],
       },
       ':~count': {
-        public: { $get: [{ re: ['Integer'], writes: false }], $set: [{ args: ['Integer'], writes: true }] },
+        public: { $get: ['=f', { re: 'Integer', writes: false }], $set: ['=f', { args: 'Integer', writes: true }] },
       },
     },
   },
   ':A': {
-    public: { $new: [{ args: ['Integer'], re: [':A'], writes: false }] },
+    public: { $new: ['=f', { args: 'Integer', re: ['&', ':A'], writes: false }] },
     instance: {
-      public: { ha: [{ re: ['Integer'], writes: false }] },
-      protected: { '~h': [{ re: ['Anything'], writes: false }] },
+      public: { ha: ['=f', { re: 'Integer', writes: false }] },
+      protected: { '~h': ['=f', { re: 'Anything', writes: false }] },
     },
   },
   ':B': {
-    public: { $new: [{ args: ['Integer'], re: [':B'], writes: false }] },
-    instance: { public: { hb: [{ re: ['Integer'], writes: false }] } },
+    public: { $new: ['=f', { args: 'Integer', re: ['&', ':B'], writes: false }] },
+    instance: { public: { hb: ['=f', { re: 'Integer', writes: false }] } },
   },
 };
 
@@ -91,15 +91,15 @@ describe('the child of a parent class in another file', () => {
     await createActor(child, {
       compileOptions: { remotes: [{ path: 'svc', service: DOC }] },
       expects: [
-        { output: { id: '1', op: { $extend: { block: [], instance: ['~step', '~g'] } }, ty: { block: ['%t', 'List'], instance: ['%t', 'List', ['Text', 'Text']] }, to: 'svc:T', fr: ':U' } },
+        { output: { id: '1', op: { $extend: { block: [], instance: ['~step', '~g'] } }, ty: { block: ['=t', 'List'], instance: ['=t', 'List', ['Text', 'Text']] }, to: 'svc:T', fr: ':U' } },
         { input: { id: '1', re: [], to: ':U', fr: 'svc' } },
-        { output: { id: '2', op: { $extend: { block: [], instance: [] } }, ty: { block: ['%t', 'List'], instance: ['%t', 'List'] }, to: 'svc:T', fr: ':Bare' } },
+        { output: { id: '2', op: { $extend: { block: [], instance: [] } }, ty: { block: ['=t', 'List'], instance: ['=t', 'List'] }, to: 'svc:T', fr: ':Bare' } },
         { input: { id: '2', re: [], to: ':Bare', fr: 'svc' } },
-        { output: { id: '3', op: { $extend: { block: [], instance: ['~count', '~step'] } }, ty: { block: ['%t', 'List'], instance: ['%t', 'List', ['Text', 'Text']] }, to: 'svc:T', fr: ':R' } },
+        { output: { id: '3', op: { $extend: { block: [], instance: ['~count', '~step'] } }, ty: { block: ['=t', 'List'], instance: ['=t', 'List', ['Text', 'Text']] }, to: 'svc:T', fr: ':R' } },
         { input: { id: '3', re: [], to: ':R', fr: 'svc' } },
-        { output: { id: '4', op: { $extend: { block: [], instance: '~h' } }, ty: { block: ['%t', 'List'], instance: ['%t', 'List', 'Text'] }, to: 'svc:A', fr: ':AB' } },
+        { output: { id: '4', op: { $extend: { block: [], instance: '~h' } }, ty: { block: ['=t', 'List'], instance: ['=t', 'List', 'Text'] }, to: 'svc:A', fr: ':AB' } },
         { input: { id: '4', re: [], to: ':AB', fr: 'svc' } },
-        { output: { id: '5', op: { $extend: { block: [], instance: [] } }, ty: { block: ['%t', 'List'], instance: ['%t', 'List'] }, to: 'svc:B', fr: ':AB' } },
+        { output: { id: '5', op: { $extend: { block: [], instance: [] } }, ty: { block: ['=t', 'List'], instance: ['=t', 'List'] }, to: 'svc:B', fr: ':AB' } },
         { input: { id: '5', re: [], to: ':AB', fr: 'svc' } },
       ],
     });
@@ -109,15 +109,15 @@ describe('the child of a parent class in another file', () => {
     const actor = await createActor(child, {
       compileOptions: { remotes: [{ path: 'svc', service: DOC }] },
       expects: [
-        { output: { id: '1', op: { $extend: { block: [], instance: ['~step', '~g'] } }, ty: { block: ['%t', 'List'], instance: ['%t', 'List', ['Text', 'Text']] }, to: 'svc:T', fr: ':U' } },
+        { output: { id: '1', op: { $extend: { block: [], instance: ['~step', '~g'] } }, ty: { block: ['=t', 'List'], instance: ['=t', 'List', ['Text', 'Text']] }, to: 'svc:T', fr: ':U' } },
         { input: { id: '1', re: [], to: ':U', fr: 'svc' } },
-        { output: { id: '2', op: { $extend: { block: [], instance: [] } }, ty: { block: ['%t', 'List'], instance: ['%t', 'List'] }, to: 'svc:T', fr: ':Bare' } },
+        { output: { id: '2', op: { $extend: { block: [], instance: [] } }, ty: { block: ['=t', 'List'], instance: ['=t', 'List'] }, to: 'svc:T', fr: ':Bare' } },
         { input: { id: '2', re: [], to: ':Bare', fr: 'svc' } },
-        { output: { id: '3', op: { $extend: { block: [], instance: ['~count', '~step'] } }, ty: { block: ['%t', 'List'], instance: ['%t', 'List', ['Text', 'Text']] }, to: 'svc:T', fr: ':R' } },
+        { output: { id: '3', op: { $extend: { block: [], instance: ['~count', '~step'] } }, ty: { block: ['=t', 'List'], instance: ['=t', 'List', ['Text', 'Text']] }, to: 'svc:T', fr: ':R' } },
         { input: { id: '3', re: [], to: ':R', fr: 'svc' } },
-        { output: { id: '4', op: { $extend: { block: [], instance: '~h' } }, ty: { block: ['%t', 'List'], instance: ['%t', 'List', 'Text'] }, to: 'svc:A', fr: ':AB' } },
+        { output: { id: '4', op: { $extend: { block: [], instance: '~h' } }, ty: { block: ['=t', 'List'], instance: ['=t', 'List', 'Text'] }, to: 'svc:A', fr: ':AB' } },
         { input: { id: '4', re: [], to: ':AB', fr: 'svc' } },
-        { output: { id: '5', op: { $extend: { block: [], instance: [] } }, ty: { block: ['%t', 'List'], instance: ['%t', 'List'] }, to: 'svc:B', fr: ':AB' } },
+        { output: { id: '5', op: { $extend: { block: [], instance: [] } }, ty: { block: ['=t', 'List'], instance: ['=t', 'List'] }, to: 'svc:B', fr: ':AB' } },
         { input: { id: '5', re: [], to: ':AB', fr: 'svc' } },
       ],
     });
@@ -137,15 +137,15 @@ describe('the child of a parent class in another file', () => {
     const actor = await createActor(child, {
       compileOptions: { remotes: [{ path: 'svc', service: DOC }] },
       expects: [
-        { output: { id: '1', op: { $extend: { block: [], instance: ['~step', '~g'] } }, ty: { block: ['%t', 'List'], instance: ['%t', 'List', ['Text', 'Text']] }, to: 'svc:T', fr: ':U' } },
+        { output: { id: '1', op: { $extend: { block: [], instance: ['~step', '~g'] } }, ty: { block: ['=t', 'List'], instance: ['=t', 'List', ['Text', 'Text']] }, to: 'svc:T', fr: ':U' } },
         { input: { id: '1', re: [], to: ':U', fr: 'svc' } },
-        { output: { id: '2', op: { $extend: { block: [], instance: [] } }, ty: { block: ['%t', 'List'], instance: ['%t', 'List'] }, to: 'svc:T', fr: ':Bare' } },
+        { output: { id: '2', op: { $extend: { block: [], instance: [] } }, ty: { block: ['=t', 'List'], instance: ['=t', 'List'] }, to: 'svc:T', fr: ':Bare' } },
         { input: { id: '2', re: [], to: ':Bare', fr: 'svc' } },
-        { output: { id: '3', op: { $extend: { block: [], instance: ['~count', '~step'] } }, ty: { block: ['%t', 'List'], instance: ['%t', 'List', ['Text', 'Text']] }, to: 'svc:T', fr: ':R' } },
+        { output: { id: '3', op: { $extend: { block: [], instance: ['~count', '~step'] } }, ty: { block: ['=t', 'List'], instance: ['=t', 'List', ['Text', 'Text']] }, to: 'svc:T', fr: ':R' } },
         { input: { id: '3', re: [], to: ':R', fr: 'svc' } },
-        { output: { id: '4', op: { $extend: { block: [], instance: '~h' } }, ty: { block: ['%t', 'List'], instance: ['%t', 'List', 'Text'] }, to: 'svc:A', fr: ':AB' } },
+        { output: { id: '4', op: { $extend: { block: [], instance: '~h' } }, ty: { block: ['=t', 'List'], instance: ['=t', 'List', 'Text'] }, to: 'svc:A', fr: ':AB' } },
         { input: { id: '4', re: [], to: ':AB', fr: 'svc' } },
-        { output: { id: '5', op: { $extend: { block: [], instance: [] } }, ty: { block: ['%t', 'List'], instance: ['%t', 'List'] }, to: 'svc:B', fr: ':AB' } },
+        { output: { id: '5', op: { $extend: { block: [], instance: [] } }, ty: { block: ['=t', 'List'], instance: ['=t', 'List'] }, to: 'svc:B', fr: ':AB' } },
         { input: { id: '5', re: [], to: ':AB', fr: 'svc' } },
       ],
     });
@@ -172,15 +172,15 @@ describe('the child of a parent class in another file', () => {
     const actor = await createActor(child, {
       compileOptions: { remotes: [{ path: 'svc', service: DOC }] },
       expects: [
-        { output: { id: '1', op: { $extend: { block: [], instance: ['~step', '~g'] } }, ty: { block: ['%t', 'List'], instance: ['%t', 'List', ['Text', 'Text']] }, to: 'svc:T', fr: ':U' } },
+        { output: { id: '1', op: { $extend: { block: [], instance: ['~step', '~g'] } }, ty: { block: ['=t', 'List'], instance: ['=t', 'List', ['Text', 'Text']] }, to: 'svc:T', fr: ':U' } },
         { input: { id: '1', re: [], to: ':U', fr: 'svc' } },
-        { output: { id: '2', op: { $extend: { block: [], instance: [] } }, ty: { block: ['%t', 'List'], instance: ['%t', 'List'] }, to: 'svc:T', fr: ':Bare' } },
+        { output: { id: '2', op: { $extend: { block: [], instance: [] } }, ty: { block: ['=t', 'List'], instance: ['=t', 'List'] }, to: 'svc:T', fr: ':Bare' } },
         { input: { id: '2', re: [], to: ':Bare', fr: 'svc' } },
-        { output: { id: '3', op: { $extend: { block: [], instance: ['~count', '~step'] } }, ty: { block: ['%t', 'List'], instance: ['%t', 'List', ['Text', 'Text']] }, to: 'svc:T', fr: ':R' } },
+        { output: { id: '3', op: { $extend: { block: [], instance: ['~count', '~step'] } }, ty: { block: ['=t', 'List'], instance: ['=t', 'List', ['Text', 'Text']] }, to: 'svc:T', fr: ':R' } },
         { input: { id: '3', re: [], to: ':R', fr: 'svc' } },
-        { output: { id: '4', op: { $extend: { block: [], instance: '~h' } }, ty: { block: ['%t', 'List'], instance: ['%t', 'List', 'Text'] }, to: 'svc:A', fr: ':AB' } },
+        { output: { id: '4', op: { $extend: { block: [], instance: '~h' } }, ty: { block: ['=t', 'List'], instance: ['=t', 'List', 'Text'] }, to: 'svc:A', fr: ':AB' } },
         { input: { id: '4', re: [], to: ':AB', fr: 'svc' } },
-        { output: { id: '5', op: { $extend: { block: [], instance: [] } }, ty: { block: ['%t', 'List'], instance: ['%t', 'List'] }, to: 'svc:B', fr: ':AB' } },
+        { output: { id: '5', op: { $extend: { block: [], instance: [] } }, ty: { block: ['=t', 'List'], instance: ['=t', 'List'] }, to: 'svc:B', fr: ':AB' } },
         { input: { id: '5', re: [], to: ':AB', fr: 'svc' } },
       ],
     });
@@ -206,15 +206,15 @@ describe('the child of a parent class in another file', () => {
     const actor = await createActor(child, {
       compileOptions: { remotes: [{ path: 'svc', service: DOC }] },
       expects: [
-        { output: { id: '1', op: { $extend: { block: [], instance: ['~step', '~g'] } }, ty: { block: ['%t', 'List'], instance: ['%t', 'List', ['Text', 'Text']] }, to: 'svc:T', fr: ':U' } },
+        { output: { id: '1', op: { $extend: { block: [], instance: ['~step', '~g'] } }, ty: { block: ['=t', 'List'], instance: ['=t', 'List', ['Text', 'Text']] }, to: 'svc:T', fr: ':U' } },
         { input: { id: '1', re: [], to: ':U', fr: 'svc' } },
-        { output: { id: '2', op: { $extend: { block: [], instance: [] } }, ty: { block: ['%t', 'List'], instance: ['%t', 'List'] }, to: 'svc:T', fr: ':Bare' } },
+        { output: { id: '2', op: { $extend: { block: [], instance: [] } }, ty: { block: ['=t', 'List'], instance: ['=t', 'List'] }, to: 'svc:T', fr: ':Bare' } },
         { input: { id: '2', re: [], to: ':Bare', fr: 'svc' } },
-        { output: { id: '3', op: { $extend: { block: [], instance: ['~count', '~step'] } }, ty: { block: ['%t', 'List'], instance: ['%t', 'List', ['Text', 'Text']] }, to: 'svc:T', fr: ':R' } },
+        { output: { id: '3', op: { $extend: { block: [], instance: ['~count', '~step'] } }, ty: { block: ['=t', 'List'], instance: ['=t', 'List', ['Text', 'Text']] }, to: 'svc:T', fr: ':R' } },
         { input: { id: '3', re: [], to: ':R', fr: 'svc' } },
-        { output: { id: '4', op: { $extend: { block: [], instance: '~h' } }, ty: { block: ['%t', 'List'], instance: ['%t', 'List', 'Text'] }, to: 'svc:A', fr: ':AB' } },
+        { output: { id: '4', op: { $extend: { block: [], instance: '~h' } }, ty: { block: ['=t', 'List'], instance: ['=t', 'List', 'Text'] }, to: 'svc:A', fr: ':AB' } },
         { input: { id: '4', re: [], to: ':AB', fr: 'svc' } },
-        { output: { id: '5', op: { $extend: { block: [], instance: [] } }, ty: { block: ['%t', 'List'], instance: ['%t', 'List'] }, to: 'svc:B', fr: ':AB' } },
+        { output: { id: '5', op: { $extend: { block: [], instance: [] } }, ty: { block: ['=t', 'List'], instance: ['=t', 'List'] }, to: 'svc:B', fr: ':AB' } },
         { input: { id: '5', re: [], to: ':AB', fr: 'svc' } },
       ],
     });
@@ -232,15 +232,15 @@ describe('the child of a parent class in another file', () => {
     const actor = await createActor(child, {
       compileOptions: { remotes: [{ path: 'svc', service: DOC }] },
       expects: [
-        { output: { id: '1', op: { $extend: { block: [], instance: ['~step', '~g'] } }, ty: { block: ['%t', 'List'], instance: ['%t', 'List', ['Text', 'Text']] }, to: 'svc:T', fr: ':U' } },
+        { output: { id: '1', op: { $extend: { block: [], instance: ['~step', '~g'] } }, ty: { block: ['=t', 'List'], instance: ['=t', 'List', ['Text', 'Text']] }, to: 'svc:T', fr: ':U' } },
         { input: { id: '1', re: [], to: ':U', fr: 'svc' } },
-        { output: { id: '2', op: { $extend: { block: [], instance: [] } }, ty: { block: ['%t', 'List'], instance: ['%t', 'List'] }, to: 'svc:T', fr: ':Bare' } },
+        { output: { id: '2', op: { $extend: { block: [], instance: [] } }, ty: { block: ['=t', 'List'], instance: ['=t', 'List'] }, to: 'svc:T', fr: ':Bare' } },
         { input: { id: '2', re: [], to: ':Bare', fr: 'svc' } },
-        { output: { id: '3', op: { $extend: { block: [], instance: ['~count', '~step'] } }, ty: { block: ['%t', 'List'], instance: ['%t', 'List', ['Text', 'Text']] }, to: 'svc:T', fr: ':R' } },
+        { output: { id: '3', op: { $extend: { block: [], instance: ['~count', '~step'] } }, ty: { block: ['=t', 'List'], instance: ['=t', 'List', ['Text', 'Text']] }, to: 'svc:T', fr: ':R' } },
         { input: { id: '3', re: [], to: ':R', fr: 'svc' } },
-        { output: { id: '4', op: { $extend: { block: [], instance: '~h' } }, ty: { block: ['%t', 'List'], instance: ['%t', 'List', 'Text'] }, to: 'svc:A', fr: ':AB' } },
+        { output: { id: '4', op: { $extend: { block: [], instance: '~h' } }, ty: { block: ['=t', 'List'], instance: ['=t', 'List', 'Text'] }, to: 'svc:A', fr: ':AB' } },
         { input: { id: '4', re: [], to: ':AB', fr: 'svc' } },
-        { output: { id: '5', op: { $extend: { block: [], instance: [] } }, ty: { block: ['%t', 'List'], instance: ['%t', 'List'] }, to: 'svc:B', fr: ':AB' } },
+        { output: { id: '5', op: { $extend: { block: [], instance: [] } }, ty: { block: ['=t', 'List'], instance: ['=t', 'List'] }, to: 'svc:B', fr: ':AB' } },
         { input: { id: '5', re: [], to: ':AB', fr: 'svc' } },
       ],
     });
@@ -270,15 +270,15 @@ describe('the child of a parent class in another file', () => {
     const actor = await createActor(child, {
       compileOptions: { remotes: [{ path: 'svc', service: DOC }] },
       expects: [
-        { output: { id: '1', op: { $extend: { block: [], instance: ['~step', '~g'] } }, ty: { block: ['%t', 'List'], instance: ['%t', 'List', ['Text', 'Text']] }, to: 'svc:T', fr: ':U' } },
+        { output: { id: '1', op: { $extend: { block: [], instance: ['~step', '~g'] } }, ty: { block: ['=t', 'List'], instance: ['=t', 'List', ['Text', 'Text']] }, to: 'svc:T', fr: ':U' } },
         { input: { id: '1', re: [], to: ':U', fr: 'svc' } },
-        { output: { id: '2', op: { $extend: { block: [], instance: [] } }, ty: { block: ['%t', 'List'], instance: ['%t', 'List'] }, to: 'svc:T', fr: ':Bare' } },
+        { output: { id: '2', op: { $extend: { block: [], instance: [] } }, ty: { block: ['=t', 'List'], instance: ['=t', 'List'] }, to: 'svc:T', fr: ':Bare' } },
         { input: { id: '2', re: [], to: ':Bare', fr: 'svc' } },
-        { output: { id: '3', op: { $extend: { block: [], instance: ['~count', '~step'] } }, ty: { block: ['%t', 'List'], instance: ['%t', 'List', ['Text', 'Text']] }, to: 'svc:T', fr: ':R' } },
+        { output: { id: '3', op: { $extend: { block: [], instance: ['~count', '~step'] } }, ty: { block: ['=t', 'List'], instance: ['=t', 'List', ['Text', 'Text']] }, to: 'svc:T', fr: ':R' } },
         { input: { id: '3', re: [], to: ':R', fr: 'svc' } },
-        { output: { id: '4', op: { $extend: { block: [], instance: '~h' } }, ty: { block: ['%t', 'List'], instance: ['%t', 'List', 'Text'] }, to: 'svc:A', fr: ':AB' } },
+        { output: { id: '4', op: { $extend: { block: [], instance: '~h' } }, ty: { block: ['=t', 'List'], instance: ['=t', 'List', 'Text'] }, to: 'svc:A', fr: ':AB' } },
         { input: { id: '4', re: [], to: ':AB', fr: 'svc' } },
-        { output: { id: '5', op: { $extend: { block: [], instance: [] } }, ty: { block: ['%t', 'List'], instance: ['%t', 'List'] }, to: 'svc:B', fr: ':AB' } },
+        { output: { id: '5', op: { $extend: { block: [], instance: [] } }, ty: { block: ['=t', 'List'], instance: ['=t', 'List'] }, to: 'svc:B', fr: ':AB' } },
         { input: { id: '5', re: [], to: ':AB', fr: 'svc' } },
       ],
     });
@@ -302,7 +302,7 @@ describe('the child of a parent class in another file', () => {
     const actor = await createActor(child, {
       compileOptions: { remotes: [{ path: 'svc', service: DOC }] },
       expects: [
-        { output: { id: '1', op: { $extend: { block: [], instance: ['~step', '~g'] } }, ty: { block: ['%t', 'List'], instance: ['%t', 'List', ['Text', 'Text']] }, to: 'svc:T', fr: ':U' } },
+        { output: { id: '1', op: { $extend: { block: [], instance: ['~step', '~g'] } }, ty: { block: ['=t', 'List'], instance: ['=t', 'List', ['Text', 'Text']] }, to: 'svc:T', fr: ':U' } },
         { input: { id: '1', ex: { $extend: 'unknown_name' }, to: ':U', fr: 'svc' } },
       ],
     });
@@ -335,7 +335,7 @@ describe('the parent class, extended from another file', () => {
   it("builds a layer for an actor under a recorded extender, and runs its code there in that actor's context", async () => {
     const actor = await createActor(parent);
     await expectActorBehavior(actor,
-      { input: { id: '1', op: { $extend: { block: [], instance: ['~step', '~g'] } }, to: ':T', fr: 'main:U', ty: { block: ['%t', 'List'], instance: ['%t', 'List', ['Text', 'Text']] } } },
+      { input: { id: '1', op: { $extend: { block: [], instance: ['~step', '~g'] } }, to: ':T', fr: 'main:U', ty: { block: ['=t', 'List'], instance: ['=t', 'List', ['Text', 'Text']] } } },
       { output: { id: '1', re: [], to: 'main:U', fr: ':T' } },
       { input: { id: '6', op: { $new: { n: 10 } }, ty: { n: 'Integer' }, as: 'main:U:1', to: ':T', fr: 'main:U:1' } },
       { output: { id: '6', re: '#<:T:1>', ty: ':T', to: 'main:U:1', fr: ':T' } },
@@ -363,7 +363,7 @@ describe('the parent class, extended from another file', () => {
   it("a cell the extender redeclares is read there; another actor under it gets its own layer", async () => {
     const actor = await createActor(parent);
     await expectActorBehavior(actor,
-      { input: { id: '3', op: { $extend: { block: [], instance: ['~count', '~step'] } }, to: ':T', fr: 'main:R', ty: { block: ['%t', 'List'], instance: ['%t', 'List', ['Text', 'Text']] } } },
+      { input: { id: '3', op: { $extend: { block: [], instance: ['~count', '~step'] } }, to: ':T', fr: 'main:R', ty: { block: ['=t', 'List'], instance: ['=t', 'List', ['Text', 'Text']] } } },
       { output: { id: '3', re: [], to: 'main:R', fr: ':T' } },
       { input: { id: '6', op: { $new: { n: 5 } }, ty: { n: 'Integer' }, as: 'main:R:1', to: ':T', fr: 'main:R:1' } },
       { output: { id: '6', re: '#<:T:1>', ty: ':T', to: 'main:R:1', fr: ':T' } },
@@ -383,9 +383,9 @@ describe('the parent class, extended from another file', () => {
   it("refuses a table naming what its instances lack, and a layer is its builder's alone", async () => {
     const actor = await createActor(parent);
     await expectActorBehavior(actor,
-      { input: { id: '1', op: { $extend: { block: [], instance: '~nope' } }, to: ':T', fr: 'main:U', ty: { block: ['%t', 'List'], instance: ['%t', 'List', 'Text'] } } },
+      { input: { id: '1', op: { $extend: { block: [], instance: '~nope' } }, to: ':T', fr: 'main:U', ty: { block: ['=t', 'List'], instance: ['=t', 'List', 'Text'] } } },
       { output: { id: '1', ex: { $extend: 'unknown_name' }, to: 'main:U', fr: ':T' } },
-      { input: { id: '2', op: { $extend: { block: [], instance: '~step' } }, to: ':T', fr: 'main:U', ty: { block: ['%t', 'List'], instance: ['%t', 'List', 'Text'] } } },
+      { input: { id: '2', op: { $extend: { block: [], instance: '~step' } }, to: ':T', fr: 'main:U', ty: { block: ['=t', 'List'], instance: ['=t', 'List', 'Text'] } } },
       { output: { id: '2', re: [], to: 'main:U', fr: ':T' } },
       { input: { id: '3', op: { $new: { n: 10 } }, ty: { n: 'Integer' }, as: 'main:U:1', to: ':T', fr: 'main:U:1' } },
       { output: { id: '3', re: '#<:T:1>', ty: ':T', to: 'main:U:1', fr: ':T' } },

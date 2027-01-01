@@ -1,7 +1,7 @@
 // Throws outside any handler, a turn after it is told to: the process crashes.
 export const document = {
   public: {
-    'go.': [{ writes: true }],
+    'go.': ['=f', { writes: true }],
   },
 };
 

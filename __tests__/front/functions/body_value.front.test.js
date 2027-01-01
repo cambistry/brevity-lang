@@ -54,15 +54,15 @@ describe("a body's last line as its value", () => {
   });
 
   it('a lambda ending on a silent call is typed silent: no reply, and it writes', () => {
-    expect(local('@lambdas.', 'q.').ty).toEqual(['%f', { writes: true }]);
+    expect(local('@lambdas.', 'q.').ty).toEqual(['=f', { writes: true }]);
     const fns = [];
     const walk = (x) => { if (!x || typeof x !== 'object') return; if (x.type === 'Function') fns.push(x); Object.values(x).forEach(walk); };
     walk(local('@lambdas.', 's'));
-    expect(fns.map(f => f.ty)).toEqual([['%f', { writes: true }]]);
+    expect(fns.map(f => f.ty)).toEqual([['=f', { writes: true }]]);
   });
 
   it('a lambda ending on a value keeps its reply', () => {
-    expect(local('@lambdas.', 'h').ty).toEqual(['%f', { re: ['Integer'] }]);
+    expect(local('@lambdas.', 'h').ty).toEqual(['=f', { re: 'Integer' }]);
   });
 });
 
@@ -306,7 +306,7 @@ describe("a lone if written last that returns", () => {
   it("replies its return's value or '()': a function's, and a lambda's", () => {
     expect(printContract(functionIn(tree, '@one'))).toBe('@one replies null, (Boolean) -> (Integer) | (), as a value (Boolean) -> (Integer) | ()');
     const lambda = functionIn(tree, '@go').body.find(s => s.value?.type === 'Function').value;
-    expect(lambda.ty).toEqual(['%f', { args: ['Boolean'], re: ['%or', 'Integer', []] }]);
+    expect(lambda.ty).toEqual(['=f', { args: 'Boolean', re: ['=or', 'Integer', []] }]);
     expect(lambda.body.at(-1)).toEqual(expect.objectContaining({ type: 'Return', fields: [] }));
   });
 
@@ -341,7 +341,7 @@ describe("an else-if chain with no final else, written last", () => {
   it("replies its returns' values or '()': a function's, and a lambda's", () => {
     expect(printContract(functionIn(tree, '@one'))).toBe('@one replies null, (Boolean) -> (Integer) | (), as a value (Boolean) -> (Integer) | (), replays on n');
     const lambda = functionIn(tree, '@go').body.find(s => s.value?.type === 'Function').value;
-    expect(lambda.ty).toEqual(['%f', { args: ['Boolean'], re: ['%or', 'Integer', []] }]);
+    expect(lambda.ty).toEqual(['=f', { args: 'Boolean', re: ['=or', 'Integer', []] }]);
     expect(lambda.body.at(-1)).toEqual(expect.objectContaining({ type: 'Return', fields: [] }));
   });
 

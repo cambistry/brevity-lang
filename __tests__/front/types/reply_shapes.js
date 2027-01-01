@@ -46,15 +46,15 @@ export const READS = [
   { name: 'a field of a term', local: 'p P = P(k: 1)', expr: 'p.k', type: 'Integer', ty: 'Integer' },
   { name: 'a field of anything', params: '(a Anything)', expr: 'a.k', type: 'Anything', ty: 'Integer' },
   { name: 'reduce', local: 'xs List[Integer] = [1, 2]', expr: 'reduce 0, xs, (a Integer, x Integer) -> a + x', type: 'Integer', ty: 'Integer' },
-  { name: 'a map', local: 'xs List[Integer] = [1, 2]', expr: 'List.map(xs, (x Integer) -> x + 1)', type: 'List[Integer]', ty: ['%t', 'List', ['Integer', 'Integer']] },
+  { name: 'a map', local: 'xs List[Integer] = [1, 2]', expr: 'List.map(xs, (x Integer) -> x + 1)', type: 'List[Integer]', ty: ['=t', 'List', ['Integer', 'Integer']] },
   { name: 'once', params: '(n Integer)', expr: 'once(n)', type: 'Integer', ty: 'Integer' },
   { name: 'two positional params', params: '(a Integer, b Integer)', expr: 'a + b', type: 'Integer', ty: 'Integer' },
   { name: 'a named param', params: '(k: Integer)', expr: 'k', type: 'Integer', ty: 'Integer' },
   { name: 'an if', params: '(c Boolean)', expr: 'if (c) 1 else 2', type: 'Integer', ty: 'Integer' },
   { name: 'a param of a class', params: '(bx Box)', expr: 'bx.get()', type: 'Integer', ty: 'Integer' },
   { name: 'a param of a class, its published param', params: '(bx Box)', expr: 'bx.label', type: 'Text', ty: 'Text' },
-  { name: 'a param of a List', params: '(ys List[Integer])', expr: 'ys', type: 'List[Integer]', ty: ['%t', 'List', ['Integer', 'Integer']] },
-  { name: 'a param of a List of one', params: '(ys List[Integer])', expr: 'ys', type: 'List[Integer]', ty: ['%t', 'List', 'Integer'],
+  { name: 'a param of a List', params: '(ys List[Integer])', expr: 'ys', type: 'List[Integer]', ty: ['=t', 'List', ['Integer', 'Integer']] },
+  { name: 'a param of a List of one', params: '(ys List[Integer])', expr: 'ys', type: 'List[Integer]', ty: ['=t', 'List', 'Integer'],
     note: 'a List of one is its element, its tag the List\'s (notes/wire-op-args-bracketed-re-collapsed-2026-12-11.md)' },
   { name: 'an element of a List param', params: '(ys List[Integer])', expr: 'ys[0]', type: 'Integer | null', ty: 'Integer' },
   { name: 'a param of a term', params: '(pp P)', expr: 'pp.k', type: 'Integer', ty: 'Integer' },
@@ -185,9 +185,9 @@ export const HARVESTED = [
     decls: 'term Entry(key: Text)', params: '(an Anything)', expr: 'an', type: 'Anything', ty: ':Entry' },
 
   { name: 'a mixed List held as anything',
-    expr: '[1, "a"]', type: 'Anything', ty: ['%t', 'List', ['Integer', 'Text']], note: "a List's tag is its elements' by position (notes/wire-list-tags-2026-12-10.md)" },
+    expr: '[1, "a"]', type: 'Anything', ty: ['=t', 'List', ['Integer', 'Text']], note: "a List's tag is its elements' by position (notes/wire-list-tags-2026-12-10.md)" },
   { name: 'a List held by an anything param',
-    params: '(an Anything)', expr: 'an', type: 'Anything', ty: ['%t', 'List', ['Integer', 'Integer']], note: "a List's tag is its elements' by position (notes/wire-list-tags-2026-12-10.md)" },
+    params: '(an Anything)', expr: 'an', type: 'Anything', ty: ['=t', 'List', ['Integer', 'Integer']], note: "a List's tag is its elements' by position (notes/wire-list-tags-2026-12-10.md)" },
 
   { name: "a recursive local function as an if branch's value",
     params: '(n Integer)', local: `f = (k Integer, acc Integer) : Integer -> if (k <= 1) acc else f(k - 1, acc * k)
@@ -265,13 +265,13 @@ export const HARVESTED = [
     decls: 'term R(Integer, f: () -> (Integer))', members: 'own = { 5 }', local: 'r = R(0, f: &own)', expr: '"#{r.f()}!"', type: 'Text', ty: 'Text', note: 'ty Text' },
   { name: "a callback field's call in a List element",
     decls: 'term R(Integer, f: () -> (Integer))', members: 'own = { 5 }', local: `r = R(0, f: &own)
-      xs List[Integer] = [r.f(), 1]`, expr: 'xs', type: 'List[Integer]', ty: ['%t', 'List', ['Integer', 'Integer']], note: 'ty the declared List[Integer], by position' },
+      xs List[Integer] = [r.f(), 1]`, expr: 'xs', type: 'List[Integer]', ty: ['=t', 'List', ['Integer', 'Integer']], note: 'ty the declared List[Integer], by position' },
   { name: "a callback field's call in a lambda",
     decls: 'term R(Integer, f: () -> (Integer))', members: 'own = { 5 }', local: `r = R(0, f: &own)
       g = () -> { return r.f() + 1 }`, expr: 'g()', type: 'Integer', ty: 'Integer', note: 'ty from the sum' },
 
   { name: "a map's concat of a call on an actor",
-    decls: '@Pub = () -> *{ @who = { return "public" } }', local: 'xs List[Text] = List.map([@Pub()], (b Actor) -> (b as @Pub).who() + "!")', expr: 'xs', type: 'List[Text]', ty: ['%t', 'List', 'Text'], note: "a List of one: ty its element's, the declared List[Text]" },
+    decls: '@Pub = () -> *{ @who = { return "public" } }', local: 'xs List[Text] = List.map([@Pub()], (b Actor) -> (b as @Pub).who() + "!")', expr: 'xs', type: 'List[Text]', ty: ['=t', 'List', 'Text'], note: "a List of one: ty its element's, the declared List[Text]" },
   { name: 'a concat of a call on an Actor param, coerced',
     decls: '@Pub = () -> *{ @who = { return "public" } }', members: `bodyActor = (b Actor) -> {
       t Text = (b as @Pub).who() + "!"
@@ -350,7 +350,7 @@ export const PROGRAMS = [
     return [0]
   }
   @probe = { return @f(0) }
-`, ty: ['%t', 'List', ['Integer', 'Integer']], note: 'ty the declared List[Integer], by position' },
+`, ty: ['=t', 'List', ['Integer', 'Integer']], note: 'ty the declared List[Integer], by position' },
 
   { name: "a class function's destructured name beside a file binding of it", source: `
   pair = () -> { return 1, 2 }
@@ -526,7 +526,7 @@ export const PROGRAMS = [
 ];
 
 // Whether a `ty` holds `[T]` anywhere: a tuple of one tag, which reduces to the tag.
-const isTag = (t) => Array.isArray(t) && typeof t[0] === 'string' && t[0].startsWith('%');
+const isTag = (t) => Array.isArray(t) && typeof t[0] === 'string' && t[0].startsWith('=');
 const unreduced = (t) => Array.isArray(t)
   ? (isTag(t) ? t.slice(1).some(unreduced) : t.length === 1 || t.some(unreduced))
   : t !== null && typeof t === 'object' && Object.values(t).some(unreduced);

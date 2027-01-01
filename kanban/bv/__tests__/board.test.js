@@ -54,7 +54,7 @@ describe('the board\'s model', () => {
         { slug: 'done', name: 'done', cards: [] },
         { slug: 'odd', name: '?odd', cards: ['delta'] },
       ],
-      ty: ['%t', 'List', [':Column', ':Column', ':Column', ':Column']],
+      ty: ['=t', 'List', [':Column', ':Column', ':Column', ':Column']],
       to: 'c',
     });
   });
@@ -72,7 +72,7 @@ describe('the board\'s model', () => {
         { slug: 'done', name: 'done', cards: [] },
         { slug: 'odd', name: '?odd', cards: ['delta'] },
       ],
-      ty: ['%t', 'List', [':Column', ':Column', ':Column', ':Column']],
+      ty: ['=t', 'List', [':Column', ':Column', ':Column', ':Column']],
       to: 'c',
     });
   });
@@ -89,7 +89,7 @@ describe('the board\'s model', () => {
         { slug: 'todo', name: 'To Do', cards: ['gamma', 'beta', 'alpha'] },
         { slug: 'done', name: 'done', cards: ['delta'] },
       ],
-      ty: ['%t', 'List', [':Column', ':Column', ':Column']],
+      ty: ['=t', 'List', [':Column', ':Column', ':Column']],
       to: 'c',
     });
   });

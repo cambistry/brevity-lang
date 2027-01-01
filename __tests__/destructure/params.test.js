@@ -24,9 +24,9 @@ import { compileSource, compileActor } from '../helpers.js';
 describe('destructure params — single function', () => {
   const manifest = {
     ':Point': {
-      public: { $new: [{ args: ['Integer', 'Integer'], re: [':Point'], writes: false }] },
+      public: { $new: ['=f', { args: ['=', 'Integer', 'Integer'], re: ['&', ':Point'], writes: false }] },
       instance: {
-        public: { x: [{ re: ['Integer'], writes: false }], y: [{ re: ['Integer'], writes: false }] },
+        public: { x: ['=f', { re: 'Integer', writes: false }], y: ['=f', { re: 'Integer', writes: false }] },
       },
     },
   };
@@ -55,7 +55,7 @@ describe('destructure params — single function', () => {
 });
 
 describe('destructure params — single constant', () => {
-  const manifest = { public: { MAGIC: [{ re: ['Text'], writes: false }] } };
+  const manifest = { public: { MAGIC: ['=f', { re: 'Text', writes: false }] } };
 
   it('destructured constant compiles', () => {
     expect(() => compileSource(`
@@ -67,7 +67,7 @@ describe('destructure params — single constant', () => {
 });
 
 describe('destructure params — single cell', () => {
-  const manifest = { public: { count: [{ re: ['Integer'], writes: false }] } };
+  const manifest = { public: { count: ['=f', { re: 'Integer', writes: false }] } };
 
   it('destructured cell read compiles', () => {
     expect(() => compileSource(`
@@ -86,16 +86,16 @@ describe('destructure params — single cell', () => {
 describe('destructure params — multiple members', () => {
   const domDocument = {
     public: {
-      Element: [{ re: ['Element'], writes: false }],
-      div: [{ re: ['Element'], writes: false }],
-      p: [{ re: ['Element'], writes: false }],
+      Element: ['=f', { re: 'Element', writes: false }],
+      div: ['=f', { re: 'Element', writes: false }],
+      p: ['=f', { re: 'Element', writes: false }],
     },
   };
   const mixedManifest = {
     public: {
-      greet: [{ args: [{ name: 'Text' }], re: [{ greeting: 'Text' }], writes: false }],
-      VERSION: [{ re: ['Text'], writes: false }],
-      count: [{ re: ['Integer'], writes: false }],
+      greet: ['=f', { args: { name: 'Text' }, re: { greeting: 'Text' }, writes: false }],
+      VERSION: ['=f', { re: 'Text', writes: false }],
+      count: ['=f', { re: 'Integer', writes: false }],
     },
   };
 
@@ -128,14 +128,14 @@ describe('destructure params — multiple members', () => {
 describe('destructure params — aliasing', () => {
   const manifest = {
     public: {
-      create: [{ re: ['Text'], writes: false }],
-      CONFIG: [{ re: ['Text'], writes: false }],
-      Func: [{ re: ['Text'], writes: false }],
-      Scale: [{ re: ['Integer'], writes: false }],
+      create: ['=f', { re: 'Text', writes: false }],
+      CONFIG: ['=f', { re: 'Text', writes: false }],
+      Func: ['=f', { re: 'Text', writes: false }],
+      Scale: ['=f', { re: 'Integer', writes: false }],
     },
     ':Point': {
-      public: { $new: [{ args: ['Integer', 'Integer'], re: [':Point'], writes: false }] },
-      instance: { public: { x: [{ re: ['Integer'], writes: false }] } },
+      public: { $new: ['=f', { args: ['=', 'Integer', 'Integer'], re: ['&', ':Point'], writes: false }] },
+      instance: { public: { x: ['=f', { re: 'Integer', writes: false }] } },
     },
   };
 
@@ -186,7 +186,7 @@ describe('destructure params — aliasing', () => {
 describe('destructure params — unclaimed source', () => {
   it('with a document, compiles', () => {
     const manifest = {
-      public: { greet: [{ args: [{ name: 'Text' }], re: [{ greeting: 'Text' }], writes: false }] },
+      public: { greet: ['=f', { args: { name: 'Text' }, re: { greeting: 'Text' }, writes: false }] },
     };
     expect(() => compileSource(`
       use :greet = "./service"
@@ -222,8 +222,8 @@ describe('destructure params — inline interface', () => {
 // One script for the outgoing-message and roundtrip describes.
 const greeterManifest = {
   public: {
-    greet: [{ args: [{ name: 'Text' }], re: [{ greeting: 'Text' }], writes: false }],
-    'ping.': [{ writes: true }],
+    greet: ['=f', { args: { name: 'Text' }, re: { greeting: 'Text' }, writes: false }],
+    'ping.': ['=f', { writes: true }],
   },
 };
 const greeter = `
@@ -308,9 +308,9 @@ describe('destructure params — full roundtrip', () => {
 describe('destructure params — uniform addressable ops', () => {
   const manifest = {
     public: {
-      greet: [{ args: [{ name: 'Text' }], re: [{ greeting: 'Text' }], writes: false }],
-      VERSION: [{ re: ['Text'], writes: false }],
-      count: [{ re: ['Integer'], writes: false }],
+      greet: ['=f', { args: { name: 'Text' }, re: { greeting: 'Text' }, writes: false }],
+      VERSION: ['=f', { re: 'Text', writes: false }],
+      count: ['=f', { re: 'Integer', writes: false }],
     },
   };
 

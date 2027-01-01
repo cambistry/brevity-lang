@@ -125,7 +125,7 @@ function liveReplies(actor) {
     // One value, a List of its parts, tagged by position as any List is: a Text part \`Text\`, a hole
     // \`&Text\` (notes/wire-list-tags-2026-12-10.md).
     const parts = reply[0].expr.parts.map(p => (p.hole ? '&Text' : 'Text'));
-    reply[0].wireTag = ['%t', 'List', parts.length === 1 ? parts[0] : parts];
+    reply[0].wireTag = ['=t', 'List', parts.length === 1 ? parts[0] : parts];
   }
 }
 

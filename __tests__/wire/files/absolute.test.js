@@ -42,7 +42,7 @@ describe.each(['js', 'erlang', 'rust'])('an absolute path on %s', (target) => {
 
   it('a Dir of a glob outside the app names its files', async () => {
     expect(await host.send(app, { id: '3', op: { names: { g: `${far}/*.txt` } }, ty: { g: 'Text' }, fr: 'c' }))
-      .toEqual({ id: '3', re: ['one.txt', 'two.txt'], ty: ['%t', 'List', ['Text', 'Text']], to: 'c' });
+      .toEqual({ id: '3', re: ['one.txt', 'two.txt'], ty: ['=t', 'List', ['Text', 'Text']], to: 'c' });
   });
 
   it('a file\'s path is its absolute path', async () => {

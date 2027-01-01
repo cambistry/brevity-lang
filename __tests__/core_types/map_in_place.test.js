@@ -41,16 +41,16 @@ describe('a *Map cell written in place', () => {
 
   it('a loop of writes, each reading the cell; the Map as written', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: { 'fill!': ['b', 'a', 'b', 'c'] }, ty: ['%t', 'List', ['Text', 'Text', 'Text', 'Text']], fr: 'c' } },
+      { input: { id: '1', op: { 'fill!': ['b', 'a', 'b', 'c'] }, ty: ['=t', 'List', ['Text', 'Text', 'Text', 'Text']], fr: 'c' } },
       { output: { id: '1', re: 3, ty: 'Integer', to: 'c' } },
       { input: { id: '2', op: 'all', fr: 'c' } },
-      { output: { id: '2', re: [['a', 1], ['b', 0], ['c', 2]], ty: ['%t', 'Map', [['Text', 'Integer'], ['Text', 'Integer'], ['Text', 'Integer']]], to: 'c' } },
+      { output: { id: '2', re: [['a', 1], ['b', 0], ['c', 2]], ty: ['=t', 'Map', [['Text', 'Integer'], ['Text', 'Integer'], ['Text', 'Integer']]], to: 'c' } },
     );
   });
 
   it('a Map bound, passed or kept in another cell keeps its entries when the cell is written', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: { 'fill!': ['b', 'a', 'c'] }, ty: ['%t', 'List', ['Text', 'Text', 'Text']], fr: 'c' } },
+      { input: { id: '1', op: { 'fill!': ['b', 'a', 'c'] }, ty: ['=t', 'List', ['Text', 'Text', 'Text']], fr: 'c' } },
       { output: { id: '1', re: 3, ty: 'Integer', to: 'c' } },
       { input: { id: '2', op: 'bound!', fr: 'c' } },
       { output: { id: '2', re: 3003, ty: 'Integer', to: 'c' } },

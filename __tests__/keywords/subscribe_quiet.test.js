@@ -6,7 +6,7 @@ import { createActor, expectActorBehavior } from '../helpers.js';
 // notes/sub-quiet-2026-12-05.md.
 
 const DOC = {
-  ':s': { public: { get: [{ re: ['Integer'], writes: false }] } },
+  ':s': { public: { get: ['=f', { re: 'Integer', writes: false }] } },
 };
 const remotes = [{ path: './svc', service: DOC }];
 

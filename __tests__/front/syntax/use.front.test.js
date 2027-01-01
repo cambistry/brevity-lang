@@ -84,7 +84,7 @@ describe('use — errors', () => {
 // `use Board::Column` reaches `Column` in `./board`, as `use :Column = "./board"` does
 // (notes/use-from-2026-12-02.md). A typed binding (`use n Integer = limit`) is a value.
 describe('use — documents and values the host supplies', () => {
-  const board = { public: { first: [{ re: [':Column'], writes: false }] }, types: { ':Column': [{ slug: 'Text' }] } };
+  const board = { public: { first: ['=f', { re: ':Column', writes: false }] }, types: { ':Column': { slug: 'Text' } } };
 
   it('a binding below is no binding above', () => {
     expect(() => compileTree(`

@@ -121,7 +121,7 @@ describe('use bindings — forms', () => {
 });
 
 describe('inline definition wins over the remote document', () => {
-  const remotes = [{ path: '/db', service: { public: { 'put.': [{ args: [{ key: 'Text', value: 'Text' }], writes: true }] } } }];
+  const remotes = [{ path: '/db', service: { public: { 'put.': ['=f', { args: { key: 'Text', value: 'Text' }, writes: true }] } } }];
 
   it('an undeclared method is an error even when the remote has it', () => {
     expect(() => compile(extract(`

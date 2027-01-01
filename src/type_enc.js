@@ -9,17 +9,19 @@ import { BUILTIN_TYPE_NAMES } from './ast.js';
 //   ":T"                                an instance of the file's class `T`: a class's
 //                                       address is its instances' type (which an
 //                                       address names, a class or a type, is what it is)
-//   ["%t", "List", ["Integer"]]         a generic (genericOf): its name, then its
-//                                       parameters, one entry list; a List's is its element
+//   ["=t", "List", ["Integer"]]         a generic (genericOf): its name, then its
+//                                       parameters, one entry list; a List's is its element.
+//                                       The wire writes it \`["List", "Integer"]\` (wireType)
 //   ["Text", { "n": "Integer" }]        an anonymous shape: its entry list
-//   ["%opt", T]                         optional (optionalOf)
-//   ["%or", A, B]                       a union (unionOf); `null` is JSON null
-//   ["%f", sig, …]                      a function (fnOf): its signatures, `args`, `re`,
-//                                       `writes`, each as an op's
+//   ["=opt", T]                         optional (optionalOf)
+//   ["=or", A, B]                       a union (unionOf); `null` is JSON null
+//   ["=f", sig, …]                      a function (fnOf): its profiles, `args`, `re`,
+//                                       `writes`, each as an op's; `args` and `re` in a
+//                                       tuple's form (`["=", "Integer", "Text"]`, `"Integer"`)
 //   ":*"                                self's class: a reply that is the receiver itself
 //
-// A tagged form is an array headed by a `%` string (notes/wire-tagged-forms-2026-11-24.md):
-// no address starts with an unquoted `%`, so the head is never a type.
+// A tagged form is an array headed by a `=` string (notes/wire-tagged-forms-2026-11-24.md):
+// no address starts with an unquoted `=`, so the head is never a type.
 // An entry list (params, a reply, a type's fields) is written as `ty` writes it:
 // positional entries are items, named entries sit in one object, after them.
 // An anonymous shape `(Text, n: Integer)` is an `Tuple` with those parameters.
@@ -48,7 +50,7 @@ const keyOf = (t) => JSON.stringify(t);
 export const isSelf = (t) => t === ':*';
 
 // A tagged form: an array headed by its tag.
-const TAGS = new Set(['%or', '%opt', '%f', '%t', '%many']);
+const TAGS = new Set(['=', '=or', '=opt', '=f', '=t', '=many']);
 export const isTagged = (t) => Array.isArray(t) && TAGS.has(t[0]);
 // A tagged form's operands, or an array's items.
 export const operands = (t) => (isTagged(t) ? t.slice(1) : t);
@@ -56,6 +58,8 @@ export const operands = (t) => (isTagged(t) ? t.slice(1) : t);
 // The addresses an encoding names (a generic's name among them), as a Set.
 export const addressesIn = (t, out = new Set()) => {
   if (typeof t === 'string') out.add(t);
+  // A function type's profiles are held in the wire's grammar: read back, each its types.
+  else if (isFn(t)) for (const sig of fnSignatures(t)) { addressesIn(sig.args, out); addressesIn(sig.re, out); }
   else if (Array.isArray(t)) operands(t).forEach(x => addressesIn(x, out));
   else if (t && typeof t === 'object') for (const v of Object.values(t)) addressesIn(v, out);
   return out;
@@ -73,15 +77,15 @@ export const typeFields = (node, key, as = key) => {
   return {};
 };
 
-export const unionOf = (ms) => ['%or', ...ms];
-export const isUnion = (t) => Array.isArray(t) && t[0] === '%or';
+export const unionOf = (ms) => ['=or', ...ms];
+export const isUnion = (t) => Array.isArray(t) && t[0] === '=or';
 // A union's members, or the type alone.
 export const members = (t) => (isUnion(t) ? t.slice(1) : [t]);
 
 // ── Replies ───────────────────────────────────────────────────────────────────
 // A reply's union of shapes. A one-entry shape is its type alone, when the type can't be
 // read as a shape: a type string, null or a tagged form (`-> Integer | Text` is
-// `['%or', 'Integer', 'Text']`).
+// `['=or', 'Integer', 'Text']`).
 const aloneable = (e) => e === null || typeof e === 'string' || isTagged(e);
 export const replyUnionOf = (shapes) => {
   // The same shape twice is that shape once.
@@ -108,8 +112,8 @@ export const isMixedReply = (t) => t !== undefined && t !== null && !isNamedEntr
   && replyShapes(t).every(m => isShape(m) && m.length > 1 && isNamedEntries(m[m.length - 1]));
 
 // ── Optionals ─────────────────────────────────────────────────────────────────
-export const optionalOf = (t) => ['%opt', t];
-export const isOptional = (t) => Array.isArray(t) && t[0] === '%opt';
+export const optionalOf = (t) => ['=opt', t];
+export const isOptional = (t) => Array.isArray(t) && t[0] === '=opt';
 // An optional's type, or the type alone.
 export const optionalType = (t) => (isOptional(t) ? t[1] : t);
 
@@ -119,11 +123,11 @@ export const isNamedEntries = (v) => !!v && typeof v === 'object' && !Array.isAr
 
 // ── Generics ──────────────────────────────────────────────────────────────────
 // A generic: its name (an address), then its parameters, one entry list.
-// A run of slots, any number, each a T (`['%many', 'Anything']`), standing among a tuple's
+// A run of slots, any number, each a T (`['=many', 'Anything']`), standing among a tuple's
 // entries, positional and named, their count the value's: a value whose slots nothing here
 // types, held whole (notes/wire-tagged-forms-2026-11-24.md).
-export const runOf = (t) => ['%many', t];
-export const isRun = (t) => Array.isArray(t) && t[0] === '%many';
+export const runOf = (t) => ['=many', t];
+export const isRun = (t) => Array.isArray(t) && t[0] === '=many';
 export const runType = (t) => (isRun(t) ? t[1] : undefined);
 // Whether an entry list holds a run.
 export const hasRun = (t) => isShape(t) && t.some(isRun);
@@ -141,8 +145,8 @@ export const slotOf = (t, k) => {
   return run ? runType(run) : undefined;
 };
 
-export const genericOf = (name, params) => ['%t', name, params];
-export const isGeneric = (t) => Array.isArray(t) && t[0] === '%t';
+export const genericOf = (name, params) => ['=t', name, params];
+export const isGeneric = (t) => Array.isArray(t) && t[0] === '=t';
 // A generic's name (`List`), or null.
 export const genericName = (t) => (isGeneric(t) ? t[1] : null);
 // A generic's parameters, an entry list.
@@ -158,7 +162,7 @@ export const ofAnything = (t) => {
 };
 export const listOf = (element) => intern(genericOf('List', [element ?? 'Anything']));
 // A Map's type: \`Map[K, V]\`, its key's type and its value's (notes/map-and-collection-literals-2026-12-26.md).
-// An empty literal's, before a slot types it, is \`['%t', 'Map', []]\`.
+// An empty literal's, before a slot types it, is \`['=t', 'Map', []]\`.
 export const isMap = (t) => genericName(t) === 'Map';
 export const mapOf = (key, value) => intern(genericOf('Map', [key, value]));
 // A Map's key's type and its value's; \`Anything\` where it says none (an empty literal's).
@@ -169,13 +173,113 @@ export const mapValue = (t) => (isMap(t) ? genericParams(t)[1] ?? 'Anything' : '
 export const MAP_KEY_TYPES = new Set(['Text', 'Integer', 'Anything']);
 
 // ── Functions ─────────────────────────────────────────────────────────────────
-export const fnOf = (signatures) => ['%f', ...signatures];
-export const isFn = (t) => Array.isArray(t) && t[0] === '%f';
+// A function type is its profiles, in order, tried in order: `["=f", { args, re, writes }, …]`
+// (notes/wire-values-carry-their-heads-2027-01-01.md). A profile's `args` and `re` are the types of
+// a tuple's slots, written as a tuple value is: `"="` heads two or more, the named part last, one
+// slot is its type alone, none is `[]` (`slotsForm`). A reply of several shapes is `=or` of them, each
+// so written. Built by `fnOf` from profiles whose `args` and `re` are entry lists, and read back so
+// by `fnSignatures`: every pass sees entry lists, and the form is the wire's.
+export const isSlotsForm = (t) => Array.isArray(t) && t[0] === '=';
+// An entry list as its tuple form, each type in it in the wire's grammar (\`wireType\`).
+export const slotsForm = (list) => {
+  if (!Array.isArray(list)) return wireType(list);
+  const entries = list.map(wireEntry);
+  if (entries.length === 1) return entries[0];
+  return entries.length === 0 ? entries : ['=', ...entries];
+};
+// A tuple form's entry list, each type in it read back (\`typeOfWire\`).
+export const slotsList = (t) => (isSlotsForm(t) ? t.slice(1) : Array.isArray(t) && t.length === 0 ? t : [t]).map(entryOfWire);
+
+// ── The wire's grammar ────────────────────────────────────────────────────────
+// A type as a document and a function type write it (notes/wire-values-carry-their-heads-2027-01-01.md,
+// "A head may take its element's type"): a generic is its name then its one parameter, \`["List", "Integer"]\`;
+// a Map's parameter is its entry's, a tuple's slots' types, \`["Map", ["=", "Text", "Integer"]]\`, or \`"="\` where
+// it gives none; a List's none is \`["List"]\`. A receiver is \`"&"\`, an instance its maker's value, \`["&", ":Box"]\`
+// ("A receiver is headed \`"&"\`"). A shape is a tuple's form (\`slotsForm\`). Within the compiler a
+// generic is \`genericOf\`'s and a shape an entry list: these two cross between them, and nothing else does.
+const wireEntry = (e) => (isNamedEntries(e) ? Object.fromEntries(Object.entries(e).map(([k, v]) => [k, wireType(v)])) : wireType(e));
+const wireParam = (p) => (isShape(p) ? slotsForm(p) : wireType(p));
+export function wireType(t) {
+  if (typeof t === 'string') return t === 'Actor' ? '&' : isInstance(t) ? ['&', t] : t;
+  if (t === null || typeof t !== 'object') return t;
+  if (isGeneric(t)) {
+    const [name, params] = [genericName(t), genericParams(t)];
+    if (name === 'Map') return [name, params.length ? ['=', ...params.map(wireParam)] : '='];
+    if (params.length > 1) return [name, ['=', ...params.map(wireParam)]];
+    return params.length ? [name, wireParam(params[0])] : [name];
+  }
+  if (isUnion(t)) return unionOf(members(t).map(wireParam));
+  if (isOptional(t)) return optionalOf(wireType(optionalType(t)));
+  if (isRun(t)) return runOf(wireType(runType(t)));
+  if (isFn(t)) return t;
+  if (isShape(t)) return slotsForm(t);
+  return wireEntry(t);
+}
+const entryOfWire = (e) => (isNamedEntries(e) ? Object.fromEntries(Object.entries(e).map(([k, v]) => [k, typeOfWire(v)])) : typeOfWire(e));
+const paramOfWire = (p) => (isSlotsForm(p) ? slotsList(p) : typeOfWire(p));
+// A type in the wire's grammar, read back. An array led by a type's name is a generic; one led by a
+// \`=\` string is a type form; a \`"="\` form, or \`[]\`, a shape. Any other array is no type.
+export function typeOfWire(w) {
+  if (w === '&') return 'Actor';
+  if (w === null || typeof w !== 'object') return w;
+  if (!Array.isArray(w)) return entryOfWire(w);
+  if (w.length === 0 || isSlotsForm(w)) return slotsList(w);
+  const [head, ...rest] = w;
+  if (head === '=or') return unionOf(rest.map(paramOfWire));
+  if (head === '=opt' && rest.length === 1) return optionalOf(typeOfWire(rest[0]));
+  if (head === '=many' && rest.length === 1) return runOf(typeOfWire(rest[0]));
+  if (head === '=f') return w;
+  if (head === '&') {
+    if (rest.length !== 1 || typeof rest[0] !== 'string') throw new Error(`${JSON.stringify(w)}: a receiver's type is its maker's address`);
+    return rest[0];
+  }
+  if (typeof head !== 'string' || head.startsWith('=') || rest.length > 1) throw new Error(`${JSON.stringify(w)} is no type`);
+  if (head === 'Map') {
+    if (rest.length && rest[0] !== '=' && !isSlotsForm(rest[0])) throw new Error(`${JSON.stringify(w)}: a Map's parameter is its entry's type, a tuple's`);
+    return genericOf(head, rest.length && rest[0] !== '=' ? slotsList(rest[0]) : []);
+  }
+  return genericOf(head, rest.length ? [paramOfWire(rest[0])] : []);
+}
+// A profile's reply in its tuple form: a union of shapes, each shape's; one slot of a union is that
+// union (\`(Integer | ())\` is \`(Integer) | ()\`).
+const reForm = (re) => {
+  if (isShape(re) && re.length === 1 && isUnion(re[0])) return reForm(re[0]);
+  return isUnion(re) ? unionOf(members(re).map(m => (isShape(m) ? slotsForm(m) : wireType(m)))) : slotsForm(re);
+};
+// A reply read back. A union of lone types (none a tuple, of several slots or none, a named part or
+// self) is one slot of that union, as `(Integer | null)` is: the same type as the shapes
+// `(Integer) | (null)`, which the tuple's form writes alike. Else a union of shapes, each's entry
+// list, a lone type kept as the union's member.
+const isTupleForm = (m) => isSlotsForm(m) || isNamedEntries(m) || (Array.isArray(m) && m.length === 0);
+const reList = (re) => {
+  if (!isUnion(re)) return slotsList(re);
+  if (!members(re).some(m => isTupleForm(m) || isSelf(m))) return [typeOfWire(re)];
+  return unionOf(members(re).map(m => (isTupleForm(m) ? slotsList(m) : typeOfWire(m))));
+};
+const profileForm = (sig) => {
+  const out = { ...sig };
+  if ('args' in sig) out.args = slotsForm(sig.args);
+  if ('re' in sig && sig.re !== undefined) out.re = reForm(sig.re);
+  return out;
+};
+const read_ = new WeakMap();
+const profileList = (sig) => {
+  if (!sig || typeof sig !== 'object') return sig;
+  if (read_.has(sig)) return read_.get(sig);
+  const out = { ...sig };
+  if ('args' in sig) out.args = intern(slotsList(sig.args));
+  if ('re' in sig && sig.re !== undefined) out.re = intern(reList(sig.re));
+  read_.set(sig, out);
+  return out;
+};
+export const fnOf = (signatures) => ['=f', ...signatures.map(profileForm)];
+export const isFn = (t) => Array.isArray(t) && t[0] === '=f';
 // An overload's type: a tuple of functions (`(&g, &p)`; the empty `()` too), a function's value
 // (notes/overloads-are-tuples-2026-12-15.md).
 export const isOverload = (t) => Array.isArray(t) && !isFn(t) && t.every(e => (isNamedEntries(e) ? Object.values(e).every(isFn) : isFn(e)));
-export const fnSignatures = (t) => (isFn(t) ? t.slice(1) : null);
-export const fnSignature = (t) => (isFn(t) ? t[1] : null);
+// A function type's profiles, each's `args` and `re` an entry list.
+export const fnSignatures = (t) => (isFn(t) ? t.slice(1).map(profileList) : null);
+export const fnSignature = (t) => (isFn(t) ? profileList(t[1]) : null);
 // A function type's arrow: `->` reads, `=>` writes, `~>` makes no claim.
 export const fnArrow = (t) => {
   const sig = fnSignature(t);
@@ -262,7 +366,7 @@ export function show(t, nameOf = showName, opts = {}) {
   if (isUnion(t)) return members(t).map(m => show(m, nameOf, opts)).join(' | ');
   if (isOptional(t)) return show(optionalType(t), nameOf, opts);
   // An overload's: its clauses' profiles, in order.
-  if (isFn(t) && t.length > 2) return `(${fnSignatures(t).map(sig => show(['%f', sig], nameOf, opts)).join(', ')})`;
+  if (isFn(t) && t.length > 2) return `(${fnSignatures(t).map(sig => show(fnOf([sig]), nameOf, opts)).join(', ')})`;
   if (isFn(t)) {
     const sig = fnSignature(t);
     return `(${showFields(sig.args || [], nameOf, opts)}) ${sig.re ? fnArrow(t) : '=>'} ${showReply(sig, nameOf, opts)}`;

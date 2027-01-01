@@ -426,8 +426,8 @@ describe('effect arrows in signatures', () => {
   `;
 
   it.each([
-    ['a read', { 'log.': [{ args: ['Text'], writes: false }] }],
-    ['no claim', { 'log.': [{ args: ['Text'] }] }],
+    ['a read', { 'log.': ['=f', { args: 'Text', writes: false }] }],
+    ['no claim', { 'log.': ['=f', { args: 'Text' }] }],
   ])('no reply and %s is an error', (_, entry) => {
     expect(() => compileTree(useWidget, { remotes: [{ path: 'Widget', service: { public: entry } }] })).toThrow(/has nothing to read/);
   });
@@ -488,7 +488,7 @@ describe('effect arrows in signatures', () => {
       use Logger
       @go. = { Logger.get("x")... }
     `,
-      { remotes: [{ path: 'Logger', service: { public: { get: [{ args: ['Text'], re: ['Integer'], writes: false }] } } }] })).toThrow(/needs a silent/);
+      { remotes: [{ path: 'Logger', service: { public: { get: ['=f', { args: 'Text', re: 'Integer', writes: false }] } } }] })).toThrow(/needs a silent/);
   });
 });
 
@@ -604,7 +604,7 @@ describe('effect enforcement', () => {
       use Svc
       @go = { Svc.sort(1)
        return 1 }
-    `, { remotes: [{ path: 'Svc', service: { public: { sort: [{ args: ['Integer'], re: [':*'], writes: true }] } } }] })).toThrow(/'@go' writes/);
+    `, { remotes: [{ path: 'Svc', service: { public: { sort: ['=f', { args: 'Integer', re: ':*', writes: true }] } } }] })).toThrow(/'@go' writes/);
   });
 
   it('a `->` param rejects a writing function', () => {
@@ -634,7 +634,7 @@ describe('effect enforcement', () => {
         @get = { return 1 }
       }
       @go = { return 1 }
-    `, { remotes: [{ path: 'Svc', service: { public: { 'ping!': [{ re: [':*'], writes: true }] } } }] })).toThrow(/Class 'W' writes/);
+    `, { remotes: [{ path: 'Svc', service: { public: { 'ping!': ['=f', { re: ':*', writes: true }] } } }] })).toThrow(/Class 'W' writes/);
   });
 
   it('a file constructor\'s alias and arrow must agree', () => {

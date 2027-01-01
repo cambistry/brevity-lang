@@ -24,7 +24,7 @@ const script = `
   @count = () -> n
   @touches = () -> touched
 `;
-const remotes = [{ path: 'svc', service: { public: { 'fill!': [{ args: ['Integer'], re: ['Integer'], writes: true }] } } }];
+const remotes = [{ path: 'svc', service: { public: { 'fill!': ['=f', { args: 'Integer', re: 'Integer', writes: true }] } } }];
 
 describe('a call to another actor before a write, in a body\'s last if', () => {
   it('is sent, and the write follows', async () => {

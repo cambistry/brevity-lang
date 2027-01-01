@@ -260,26 +260,26 @@ describe('type wire — null fields', () => {
 
 // A List of a type goes out as a list, each element in the wire form one value of the type
 // has, tagged `List[T]`: `[T(a: "z"), T(a: "w")]` → `[{ a: 'z' }, { a: 'w' }]`; a List of one
-// collapses to its element, `[T(a: "x")]` → `{ a: 'x' }`, tagged `['%t', 'List', ':T']`.
+// collapses to its element, `[T(a: "x")]` → `{ a: 'x' }`, tagged `['=t', 'List', ':T']`.
 describe('type wire — a List of a type', () => {
   it('replied from a cell', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'all', fr: 'c' } },
-      { output: { id: '1', re: { a: 'x' }, ty: ['%t', 'List', ':T'], to: 'c' } },
+      { output: { id: '1', re: { a: 'x' }, ty: ['=t', 'List', ':T'], to: 'c' } },
     );
   });
 
   it('replied from a local', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'local', fr: 'c' } },
-      { output: { id: '1', re: [{ a: 'z' }, { a: 'w' }], ty: ['%t', 'List', [':T', ':T']], to: 'c' } },
+      { output: { id: '1', re: [{ a: 'z' }, { a: 'w' }], ty: ['=t', 'List', [':T', ':T']], to: 'c' } },
     );
   });
 
   it('sent as an arg', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'send', fr: 'c' } },
-      { output: { id: '1', op: { take: { ts: { a: 'x' } } }, ty: { ts: ['%t', 'List', ':T'] }, to: 'Sink', fr: ':send' } },
+      { output: { id: '1', op: { take: { ts: { a: 'x' } } }, ty: { ts: ['=t', 'List', ':T'] }, to: 'Sink', fr: ':send' } },
     );
   });
 });

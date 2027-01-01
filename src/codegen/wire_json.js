@@ -36,7 +36,7 @@ function heldDecimalLexeme({ c, s }) {
 }
 
 // The number kinds a slot's tag allows: its own, or a union's.
-const kindsOf = (t) => (typeof t === 'string' ? [t] : Array.isArray(t) && t[0] === '%or' ? t.slice(1) : []).filter(k => KINDS.includes(k));
+const kindsOf = (t) => (typeof t === 'string' ? [t] : Array.isArray(t) && t[0] === '=or' ? t.slice(1) : []).filter(k => KINDS.includes(k));
 
 // A number's lexeme in a slot tagged `t`: the tag's kind, or where it allows more than one or
 // none, the kind the value looks.

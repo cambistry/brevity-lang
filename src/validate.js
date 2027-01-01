@@ -11,7 +11,7 @@ import { readParamsDocument } from './parser_types.js';
 import { fnAddressOf } from './codegen/fn_signature.js';
 import { fnSignatureForm, fnValueForm } from './fn_forms.js';
 import { replyShapes } from './type_enc.js';
-import { isFn, isOverload as overload, fnReply, fnSignature, fnSignatures, optionalType, optionalOf, isOptional, bracketOptional, isNamedEntries, isShape, isList, listElement, listOf, genericParams, isMap, mapKey, mapValue, ofAnything, show, members as encMembers, isUnion, isInstance, ownPath, ownNames, addressesIn, intern } from './type_enc.js';
+import { isFn, fnOf, isOverload as overload, fnReply, fnSignature, fnSignatures, optionalType, optionalOf, isOptional, bracketOptional, isNamedEntries, isShape, isList, listElement, listOf, genericParams, isMap, mapKey, mapValue, ofAnything, show, members as encMembers, isUnion, isInstance, ownPath, ownNames, addressesIn, intern } from './type_enc.js';
 import { _addr_split as splitAddress, _addr_quote as quoteToken } from './codegen/wire_tokens.js';
 import { refuseComposedAtRest } from './composed_types.js';
 import { checkMaps } from './map_checks.js';
@@ -253,7 +253,7 @@ function checkOwnCellSubscriptions(ast) {
 // A reply of one of the actor's own functions (`-> &f`) is its address, a value like
 // any other: `#<:~f>`, relative to the replying actor, as `#<:C>` is for a class it
 // declares (src/codegen/fn_signature.js fnAddress).
-// A lambda replied is tagged with its signature (`['%f', { args, re, writes }]`), and a
+// A lambda replied is tagged with its signature (`['=f', { args, re, writes }]`), and a
 // `*Function` cell's value with `Function`: the reply field's `wireTag`, which each
 // target emits as the slot's tag.
 // Each function's type is its value's (`fnValueForm`), which reads the reply the typer finds
@@ -4375,7 +4375,7 @@ function checkTextArgsAndOperands(ast) {
 // constructor document, a service whose own `$new` replies `:`, an instance of itself.
 export function readRemote(service, { path = null, params = null } = {}) {
   const { $new, ...rest } = service?.public || {};
-  if ($new?.[0]?.re?.[0] !== ':' || Object.keys(rest).length) return { doc: readDocument(service, path), ctorParams: params ? readParamsDocument(params) : null };
+  if (!isFn($new) || fnSignature($new).re?.[0] !== ':' || Object.keys(rest).length) return { doc: readDocument(service, path), ctorParams: params ? readParamsDocument(params) : null };
   const ctorParams = readDocument({ public: { $new } }, path).$new[0].params.map(p => ({ name: p.name, ...(p.name && { key: p.name }), typeEnc: p.typeEnc }));
   // An instance's own addresses are under the instance; its interface is the service's `instance`.
   return { doc: readDocument(service.instance || {}, path), ctorParams };
@@ -5084,7 +5084,7 @@ function checkListElements(ast) {
   // The shape a List type's element is, anywhere in a type, where one is.
   const shapeOf = (t) => {
     if (!Array.isArray(t) && !(t && typeof t === 'object')) return null;
-    if (Array.isArray(t) && t[0] === '%t' && t[1] === 'List' && Array.isArray(t[2]) && t[2].length === 1 && isShapeEnc(t[2][0])) return t[2][0];
+    if (Array.isArray(t) && t[0] === '=t' && t[1] === 'List' && Array.isArray(t[2]) && t[2].length === 1 && isShapeEnc(t[2][0])) return t[2][0];
     for (const v of Array.isArray(t) ? t : Object.values(t)) { const sh = shapeOf(v); if (sh) return sh; }
     return null;
   };
@@ -5092,7 +5092,7 @@ function checkListElements(ast) {
   // A List typed by the typed tree: of tuples where its element is a shape of more than one value,
   // or one with a named value (an empty one is a function's that gives nothing).
   const isTupleShape = (t) => isShapeEnc(t) && (t.length > 1 || t.some(e => e && typeof e === 'object' && !Array.isArray(e)));
-  const ofTuples = (t) => Array.isArray(t) && t[0] === '%t' && t[1] === 'List' && Array.isArray(t[2]) && t[2].some(isTupleShape);
+  const ofTuples = (t) => Array.isArray(t) && t[0] === '=t' && t[1] === 'List' && Array.isArray(t[2]) && t[2].some(isTupleShape);
   // The names a body holds a tuple in: bound to one, or typed to a shape.
   const tuplesIn = (fn) => {
     const names = new Map();
@@ -6961,7 +6961,7 @@ function checkFunctionTypeClauses(ast, actorByName) {
     || assignable(a, b, inClasses(actorByName)) !== false || assignable(b, a, inClasses(actorByName)) !== false;
   const sameSlots = (got, want, fits) => got.length === want.length
     && got.every((g, i) => (g.name ?? null) === (want[i].name ?? null) && fits(g.typeEnc, want[i].typeEnc));
-  // A param with a default is one it can do without (\`%opt\`), as its function's type shows it.
+  // A param with a default is one it can do without (\`=opt\`), as its function's type shows it.
   const paramsOf = (fn) => (fn.params || []).filter(p => !p.rest).map(p => ({ name: p.positional === false ? (p.key ?? p.name) : null, typeEnc: p.typeEnc !== undefined && p.defaultValue !== undefined ? optionalOf(p.typeEnc) : p.typeEnc }));
   // A function's params in place of a profile's args, as a function-typed param's arg is judged
   // (src/assignable.js clauseFits): the profile's positional args are its first, and each named
@@ -7144,7 +7144,7 @@ function retagFunctionReplies(ast) {
         }
         if (!isFn(f.wireTag) || f.wireTag.length !== 2 || !isFn(v?.ty) || v.ty.length !== 2) continue;
         const re = fnSignature(v.ty).re;
-        if (re !== undefined && !mentionsAnythingEnc(re)) f.wireTag = ['%f', { ...fnSignature(f.wireTag), re }];
+        if (re !== undefined && !mentionsAnythingEnc(re)) f.wireTag = fnOf([{ ...fnSignature(f.wireTag), re }]);
       }
     }
     for (const [k, v] of Object.entries(n)) if (k !== 'loc' && v && typeof v === 'object') walk(v);

@@ -28,6 +28,6 @@ describe('reference fields — captured in the type declaration', () => {
     // downstream discipline selection can distinguish it from a value field.
     const field = decl.fields.find(f => f.name === 'push');
     expect(field).toBeTruthy();
-    expect(field.paramTypeEnc).toEqual(['%f', { writes: true }]);
+    expect(field.paramTypeEnc).toEqual(['=f', { writes: true }]);
   });
 });

@@ -57,7 +57,7 @@ describe('a call standing as one value', () => {
       { input: { id: '3', op: 'concat', fr: 'c' } },
       { output: { id: '3', re: 3, ty: 'Integer', to: 'c' } },
       { input: { id: '9', op: 'lists', fr: 'c' } },
-      { output: { id: '9', re: [3, [1, 2], 6], ty: ['Integer', ['%t', 'List', ['Integer', 'Integer']], 'Integer'], to: 'c' } },
+      { output: { id: '9', re: [3, [1, 2], 6], ty: ['Integer', ['=t', 'List', ['Integer', 'Integer']], 'Integer'], to: 'c' } },
       { input: { id: '4', op: 'slot', fr: 'c' } },
       { output: { id: '4', re: 15, ty: 'Integer', to: 'c' } },
       { input: { id: '5', op: { branch: 0 }, ty: 'Integer', fr: 'c' } },

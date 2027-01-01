@@ -402,7 +402,7 @@ export async function start(apps, { process: proc = globalThis.process, timers =
     if (typeof v !== 'string' || !v.startsWith('#<') || t === 'Text') return v;
     if (v.startsWith('#<:')) {
       const sender = actors.get(fromFile);
-      if (!sender.done && Array.isArray(t) && t[0] === '%f') (sender.fnOut ??= new Set()).add(`:${v.slice(3, -1)}`);
+      if (!sender.done && Array.isArray(t) && t[0] === '=f') (sender.fnOut ??= new Set()).add(`:${v.slice(3, -1)}`);
       return `#<${fromFile}${v.slice(2)}`;
     }
     if (v.startsWith(`#<${file}:`)) return `#<${v.slice(2 + file.length)}`;

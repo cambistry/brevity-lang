@@ -38,11 +38,11 @@ describe('a rebind of the same type, and clauses added before a reference', () =
       { input: { id: '1', op: 'term', fr: 'c' } },
       { output: { id: '1', re: 2, ty: ':P', to: 'c' } },
       { input: { id: '2', op: 'list', fr: 'c' } },
-      { output: { id: '2', re: [4, 5], ty: ['%t', 'List', ['Integer', 'Integer']], to: 'c' } },
+      { output: { id: '2', re: [4, 5], ty: ['=t', 'List', ['Integer', 'Integer']], to: 'c' } },
       { input: { id: '3', op: 'actor', fr: 'c' } },
       { output: { id: '3', re: 2, ty: 'Integer', to: 'c' } },
       { input: { id: '4', op: 'file', fr: 'c' } },
-      { output: { id: '4', re: [2, 3], ty: ['%t', 'List', ['Integer', 'Integer']], to: 'c' } },
+      { output: { id: '4', re: [2, 3], ty: ['=t', 'List', ['Integer', 'Integer']], to: 'c' } },
     );
   });
 

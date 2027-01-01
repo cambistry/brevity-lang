@@ -212,9 +212,9 @@ describe('overloads in parens', () => {
   it('a group with a value among its entries is a tuple, led by a lambda or not', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: { tupleLed: 0 }, ty: 'Integer', fr: 'c' } },
-      { output: { id: '1', re: ['#<:tupleLed:@0>', 2], ty: [['%f', { re: ['Integer'], writes: false }], 'Integer'], to: 'c' } },
+      { output: { id: '1', re: ['#<:tupleLed:@0>', 2], ty: [['=f', { re: 'Integer', writes: false }], 'Integer'], to: 'c' } },
       { input: { id: '2', op: { tupleWhole: 0 }, ty: 'Integer', fr: 'c' } },
-      { output: { id: '2', re: ['#<:tupleWhole:@0>', 2], ty: [['%f', { args: ['Integer'], re: ['Integer'], writes: false }], 'Integer'], to: 'c' } },
+      { output: { id: '2', re: ['#<:tupleWhole:@0>', 2], ty: [['=f', { args: 'Integer', re: 'Integer', writes: false }], 'Integer'], to: 'c' } },
     );
   });
 
@@ -357,7 +357,7 @@ describe('an overload\'s clauses differ in profile', () => {
       { input: { id: '2', op: { piped: [5, 'a'] }, ty: ['Integer', 'Text'], fr: 'c' } },
       { output: { id: '2', re: ['n', 'text', 'none'], ty: ['Text', 'Text', 'Text'], to: 'c' } },
       { input: { id: '3', op: { inLambda: 5 }, ty: 'Integer', fr: 'c' } },
-      { output: { id: '3', re: ['z', 'o'], ty: ['%t', 'List', ['Text', 'Text']], to: 'c' } },
+      { output: { id: '3', re: ['z', 'o'], ty: ['=t', 'List', ['Text', 'Text']], to: 'c' } },
       { input: { id: '4', op: { asValue: 5 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '4', re: ['n', 'none'], ty: ['Text', 'Text'], to: 'c' } },
     );

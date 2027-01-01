@@ -6,8 +6,8 @@ import { compileSource } from '../helpers.js';
 // its branches is a statement too.
 const WIDGET = {
   public: {
-    'poke!': [{ re: [':*'], writes: true }],
-    'ping!': [{ re: [], writes: true }],
+    'poke!': ['=f', { re: ':*', writes: true }],
+    'ping!': ['=f', { re: [], writes: true }],
   },
 };
 const remotes = [{ path: 'Widget', service: WIDGET }];

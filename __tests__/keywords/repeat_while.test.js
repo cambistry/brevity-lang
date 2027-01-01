@@ -99,7 +99,7 @@ describe('repeat while — a call is a statement of its body', () => {
   it('a function named bare, and a member call', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'block!', fr: 'c' } },
-      { output: { id: '1', re: [3, [1, 2, 3]], ty: ['Integer', ['%t', 'List', ['Integer', 'Integer', 'Integer']]], to: 'c' } },
+      { output: { id: '1', re: [3, [1, 2, 3]], ty: ['Integer', ['=t', 'List', ['Integer', 'Integer', 'Integer']]], to: 'c' } },
       { input: { id: '2', op: 'line!', fr: 'c' } },
       { output: { id: '2', re: 5, ty: 'Integer', to: 'c' } },
     );

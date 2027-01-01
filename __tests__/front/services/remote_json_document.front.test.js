@@ -1,11 +1,11 @@
 import { compileTree } from '../helpers.js';
 
 const remotes = [{ path: 'w', service: { public: {
-  total: [{ re: ['Integer'] }],
-  peek: [{ re: ['Integer'], writes: false }],
-  pop: [{ re: ['Integer'], writes: true }],
-  note: [{ args: ['Text'], writes: 'untracked' }],
-  scale: [{ args: ['Integer', { by: ['%opt', 'Integer'] }], re: [{ n: 'Integer' }], writes: false }],
+  total: ['=f', { re: 'Integer' }],
+  peek: ['=f', { re: 'Integer', writes: false }],
+  pop: ['=f', { re: 'Integer', writes: true }],
+  note: ['=f', { args: 'Text', writes: 'untracked' }],
+  scale: ['=f', { args: ['=', 'Integer', { by: ['=opt', 'Integer'] }], re: { n: 'Integer' }, writes: false }],
 } } }];
 
 describe('a JSON document in remotes', () => {
@@ -31,7 +31,7 @@ describe('a JSON document in remotes', () => {
 
   it('a type that is no encoding is an error where the document is read', () => {
     const doc = (sig) => [{ path: 'w', service: { public: { f: [sig] } } }];
-    expect(() => compileTree('use W = "w"\n@go = { x Integer = W.f(); return x }\n', { remotes: doc({ args: [{ k: { '%opt': 'Text' } }], re: ['Integer'], writes: false }) })).toThrow();
-    expect(() => compileTree('use W = "w"\n@go = { x Integer = W.f(); return x }\n', { remotes: doc({ re: { '%or': [['Integer'], ['Text']] }, writes: false }) })).toThrow();
+    expect(() => compileTree('use W = "w"\n@go = { x Integer = W.f(); return x }\n', { remotes: doc({ args: [{ k: { '=opt': 'Text' } }], re: ['Integer'], writes: false }) })).toThrow();
+    expect(() => compileTree('use W = "w"\n@go = { x Integer = W.f(); return x }\n', { remotes: doc({ re: { '=or': [['Integer'], ['Text']] }, writes: false }) })).toThrow();
   });
 });

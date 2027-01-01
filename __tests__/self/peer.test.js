@@ -58,8 +58,8 @@ describe('`class` — peer-shaped @-cell, two-actor gossip ring', () => {
           b1: 'breaking news',
         }),
         ty: expect.objectContaining({
-          a1: ['%t', 'List', 'Text'],
-          b1: ['%t', 'List', 'Text'],
+          a1: ['=t', 'List', 'Text'],
+          b1: ['=t', 'List', 'Text'],
         }),
         to: 'caller',
       }) },

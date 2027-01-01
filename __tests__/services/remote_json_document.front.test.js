@@ -12,18 +12,18 @@ import { readDocument } from '../../src/service_doc.js';
 describe('a document read from another service', () => {
   const doc = {
     public: {
-      origin: [{ re: [':Point'], writes: false }],
-      count: [{ re: ['Integer'], writes: false }],
-      move: [{ args: [':Point', { by: ['%t', 'List', [':Point']] }], re: [':T'], writes: false }],
+      origin: ['=f', { re: ':Point', writes: false }],
+      count: ['=f', { re: 'Integer', writes: false }],
+      move: ['=f', { args: ['=', ':Point', { by: ['List', ':Point'] }], re: ['&', ':T'], writes: false }],
     },
-    types: { ':Point': ['Integer', 'Integer'] },
-    ':T': { public: { $new: [{ re: [':T'], writes: false }] }, instance: {} },
+    types: { ':Point': ['=', 'Integer', 'Integer'] },
+    ':T': { public: { $new: ['=f', { re: ['&', ':T'], writes: false }] }, instance: {} },
   };
 
   it("puts the service's own addresses under its path", () => {
     const read = readDocument(doc, './svc');
     expect(read.origin[0].returns[0].typeEnc).toBe('./svc:Point');
-    expect(read.move[0].params.map(p => p.typeEnc)).toEqual(['./svc:Point', ['%t', 'List', ['./svc:Point']]]);
+    expect(read.move[0].params.map(p => p.typeEnc)).toEqual(['./svc:Point', ['=t', 'List', ['./svc:Point']]]);
     expect(read.move[0].returns[0].typeEnc).toBe('./svc:T');
     expect(read.__typeDecls.Point.fields.map(f => f.paramTypeEnc)).toEqual(['Integer', 'Integer']);
   });

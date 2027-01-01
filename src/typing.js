@@ -47,7 +47,7 @@ const STATEMENTS = new Set([
 const LEAVES = new Set(['NoMatch', 'Fail', 'Decline', 'LabelInvoke']);
 // The types of values that aren't called: a scalar's, a tuple's.
 const VALUE_TYPES = new Set(['Integer', 'Text', 'Boolean', 'Decimal', 'Float', 'Blob', 'GraphemeText', 'Timestamp', 'Duration']);
-const isListTy = (t) => Array.isArray(t) && t[0] === '%t' && t[1] === 'List';
+const isListTy = (t) => Array.isArray(t) && t[0] === '=t' && t[1] === 'List';
 // A value that isn't a function, as an error names it: `an Integer`, `a tuple`, `a List`.
 const shownValue = (t) => (isShape(t) ? 'a tuple' : isListTy(t) ? 'a List' : `${/^[AEIOU]/.test(t) ? 'an' : 'a'} ${t}`);
 const COMPARISONS = new Set(['==', '!=', '===', '!==', '<', '>', '<=', '>=']);
@@ -93,10 +93,11 @@ const TICK = intern(fnOf([{ re: [] }]));
 // An anonymous function's tag, given whether its body writes (src/effects.js, as it walks it).
 export function lambdaClaim(fn, writes) {
   const t = fn.ty;
-  if (!Array.isArray(t) || t[0] !== '%f' || t.length !== 2 || boundNames.has(fn)) return;
+  if (!Array.isArray(t) || t[0] !== '=f' || t.length !== 2 || boundNames.has(fn)) return;
   // A silent one, by its body or its slot (\`returnType\`), replies nothing at all.
-  const silent = isSilentFn(fn) && Object.fromEntries(Object.entries(t[1]).filter(([k]) => k !== 're'));
-  set(fn, 'ty', intern(fnOf([silent ? { ...silent, writes: true } : { ...t[1], writes }])));
+  const sig = fnSignature(t);
+  const silent = isSilentFn(fn) && Object.fromEntries(Object.entries(sig).filter(([k]) => k !== 're'));
+  set(fn, 'ty', intern(fnOf([silent ? { ...silent, writes: true } : { ...sig, writes }])));
 }
 
 export function typeProgram(ast, remotes = {}, supplied = null) {
@@ -297,7 +298,7 @@ class Typer {
   }
 
   // A list of params' entries, each its type; with \`optional\`, one it can do without (a default)
-  // marked so (\`%opt\`), as a function's type shows it (notes/optional-params-2026-12-04.md).
+  // marked so (\`=opt\`), as a function's type shows it (notes/optional-params-2026-12-04.md).
   paramsShape(params, { optional = false } = {}) {
     const pos = [];
     const named = {};

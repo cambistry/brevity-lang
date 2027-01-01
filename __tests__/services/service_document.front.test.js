@@ -31,55 +31,55 @@ describe('the service document', () => {
     `);
     expect(iface.service).toEqual({
       public: {
-        val: [{ re: ['Integer'], writes: false }],
-        origin: [{ re: [':Point'], writes: false }],
-        cell: [{ re: ['Text'], writes: false }],
-        log: [{ re: ['Text'], writes: false }],
-        'bump!': [{ re: ['Anything'], writes: true }],
-        fetch: [{ re: ['Integer'] }],
-        'note.': [{ args: ['Text'], writes: 'untracked' }],
-        size: [
-          { args: ['Text'], re: ['Integer'], writes: false },
-          { args: ['Integer'], re: ['Integer'], writes: false },
+        val: ['=f', { re: 'Integer', writes: false }],
+        origin: ['=f', { re: ':Point', writes: false }],
+        cell: ['=f', { re: 'Text', writes: false }],
+        log: ['=f', { re: 'Text', writes: false }],
+        'bump!': ['=f', { re: 'Anything', writes: true }],
+        fetch: ['=f', { re: 'Integer' }],
+        'note.': ['=f', { args: 'Text', writes: 'untracked' }],
+        size: ['=f',
+          { args: 'Text', re: 'Integer', writes: false },
+          { args: 'Integer', re: 'Integer', writes: false },
         ],
       },
       types: {
-        ':Point': ['Integer', { y: 'Integer' }],
+        ':Point': ['=', 'Integer', { y: 'Integer' }],
       },
       ':cell': {
         public: {
-          $get: [{ re: ['Text'], writes: false }],
-          $set: [{ args: ['Text'], writes: true }],
+          $get: ['=f', { re: 'Text', writes: false }],
+          $set: ['=f', { args: 'Text', writes: true }],
         },
       },
       ':log': {
         public: {
-          $get: [{ re: ['Text'], writes: false }],
-          $set: [{ args: ['Text'], writes: 'untracked' }],
+          $get: ['=f', { re: 'Text', writes: false }],
+          $set: ['=f', { args: 'Text', writes: 'untracked' }],
         },
       },
       ':G': {
         public: {
-          $new: [{ re: [':G'], writes: false }],
+          $new: ['=f', { re: ['&', ':G'], writes: false }],
         },
         instance: {
           protected: {
-            '~step': [{ re: ['Integer'], writes: false }],
+            '~step': ['=f', { re: 'Integer', writes: false }],
           },
         },
       },
       ':T': {
         extends: [':G'],
         public: {
-          $new: [{ args: ['Text'], re: [':T'], writes: false }],
-          made: [{ re: ['Integer'], writes: false }],
+          $new: ['=f', { args: 'Text', re: ['&', ':T'], writes: false }],
+          made: ['=f', { re: 'Integer', writes: false }],
         },
         instance: {
           public: {
-            get: [{ re: ['Anything'], writes: false }],
+            get: ['=f', { re: 'Anything', writes: false }],
           },
           protected: {
-            '~step': [{ re: ['Integer'], writes: false }],
+            '~step': ['=f', { re: 'Integer', writes: false }],
           },
         },
       },
@@ -97,18 +97,18 @@ describe('the service document', () => {
     expect(iface.service).toEqual({
       ':G': {
         public: {
-          $new: [{ args: ['Integer'], re: [':G'], writes: false }],
+          $new: ['=f', { args: 'Integer', re: ['&', ':G'], writes: false }],
         },
         instance: {},
       },
       ':U': {
         extends: [':G'],
         public: {
-          $new: [{ args: ['Integer'], re: [':U'], writes: false }],
+          $new: ['=f', { args: 'Integer', re: ['&', ':U'], writes: false }],
         },
         instance: {
           public: {
-            more: [{ re: ['Integer'], writes: false }],
+            more: ['=f', { re: 'Integer', writes: false }],
           },
         },
       },
@@ -125,14 +125,14 @@ describe('the service document', () => {
     expect(iface.service).toEqual({
       ':W': {
         public: {
-          $new: [{ re: [':W'], writes: false }],
+          $new: ['=f', { re: ['&', ':W'], writes: false }],
         },
         types: {
-          ':X': ['Integer'],
+          ':X': 'Integer',
         },
         instance: {
           public: {
-            x: [{ args: [':W:X'], re: [':W:X'], writes: false }],
+            x: ['=f', { args: ':W:X', re: ':W:X', writes: false }],
           },
         },
       },
@@ -146,7 +146,7 @@ describe('the service document', () => {
     `);
     expect(iface.service).toEqual({
       public: {
-        p: [{ args: ['./geo:Point'], re: ['./geo:Point'], writes: false }],
+        p: ['=f', { args: './geo:Point', re: './geo:Point', writes: false }],
       },
     });
   });
@@ -160,7 +160,7 @@ describe('the service document', () => {
     expect(iface.service).toEqual({
       ':s': {
         public: {
-          k: [{ re: ['Integer'], writes: false }],
+          k: ['=f', { re: 'Integer', writes: false }],
         },
       },
     });

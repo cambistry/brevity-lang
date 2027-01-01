@@ -32,7 +32,7 @@ const script = `
     return n
   }
 `;
-const remotes = [{ path: 'svc', service: { public: { count: [{ args: [['%t', 'List', ['Text']]], re: ['Integer'], writes: false }] } } }];
+const remotes = [{ path: 'svc', service: { public: { count: ['=f', { args: ['List', 'Text'], re: 'Integer', writes: false }] } } }];
 
 describe('an own call as the arg of a call to another actor', () => {
   it('sends its reply\'s one value', async () => {
@@ -40,7 +40,7 @@ describe('an own call as the arg of a call to another actor', () => {
       compileOptions: { remotes },
       expects: [
         { input: { id: 'a', op: 'go', fr: 'c' } },
-        { output: { id: '1', op: { count: ['a', 'b'] }, ty: ['%t', 'List', ['Text', 'Text']], to: 'svc', fr: ':go' } },
+        { output: { id: '1', op: { count: ['a', 'b'] }, ty: ['=t', 'List', ['Text', 'Text']], to: 'svc', fr: ':go' } },
         { input: { id: '1', re: 2, ty: 'Integer' } },
         { output: { id: 'a', re: 2, ty: 'Integer', to: 'c' } },
       ],
@@ -52,11 +52,11 @@ describe('an own call as the arg of a call to another actor', () => {
       compileOptions: { remotes },
       expects: [
         { input: { id: 'a', op: 'cell', fr: 'c' } },
-        { output: { id: '1', op: { count: ['a', 'b'] }, ty: ['%t', 'List', ['Text', 'Text']], to: 'svc', fr: ':cell' } },
+        { output: { id: '1', op: { count: ['a', 'b'] }, ty: ['=t', 'List', ['Text', 'Text']], to: 'svc', fr: ':cell' } },
         { input: { id: '1', re: 2, ty: 'Integer' } },
         { output: { id: 'a', re: 2, ty: 'Integer', to: 'c' } },
         { input: { id: 'b', op: 'mapped', fr: 'c' } },
-        { output: { id: '2', op: { count: ['a', 'b'] }, ty: ['%t', 'List', ['Text', 'Text']], to: 'svc', fr: ':mapped' } },
+        { output: { id: '2', op: { count: ['a', 'b'] }, ty: ['=t', 'List', ['Text', 'Text']], to: 'svc', fr: ':mapped' } },
         { input: { id: '2', re: 2, ty: 'Integer' } },
         { output: { id: 'b', re: 2, ty: 'Integer', to: 'c' } },
       ],

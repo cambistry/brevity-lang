@@ -30,6 +30,6 @@ describe('destructure params — extraction', () => {
 
       @go = (p Point) -> p
     `);
-    expect(iface.service.public.go).toEqual([{ args: ['./geometry:Point'], re: ['./geometry:Point'], writes: false }]);
+    expect(iface.service.public.go).toEqual(['=f', { args: './geometry:Point', re: './geometry:Point', writes: false }]);
   });
 });

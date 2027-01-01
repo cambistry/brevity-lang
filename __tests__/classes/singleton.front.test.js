@@ -16,14 +16,14 @@ describe('a public singleton in the service document', () => {
       }
     `).interface.service).toEqual({
       ':s': {
-        public: { n: [{ re: ['Integer'], writes: false }], get: [{ re: ['Integer'], writes: false }] },
+        public: { n: ['=f', { re: 'Integer', writes: false }], get: ['=f', { re: 'Integer', writes: false }] },
         ':n': {
           public: {
-            $get: [{ re: ['Integer'], writes: false }],
-            $set: [{ args: ['Integer'], writes: true }],
+            $get: ['=f', { re: 'Integer', writes: false }],
+            $set: ['=f', { args: 'Integer', writes: true }],
           },
         },
-        ':inner': { public: { ping: [{ re: ['Integer'], writes: false }] } },
+        ':inner': { public: { ping: ['=f', { re: 'Integer', writes: false }] } },
       },
       ':empty': {},
     });
@@ -39,10 +39,10 @@ describe('a public singleton in the service document', () => {
       }
     `).interface.service).toEqual({
       ':Box': {
-        public: { $new: [{ args: ['Integer'], re: [':Box'], writes: false }] },
+        public: { $new: ['=f', { args: 'Integer', re: ['&', ':Box'], writes: false }] },
         instance: {
-          public: { read: [{ re: ['Integer'], writes: false }] },
-          ':tally': { public: { get: [{ re: ['Integer'], writes: false }] } },
+          public: { read: ['=f', { re: 'Integer', writes: false }] },
+          ':tally': { public: { get: ['=f', { re: 'Integer', writes: false }] } },
         },
       },
     });
@@ -54,7 +54,7 @@ describe('a public singleton in the service document', () => {
         @get = () -> 1
       }
       @go = () -> 2
-    `).interface.service).toEqual({ public: { go: [{ re: ['Integer'], writes: false }] } });
+    `).interface.service).toEqual({ public: { go: ['=f', { re: 'Integer', writes: false }] } });
   });
 
   it('reads back as a document of its own', () => {

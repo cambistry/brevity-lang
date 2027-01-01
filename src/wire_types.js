@@ -151,8 +151,8 @@ function fnSignature(node, scope) {
 export function cellNode(type, { readOnly = false, untracked = false } = {}) {
   return {
     public: {
-      $get: [{ re: [type], writes: false }],
-      ...(!readOnly && { $set: [{ args: [type], writes: untracked ? 'untracked' : true }] }),
+      $get: fnOf([{ re: [type], writes: false }]),
+      ...(!readOnly && { $set: fnOf([{ args: [type], writes: untracked ? 'untracked' : true }]) }),
     },
   };
 }

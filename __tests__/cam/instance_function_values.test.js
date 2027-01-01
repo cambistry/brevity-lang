@@ -28,18 +28,18 @@ describe("an instance's function value replied out of the file", () => {
   it("is an overload's address with its tag, returned or as the tail, and a lambda's", async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'boxed', fr: 'c' } },
-      { output: { id: '1', re: '#<:~Box:1:mk:@0>', ty: ['%f', { args: ['Integer'], re: ['Integer'], writes: false }, { args: ['Anything'], re: ['Integer'], writes: false }], to: 'c' } },
+      { output: { id: '1', re: '#<:~Box:1:mk:@0>', ty: ['=f', { args: 'Integer', re: 'Integer', writes: false }, { args: 'Anything', re: 'Integer', writes: false }], to: 'c' } },
       { input: { id: '2', op: 'boxedTail', fr: 'c' } },
-      { output: { id: '2', re: '#<:~Box:1:mk:@0>', ty: ['%f', { args: ['Integer'], re: ['Integer'], writes: false }, { args: ['Anything'], re: ['Integer'], writes: false }], to: 'c' } },
+      { output: { id: '2', re: '#<:~Box:1:mk:@0>', ty: ['=f', { args: 'Integer', re: 'Integer', writes: false }, { args: 'Anything', re: 'Integer', writes: false }], to: 'c' } },
       { input: { id: '3', op: 'boxed1', fr: 'c' } },
-      { output: { id: '3', re: '#<:~Box:1:mk1:g>', ty: ['%f', { args: ['Integer'], re: ['Integer'], writes: false }], to: 'c' } },
+      { output: { id: '3', re: '#<:~Box:1:mk1:g>', ty: ['=f', { args: 'Integer', re: 'Integer', writes: false }], to: 'c' } },
     );
   });
 
   it("passed through a param declared wider than it, goes with its own tag", async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'viaId', fr: 'c' } },
-      { output: { id: '1', re: '#<:~g5>', ty: ['%f', { re: ['Integer'], writes: false }], to: 'c' } },
+      { output: { id: '1', re: '#<:~g5>', ty: ['=f', { re: 'Integer', writes: false }], to: 'c' } },
     );
   });
 });

@@ -5,7 +5,7 @@ import { compileActor, expectActorBehavior } from '../helpers.js';
 // in the element's `$new` as one of its children, typed by its own type: a Text, an element, or a
 // List of them. The host here declares no children slot, so its content is nodes.
 
-const SCENE = { public: { node: [{ args: ['Anything'], re: ['Anything'], writes: false }] } };
+const SCENE = { public: { node: ['=f', { args: 'Anything', re: 'Anything', writes: false }] } };
 const remotes = [{ path: 'Scene', service: SCENE }];
 
 const scene = `
@@ -29,8 +29,8 @@ describe('a node slot goes in the element\'s children, typed by its value', () =
   it('a List, as one child', async () => {
     const actor = await (await compileActor(scene, { compileOptions: { remotes } })).spawn();
     await expectActorBehavior(actor,
-      { input: { id: '1', op: { 'many.': ['p', 'q'] }, ty: ['%t', 'List', ['Text', 'Text']], fr: 'caller' } },
-      { output: { id: expect.any(String), op: { $new: { children: [['p', 'q']] } }, ty: { children: [['%t', 'List', ['Text', 'Text']]] }, to: 'Scene:node', fr: ':many.' } },
+      { input: { id: '1', op: { 'many.': ['p', 'q'] }, ty: ['=t', 'List', ['Text', 'Text']], fr: 'caller' } },
+      { output: { id: expect.any(String), op: { $new: { children: [['p', 'q']] } }, ty: { children: [['=t', 'List', ['Text', 'Text']]] }, to: 'Scene:node', fr: ':many.' } },
     );
   });
 

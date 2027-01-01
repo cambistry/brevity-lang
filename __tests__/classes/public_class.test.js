@@ -398,8 +398,8 @@ describe('Box and @Box are different classes', () => {
   it('the doc names only the public class, without its @', () => {
     const { interface: doc } = compileSource(boxes);
     expect(doc.service[':Box']).toEqual({
-      public: { $new: [{ re: [':Box'], writes: false }] },
-      instance: { public: { who: [{ re: ['Text'], writes: false }] } },
+      public: { $new: ['=f', { re: ['&', ':Box'], writes: false }] },
+      instance: { public: { who: ['=f', { re: 'Text', writes: false }] } },
     });
     expect(doc.service[':PubSub'].extends).toEqual([':Box']);
     expect(Object.keys(doc.service).filter(k => k.startsWith(':'))).toEqual([':Box', ':Arg', ':PubSub', ':Wrapper', ':Nearer']);

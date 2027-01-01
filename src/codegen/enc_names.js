@@ -3,7 +3,7 @@
 // generated code carries for it.
 
 import { receiverClassesBy } from '../receiver_classes.js';
-import { ownPath, ownNames, isInstance, show, members, isList, isFn, fnSignature, fnSignatures, isUnion, isOptional, optionalType, isGeneric, genericName, genericParams, isShape, isNamedEntries } from '../type_enc.js';
+import { ownPath, ownNames, isInstance, show, members, isList, isFn, fnOf, fnSignature, fnSignatures, isUnion, isOptional, optionalType, isGeneric, genericName, genericParams, isShape, isNamedEntries } from '../type_enc.js';
 import { PUBLIC_CLASS_SUFFIX } from '../subclass.js';
 import { _addr_quote as quote, _addr_split } from './wire_tokens.js';
 import { publicLabel } from '../singleton_classes.js';
@@ -54,23 +54,23 @@ export const leadsWithList = (t) => t !== undefined && isList(members(t)[0]);
 // scalar or list as Brevity writes it. `null` is tagged `null`; no type, no tag.
 // `ctx` has the program, `typeDecls` by address and `depAliases`.
 // See notes/type-authority-address-tags-2026-10-26.md.
-// A function type's tag is its signature, in the tagged form (`['%f', { args, re, writes }]`,
+// A function type's tag is its signature, in the tagged form (`['=f', { args, re, writes }]`,
 // notes/functions-as-values-2026-11-27.md).
 // A function type's tag: each of its profiles, in order (an overload's every clause's).
-export const fnTypeTag = (t) => ['%f', ...fnSignatures(t)];
+export const fnTypeTag = (t) => fnOf(fnSignatures(t));
 
 // Whether a type holds a generic or an anonymous shape, whose tag is a tagged form.
 export const hasGeneric = (t) => isGeneric(t) || isShape(t)
   || (isUnion(t) && members(t).some(hasGeneric)) || (isOptional(t) && hasGeneric(optionalType(t)));
 
 // The tag of a type holding a generic or a shape: its encoding, each address in it by
-// `leaf` (notes/wire-tagged-forms-2026-11-24.md): `['%t', 'List', ['Text']]`.
+// `leaf` (notes/wire-tagged-forms-2026-11-24.md): `['=t', 'List', ['Text']]`.
 export function tagForm(t, leaf) {
   const entry = (e) => (isNamedEntries(e) ? Object.fromEntries(Object.entries(e).map(([k, v]) => [k, tagForm(v, leaf)])) : tagForm(e, leaf));
   if (isFn(t)) return fnTypeTag(t);
-  if (isUnion(t)) return ['%or', ...members(t).map(m => tagForm(m, leaf))];
-  if (isOptional(t)) return ['%opt', tagForm(optionalType(t), leaf)];
-  if (isGeneric(t)) return ['%t', leaf(genericName(t)), genericParams(t).map(entry)];
+  if (isUnion(t)) return ['=or', ...members(t).map(m => tagForm(m, leaf))];
+  if (isOptional(t)) return ['=opt', tagForm(optionalType(t), leaf)];
+  if (isGeneric(t)) return ['=t', leaf(genericName(t)), genericParams(t).map(entry)];
   if (isShape(t)) return t.map(entry);
   return leaf(t);
 }

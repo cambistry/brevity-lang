@@ -76,7 +76,7 @@ Also tested here, each file by its first `describe`:
 - Public service documents omit `@` from handler names.
 - Entries have no colon: `name (params) -> (returns)`, `Name (params) -> *{ … }`.
 - Silent handlers render with their dot: `notify. (Text) => .`.
-- Optional args render as `["%opt", T]` in the JSON document, bracketed (`(Text, [Text])`) in the text notation.
+- Optional args render as `["=opt", T]` in the JSON document, bracketed (`(Text, [Text])`) in the text notation.
 - Private `#name` and bare helper functions do not appear in service docs.
 - Public classes use `@Name = ...` when they should be exported through the service interface.
 

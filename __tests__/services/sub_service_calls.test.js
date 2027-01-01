@@ -5,23 +5,23 @@ import { compileSource, createActor, expectActorBehavior } from '../helpers.js';
 // `ping` to `./svc:s:inner`. See notes/classes-as-singletons-2026-11-09.md.
 
 const DOC = {
-  public: { top: [{ re: ['Integer'], writes: false }] },
+  public: { top: ['=f', { re: 'Integer', writes: false }] },
   ':s': {
     public: {
-      n: [{ re: ['Integer'], writes: false }],
-      get: [{ re: ['Integer'], writes: false }],
-      add: [{ args: ['Integer', { by: 'Integer' }], re: ['Integer'], writes: false }],
-      twice: [{ args: ['Integer'], re: ['Integer'], writes: false }],
-      'note.': [{ writes: true }],
+      n: ['=f', { re: 'Integer', writes: false }],
+      get: ['=f', { re: 'Integer', writes: false }],
+      add: ['=f', { args: ['=', 'Integer', { by: 'Integer' }], re: 'Integer', writes: false }],
+      twice: ['=f', { args: 'Integer', re: 'Integer', writes: false }],
+      'note.': ['=f', { writes: true }],
     },
     ':n': {
-      public: { $get: [{ re: ['Integer'], writes: false }], $set: [{ args: ['Integer'], writes: true }] },
+      public: { $get: ['=f', { re: 'Integer', writes: false }], $set: ['=f', { args: 'Integer', writes: true }] },
     },
-    ':inner': { public: { ping: [{ re: ['Integer'], writes: false }] } },
+    ':inner': { public: { ping: ['=f', { re: 'Integer', writes: false }] } },
   },
   ':Box': {
-    public: { $new: [{ args: ['Integer'], re: [':Box'], writes: false }] },
-    instance: { ':tally': { public: { get: [{ re: ['Integer'], writes: false }] } } },
+    public: { $new: ['=f', { args: 'Integer', re: ['&', ':Box'], writes: false }] },
+    instance: { ':tally': { public: { get: ['=f', { re: 'Integer', writes: false }] } } },
   },
 };
 const remotes = [{ path: './svc', service: DOC }];
@@ -163,7 +163,7 @@ describe('a lambda\'s call through a sub-service', () => {
       { input: { id: '1', re: 2, ty: 'Integer', fr: './svc:s' } },
       { output: { id: '2', op: { twice: 2 }, ty: 'Integer', to: './svc:s', fr: ':mapped:@0' } },
       { input: { id: '2', re: 4, ty: 'Integer', fr: './svc:s' } },
-      { output: { id: 'x', re: [2, 4], ty: ['%t', 'List', ['Integer', 'Integer']], to: 'c' } },
+      { output: { id: 'x', re: [2, 4], ty: ['=t', 'List', ['Integer', 'Integer']], to: 'c' } },
     );
   });
 
@@ -175,7 +175,7 @@ describe('a lambda\'s call through a sub-service', () => {
       { input: { id: '1', re: 11, ty: 'Integer', fr: './svc:s' } },
       { output: { id: '2', op: { add: [2, { by: 10 }] }, ty: ['Integer', { by: 'Integer' }], to: './svc:s', fr: ':mappedNamed:@0' } },
       { input: { id: '2', re: 12, ty: 'Integer', fr: './svc:s' } },
-      { output: { id: 'x', re: [11, 12], ty: ['%t', 'List', ['Integer', 'Integer']], to: 'c' } },
+      { output: { id: 'x', re: [11, 12], ty: ['=t', 'List', ['Integer', 'Integer']], to: 'c' } },
     );
   });
 
@@ -187,7 +187,7 @@ describe('a lambda\'s call through a sub-service', () => {
       { input: { id: '1', re: 2, ty: 'Integer', fr: './svc:s' } },
       { output: { id: '2', op: { twice: 2 }, ty: 'Integer', to: './svc:s', fr: ':mappedBraced:@0' } },
       { input: { id: '2', re: 4, ty: 'Integer', fr: './svc:s' } },
-      { output: { id: 'x', re: [2, 4], ty: ['%t', 'List', ['Integer', 'Integer']], to: 'c' } },
+      { output: { id: 'x', re: [2, 4], ty: ['=t', 'List', ['Integer', 'Integer']], to: 'c' } },
     );
   });
 });

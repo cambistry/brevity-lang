@@ -52,7 +52,7 @@ describe('a File read as Text in a lambda', () => {
         { input: { id: '3', re: '#<File:2>', ty: 'File', fr: 'File' } },
         { output: { id: '4', op: { $as: 'Text' }, ty: 'Type', to: 'File:2', fr: ':lambda:@0' } },
         { input: { id: '4', re: 'one', ty: 'Text' } },
-        { output: { id: 'a', re: 'one', ty: ['%t', 'List', 'Text'], to: 'c' } },
+        { output: { id: 'a', re: 'one', ty: ['=t', 'List', 'Text'], to: 'c' } },
         { input: { id: 'b', op: 'bound', fr: 'c' } },
         { output: { id: '5', op: { $new: './one.txt' }, ty: 'Text', to: 'File', fr: ':bound:g' } },
         { input: { id: '5', re: '#<File:3>', ty: 'File', fr: 'File' } },
@@ -64,7 +64,7 @@ describe('a File read as Text in a lambda', () => {
         { input: { id: '7', re: '#<File:4>', ty: 'File', fr: 'File' } },
         { output: { id: '8', op: { $as: 'Text' }, ty: 'Type', to: 'File:4', fr: ':captured:@0' } },
         { input: { id: '8', re: 'one', ty: 'Text' } },
-        { output: { id: 'c', re: 'one', ty: ['%t', 'List', 'Text'], to: 'c' } },
+        { output: { id: 'c', re: 'one', ty: ['=t', 'List', 'Text'], to: 'c' } },
       ],
     });
   });

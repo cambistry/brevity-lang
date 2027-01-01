@@ -2,7 +2,7 @@
 // comes back addressed there.
 export const document = {
   public: {
-    relay: [{ args: [{ name: 'Text' }], re: ['Text'], writes: false }],
+    relay: ['=f', { args: { name: 'Text' }, re: 'Text', writes: false }],
   },
 };
 

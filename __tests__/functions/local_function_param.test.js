@@ -72,25 +72,25 @@ describe('a function given to a local function\'s function param', () => {
   it('passed on to a List function, a map, a reduce, a filter and a find: a lambda and the actor\'s own, by a local function and the actor\'s', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: { passOn: 4 }, ty: 'Integer', fr: 'c' } },
-      { output: { id: '1', re: [5, 12, 5, 12], ty: [['%t', 'List', 'Integer'], ['%t', 'List', 'Integer'], ['%t', 'List', 'Integer'], ['%t', 'List', 'Integer']], to: 'c' } },
+      { output: { id: '1', re: [5, 12, 5, 12], ty: [['=t', 'List', 'Integer'], ['=t', 'List', 'Integer'], ['=t', 'List', 'Integer'], ['=t', 'List', 'Integer']], to: 'c' } },
       { input: { id: '2', op: { foldOn: 4 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '2', re: [44, 8], ty: ['Integer', 'Integer'], to: 'c' } },
       { input: { id: '3', op: { picked: 4 }, ty: 'Integer', fr: 'c' } },
-      { output: { id: '3', re: [5, 5], ty: [['%t', 'List', 'Integer'], 'Integer'], to: 'c' } },
+      { output: { id: '3', re: [5, 5], ty: [['=t', 'List', 'Integer'], 'Integer'], to: 'c' } },
     );
   });
 
   it('a lambda reading its handler\'s param, given to the file\'s function: passed on by a local function, called, and passed on', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: { handlerNames: 3 }, ty: 'Integer', fr: 'c' } },
-      { output: { id: '1', re: [4, true, 4], ty: [['%t', 'List', 'Integer'], 'Boolean', ['%t', 'List', 'Integer']], to: 'c' } },
+      { output: { id: '1', re: [4, true, 4], ty: [['=t', 'List', 'Integer'], 'Boolean', ['=t', 'List', 'Integer']], to: 'c' } },
     );
   });
 
   it('passed on to a List function by a lambda in the local function', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: { nested: 5 }, ty: 'Integer', fr: 'c' } },
-      { output: { id: '1', re: 5, ty: ['%t', 'List', 'Integer'], to: 'c' } },
+      { output: { id: '1', re: 5, ty: ['=t', 'List', 'Integer'], to: 'c' } },
     );
   });
 });

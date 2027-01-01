@@ -85,7 +85,7 @@ describe('an overload as a value, and a tuple of functions', () => {
   it('its tag carries every clause\'s profile', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'ref', fr: 'c' } },
-      { output: { id: '1', re: '#<:~f>', ty: ['%f', { args: ['Integer'], re: ['Text'], writes: false }, { args: ['Text'], re: ['Integer'], writes: false }], to: 'c' } },
+      { output: { id: '1', re: '#<:~f>', ty: ['=f', { args: 'Integer', re: 'Text', writes: false }, { args: 'Text', re: 'Integer', writes: false }], to: 'c' } },
     );
   });
 
@@ -156,9 +156,9 @@ describe('an overload as a value, and a tuple of functions', () => {
   it('a group\'s value is a lambda where it\'s written, its address that lambda\'s', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'group', fr: 'c' } },
-      { output: { id: '1', re: '#<:group:@0>', ty: ['%f', { args: ['Integer'], re: ['Text'], writes: false }, { args: ['Text'], re: ['Text'], writes: false }], to: 'c' } },
+      { output: { id: '1', re: '#<:group:@0>', ty: ['=f', { args: 'Integer', re: 'Text', writes: false }, { args: 'Text', re: 'Text', writes: false }], to: 'c' } },
       { input: { id: '2', op: 'held', fr: 'c' } },
-      { output: { id: '2', re: '#<:held:@0>', ty: ['%f', { args: ['Integer'], re: ['Text'], writes: false }, { args: ['Text'], re: ['Text'], writes: false }], to: 'c' } },
+      { output: { id: '2', re: '#<:held:@0>', ty: ['=f', { args: 'Integer', re: 'Text', writes: false }, { args: 'Text', re: 'Text', writes: false }], to: 'c' } },
     );
   });
 

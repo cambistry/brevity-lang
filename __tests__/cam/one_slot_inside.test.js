@@ -66,14 +66,14 @@ describe('a one-slot tuple inside a program', () => {
   it('a List of one replied by an instance is a List', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: { wrapped: 5 }, ty: 'Integer', fr: 'c' } },
-      { output: { id: '1', re: 5, ty: ['%t', 'List', 'Integer'], to: 'c' } },
+      { output: { id: '1', re: 5, ty: ['=t', 'List', 'Integer'], to: 'c' } },
     );
   });
 
   it('an empty List replied by an instance is an empty List', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'empty', fr: 'c' } },
-      { output: { id: '1', re: [], ty: ['%t', 'List'], to: 'c' } },
+      { output: { id: '1', re: [], ty: ['=t', 'List'], to: 'c' } },
     );
   });
 
@@ -87,7 +87,7 @@ describe('a one-slot tuple inside a program', () => {
   it('a lambda of one arg replying a List of one', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: { lambda: 3 }, ty: 'Integer', fr: 'c' } },
-      { output: { id: '1', re: 3, ty: ['%t', 'List', 'Integer'], to: 'c' } },
+      { output: { id: '1', re: 3, ty: ['=t', 'List', 'Integer'], to: 'c' } },
     );
   });
 
@@ -101,9 +101,9 @@ describe('a one-slot tuple inside a program', () => {
       { output: { id: '3', ex: { add: 'bad_op' }, to: 'c', fr: ':Box:1' } },
       { input: { id: '4', op: { add: 2 }, ty: ['Integer'], to: ':Box:1', fr: 'c' } },
       { output: { id: '4', ex: { add: 'bad_op' }, to: 'c', fr: ':Box:1' } },
-      { input: { id: '5', op: { first: 7 }, ty: ['%t', 'List', 'Integer'], to: ':Box:1', fr: 'c' } },
+      { input: { id: '5', op: { first: 7 }, ty: ['=t', 'List', 'Integer'], to: ':Box:1', fr: 'c' } },
       { output: { id: '5', re: 7, ty: 'Integer', to: 'c', fr: ':Box:1' } },
-      { input: { id: '6', op: { first: [7, 8] }, ty: ['%t', 'List', ['Integer', 'Integer']], to: ':Box:1', fr: 'c' } },
+      { input: { id: '6', op: { first: [7, 8] }, ty: ['=t', 'List', ['Integer', 'Integer']], to: ':Box:1', fr: 'c' } },
       { output: { id: '6', re: 7, ty: 'Integer', to: 'c', fr: ':Box:1' } },
       { input: { id: '7', op: { none: [] }, to: ':Box:1', fr: 'c' } },
       { output: { id: '7', ex: { none: 'op_no_args' }, to: 'c', fr: ':Box:1' } },

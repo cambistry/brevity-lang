@@ -61,14 +61,14 @@ describe('line breaks in brackets', () => {
   it('a next line starting with - or ( is a new item; a line ending in + continues', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: { list: 5 }, ty: 'Integer', fr: 'c' } },
-      { output: { id: '1', re: [5, -1, 5, 6], ty: ['%t', 'List', ['Integer', 'Integer', 'Integer', 'Integer']], to: 'c' } },
+      { output: { id: '1', re: [5, -1, 5, 6], ty: ['=t', 'List', ['Integer', 'Integer', 'Integer', 'Integer']], to: 'c' } },
     );
   });
 
   it('commas, a trailing one before the break', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'commas', fr: 'c' } },
-      { output: { id: '1', re: [1, 2], ty: ['%t', 'List', ['Integer', 'Integer']], to: 'c' } },
+      { output: { id: '1', re: [1, 2], ty: ['=t', 'List', ['Integer', 'Integer']], to: 'c' } },
     );
   });
 
@@ -82,7 +82,7 @@ describe('line breaks in brackets', () => {
   it('else on the next line continues an inline if', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: { inlineIf: false }, ty: 'Boolean', fr: 'c' } },
-      { output: { id: '1', re: [2, 3], ty: ['%t', 'List', ['Integer', 'Integer']], to: 'c' } },
+      { output: { id: '1', re: [2, 3], ty: ['=t', 'List', ['Integer', 'Integer']], to: 'c' } },
     );
   });
 

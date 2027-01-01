@@ -84,18 +84,18 @@ describe('a function given the element\'s index', () => {
   it('over: the element and its index, typed or not', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'overs', fr: 'c' } },
-      { output: { id: '1', re: ['0a', '1b', '2c'], ty: ['%t', 'List', ['Text', 'Text', 'Text']], to: 'c' } },
+      { output: { id: '1', re: ['0a', '1b', '2c'], ty: ['=t', 'List', ['Text', 'Text', 'Text']], to: 'c' } },
       { input: { id: '2', op: 'inStep', fr: 'c' } },
-      { output: { id: '2', re: [11, 22, 33], ty: ['%t', 'List', ['Integer', 'Integer', 'Integer']], to: 'c' } },
+      { output: { id: '2', re: [11, 22, 33], ty: ['=t', 'List', ['Integer', 'Integer', 'Integer']], to: 'c' } },
     );
   });
 
   it('List.map, filter and find', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: { mapped: 1 }, ty: 'Integer', fr: 'c' } },
-      { output: { id: '1', re: [1, 7, 15], ty: ['%t', 'List', ['Integer', 'Integer', 'Integer']], to: 'c' } },
+      { output: { id: '1', re: [1, 7, 15], ty: ['=t', 'List', ['Integer', 'Integer', 'Integer']], to: 'c' } },
       { input: { id: '2', op: 'filtered', fr: 'c' } },
-      { output: { id: '2', re: { v: ['a', 'c'], f: 'c' }, ty: { v: ['%t', 'List', ['Text', 'Text']], f: 'Text' }, to: 'c' } },
+      { output: { id: '2', re: { v: ['a', 'c'], f: 'c' }, ty: { v: ['=t', 'List', ['Text', 'Text']], f: 'Text' }, to: 'c' } },
     );
   });
 
@@ -109,7 +109,7 @@ describe('a function given the element\'s index', () => {
   it('a function by reference: the actor\'s, or a local one', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'byRef', fr: 'c' } },
-      { output: { id: '1', re: { v: [10, 21], w: 20 }, ty: { v: ['%t', 'List', ['Integer', 'Integer']], w: 'Integer' }, to: 'c' } },
+      { output: { id: '1', re: { v: [10, 21], w: 20 }, ty: { v: ['=t', 'List', ['Integer', 'Integer']], w: 'Integer' }, to: 'c' } },
     );
   });
 
@@ -117,7 +117,7 @@ describe('a function given the element\'s index', () => {
   it('a function param, by reference', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'byParam', fr: 'c' } },
-      { output: { id: '1', re: { v: [10, 21], w: 20 }, ty: { v: ['%t', 'List', ['Integer', 'Integer']], w: 'Integer' }, to: 'c' } },
+      { output: { id: '1', re: { v: [10, 21], w: 20 }, ty: { v: ['=t', 'List', ['Integer', 'Integer']], w: 'Integer' }, to: 'c' } },
     );
   });
 
@@ -125,7 +125,7 @@ describe('a function given the element\'s index', () => {
   it("a file's cell, by reference", async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'byCell', fr: 'c' } },
-      { output: { id: '1', re: { v: [10, 21], w: 20 }, ty: { v: ['%t', 'List', ['Integer', 'Integer']], w: 'Integer' }, to: 'c' } },
+      { output: { id: '1', re: { v: [10, 21], w: 20 }, ty: { v: ['=t', 'List', ['Integer', 'Integer']], w: 'Integer' }, to: 'c' } },
     );
   });
 
@@ -134,7 +134,7 @@ describe('a function given the element\'s index', () => {
       { input: { id: '1', op: 'tally!', fr: 'c' } },
       { output: { id: '1', re: 20, ty: 'Integer', to: 'c' } },
       { input: { id: '2', op: 'inClass', fr: 'c' } },
-      { output: { id: '2', re: ['p0', 'q1'], ty: ['%t', 'List', ['Text', 'Text']], to: 'c' } },
+      { output: { id: '2', re: ['p0', 'q1'], ty: ['=t', 'List', ['Text', 'Text']], to: 'c' } },
     );
   });
 });

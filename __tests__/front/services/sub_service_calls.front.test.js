@@ -1,23 +1,23 @@
 import { compileTree } from '../helpers.js';
 
 const DOC = {
-  public: { top: [{ re: ['Integer'], writes: false }] },
+  public: { top: ['=f', { re: 'Integer', writes: false }] },
   ':s': {
     public: {
-      n: [{ re: ['Integer'], writes: false }],
-      get: [{ re: ['Integer'], writes: false }],
-      add: [{ args: ['Integer', { by: 'Integer' }], re: ['Integer'], writes: false }],
-      twice: [{ args: ['Integer'], re: ['Integer'], writes: false }],
-      'note.': [{ writes: true }],
+      n: ['=f', { re: 'Integer', writes: false }],
+      get: ['=f', { re: 'Integer', writes: false }],
+      add: ['=f', { args: ['=', 'Integer', { by: 'Integer' }], re: 'Integer', writes: false }],
+      twice: ['=f', { args: 'Integer', re: 'Integer', writes: false }],
+      'note.': ['=f', { writes: true }],
     },
     ':n': {
-      public: { $get: [{ re: ['Integer'], writes: false }], $set: [{ args: ['Integer'], writes: true }] },
+      public: { $get: ['=f', { re: 'Integer', writes: false }], $set: ['=f', { args: 'Integer', writes: true }] },
     },
-    ':inner': { public: { ping: [{ re: ['Integer'], writes: false }] } },
+    ':inner': { public: { ping: ['=f', { re: 'Integer', writes: false }] } },
   },
   ':Box': {
-    public: { $new: [{ args: ['Integer'], re: [':Box'], writes: false }] },
-    instance: { ':tally': { public: { get: [{ re: ['Integer'], writes: false }] } } },
+    public: { $new: ['=f', { args: 'Integer', re: ['&', ':Box'], writes: false }] },
+    instance: { ':tally': { public: { get: ['=f', { re: 'Integer', writes: false }] } } },
   },
 };
 

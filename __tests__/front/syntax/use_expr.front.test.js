@@ -1,7 +1,7 @@
 import { compileTree } from '../helpers.js';
 
 describe('use("…") — scope', () => {
-  const remotes = [{ path: 'HTML', service: { public: { div: [{ re: ['Integer'], writes: false }] } } }];
+  const remotes = [{ path: 'HTML', service: { public: { div: ['=f', { re: 'Integer', writes: false }] } } }];
 
   it('a destructure binds in its function only', () => {
     expect(() => compileTree(`

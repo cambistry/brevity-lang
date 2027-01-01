@@ -103,7 +103,7 @@ describe('type patterns', () => {
       { input: { id: '3', op: { split: [3, 4] }, ty: ':Point', fr: 'c' } },
       { output: { id: '3', re: 14, ty: 'Integer', to: 'c' } },
       { input: { id: '4', op: { mapped: 2 }, ty: 'Integer', fr: 'c' } },
-      { output: { id: '4', re: [3, 4], ty: ['%t', 'List', ['Integer', 'Integer']], to: 'c' } },
+      { output: { id: '4', re: [3, 4], ty: ['=t', 'List', ['Integer', 'Integer']], to: 'c' } },
     );
   });
 

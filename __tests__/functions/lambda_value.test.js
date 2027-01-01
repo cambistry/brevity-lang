@@ -69,18 +69,18 @@ describe('a lambda as a value', () => {
   it('a local lambda replied is its address, tagged with its signature', async () => {
     await expectBehavior(script,
       { input: { id: '2', op: 'lam', fr: 't' } },
-      { output: { id: '2', re: '#<:lam:g>', ty: ['%f', { args: ['Integer'], re: ['Integer'], writes: false }], to: 't' } },
+      { output: { id: '2', re: '#<:lam:g>', ty: ['=f', { args: 'Integer', re: 'Integer', writes: false }], to: 't' } },
     );
   });
 
   it('one that captures a name is tagged by what it computes from it: by reference, written as the reply, an overload', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: { lamCaptures: 10 }, ty: 'Integer', fr: 't' } },
-      { output: { id: '1', re: '#<:lamCaptures:g:1>', ty: ['%f', { args: ['Integer'], re: ['Integer'], writes: false }], to: 't' } },
+      { output: { id: '1', re: '#<:lamCaptures:g:1>', ty: ['=f', { args: 'Integer', re: 'Integer', writes: false }], to: 't' } },
       { input: { id: '2', op: { lamWritten: 10 }, ty: 'Integer', fr: 't' } },
-      { output: { id: '2', re: '#<:lamWritten:@0:1>', ty: ['%f', { args: ['Integer'], re: ['Integer'], writes: false }], to: 't' } },
+      { output: { id: '2', re: '#<:lamWritten:@0:1>', ty: ['=f', { args: 'Integer', re: 'Integer', writes: false }], to: 't' } },
       { input: { id: '3', op: { overloadCaptures: 10 }, ty: 'Integer', fr: 't' } },
-      { output: { id: '3', re: '#<:overloadCaptures:@0>', ty: ['%f', { args: ['Integer'], re: ['Integer'], writes: false }, { args: ['Anything'], re: ['Integer'], writes: false }], to: 't' } },
+      { output: { id: '3', re: '#<:overloadCaptures:@0>', ty: ['=f', { args: 'Integer', re: 'Integer', writes: false }, { args: 'Anything', re: 'Integer', writes: false }], to: 't' } },
     );
   });
 
@@ -94,13 +94,13 @@ describe('a lambda as a value', () => {
   it("a request to an overload's address reaches its clauses", async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'rep', fr: 't' } },
-      { output: { id: '1', re: '#<:rep:@0>', ty: ['%f', { args: ['Integer'], re: ['Integer'], writes: false }, { args: ['Anything'], re: ['Integer'], writes: false }], to: 't' } },
+      { output: { id: '1', re: '#<:rep:@0>', ty: ['=f', { args: 'Integer', re: 'Integer', writes: false }, { args: 'Anything', re: 'Integer', writes: false }], to: 't' } },
       { input: { id: '2', op: { '@0': 7 }, ty: 'Integer', to: ':rep:@0', fr: 't' } },
       { output: { id: '2', re: 6, ty: 'Integer', to: 't', fr: ':rep:@0' } },
       { input: { id: '3', op: { '@0': 'a' }, ty: 'Text', to: ':rep:@0', fr: 't' } },
       { output: { id: '3', re: -1, ty: 'Integer', to: 't', fr: ':rep:@0' } },
       { input: { id: '4', op: { overloadCaptures: 10 }, ty: 'Integer', fr: 't' } },
-      { output: { id: '4', re: '#<:overloadCaptures:@0>', ty: ['%f', { args: ['Integer'], re: ['Integer'], writes: false }, { args: ['Anything'], re: ['Integer'], writes: false }], to: 't' } },
+      { output: { id: '4', re: '#<:overloadCaptures:@0>', ty: ['=f', { args: 'Integer', re: 'Integer', writes: false }, { args: 'Anything', re: 'Integer', writes: false }], to: 't' } },
       { input: { id: '5', op: { '@0': 5 }, ty: 'Integer', to: ':overloadCaptures:@0', fr: 't' } },
       { output: { id: '5', re: 15, ty: 'Integer', to: 't', fr: ':overloadCaptures:@0' } },
     );
@@ -149,16 +149,16 @@ describe('a lambda as a value', () => {
     it('is its address, tagged with its signature', async () => {
       await expectBehavior(script,
         { input: { id: '1', op: 'one', fr: 't' } },
-        { output: { id: '1', re: '#<:one:@0>', ty: ['%f', { re: ['Integer'], writes: false }], to: 't' } },
+        { output: { id: '1', re: '#<:one:@0>', ty: ['=f', { re: 'Integer', writes: false }], to: 't' } },
         { input: { id: '2', op: 'noop', fr: 't' } },
-        { output: { id: '2', re: '#<:noop:@0>', ty: ['%f', { re: [], writes: false }], to: 't' } },
+        { output: { id: '2', re: '#<:noop:@0>', ty: ['=f', { re: [], writes: false }], to: 't' } },
       );
     });
 
     it('a request to its address reaches it', async () => {
       await expectBehavior(script,
         { input: { id: '3', op: 'one', fr: 't' } },
-        { output: { id: '3', re: '#<:one:@0>', ty: ['%f', { re: ['Integer'], writes: false }], to: 't' } },
+        { output: { id: '3', re: '#<:one:@0>', ty: ['=f', { re: 'Integer', writes: false }], to: 't' } },
         { input: { id: '4', op: '@0', to: ':one:@0', fr: 't' } },
         { output: { id: '4', re: 1, ty: 'Integer', to: 't', fr: ':one:@0' } },
       );
@@ -169,7 +169,7 @@ describe('a lambda as a value', () => {
 // A lambda calls an imported function as the function around it does: a request to
 // the service, sent from the lambda's own address.
 describe('a lambda calling an imported function', () => {
-  const remotes = [{ path: 'S', service: { public: { ping: [{ args: ['Integer'], re: ['Integer'], writes: false }] } } }];
+  const remotes = [{ path: 'S', service: { public: { ping: ['=f', { args: 'Integer', re: 'Integer', writes: false }] } } }];
   const script = `
     use S::ping
     @g = {

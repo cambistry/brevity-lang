@@ -5,7 +5,7 @@ import { createActor } from '../helpers.js';
 // again. A name bound at the actor's level is made as the actor starts.
 // notes/live-text-holes-2026-12-05.md.
 
-const remotes = [{ path: 'Scene', service: { public: { node: [{ args: ['Anything'], re: [':node'], writes: false }] } } }];
+const remotes = [{ path: 'Scene', service: { public: { node: ['=f', { args: 'Anything', re: ':node', writes: false }] } } }];
 
 describe('a snapshot of a changing cell in live text', () => {
   const script = `

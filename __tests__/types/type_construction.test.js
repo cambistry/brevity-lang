@@ -140,7 +140,7 @@ describe('type is an ordinary name', () => {
   it("a lambda's param", async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'mapped', fr: 'c' } },
-      { output: { id: '1', re: 'e', ty: ['%t', 'List', 'Text'], to: 'c' } },
+      { output: { id: '1', re: 'e', ty: ['=t', 'List', 'Text'], to: 'c' } },
     );
   });
 });

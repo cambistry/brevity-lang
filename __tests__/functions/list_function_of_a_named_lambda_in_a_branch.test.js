@@ -44,23 +44,23 @@ describe('a named lambda given to a List function in a branch', () => {
   it('in a guard, and past it', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: { guard: 0 }, ty: 'Integer', fr: 'c' } },
-      { output: { id: '1', re: [2, 3], ty: ['%t', 'List', ['Integer', 'Integer']], to: 'c' } },
+      { output: { id: '1', re: [2, 3], ty: ['=t', 'List', ['Integer', 'Integer']], to: 'c' } },
       { input: { id: '2', op: { guard: 1 }, ty: 'Integer', fr: 'c' } },
-      { output: { id: '2', re: 0, ty: ['%t', 'List', 'Integer'], to: 'c' } },
+      { output: { id: '2', re: 0, ty: ['=t', 'List', 'Integer'], to: 'c' } },
     );
   });
 
   it('reading a name of the body around it', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: { captures: 2 }, ty: 'Integer', fr: 'c' } },
-      { output: { id: '1', re: [21, 22], ty: ['%t', 'List', ['Integer', 'Integer']], to: 'c' } },
+      { output: { id: '1', re: [21, 22], ty: ['=t', 'List', ['Integer', 'Integer']], to: 'c' } },
     );
   });
 
   it('in an else branch', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: { elseBranch: 1 }, ty: 'Integer', fr: 'c' } },
-      { output: { id: '1', re: [6, 8], ty: ['%t', 'List', ['Integer', 'Integer']], to: 'c' } },
+      { output: { id: '1', re: [6, 8], ty: ['=t', 'List', ['Integer', 'Integer']], to: 'c' } },
     );
   });
 

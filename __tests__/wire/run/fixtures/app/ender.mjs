@@ -1,7 +1,7 @@
 // Ends the process it runs in with the code it is given.
 export const document = {
   public: {
-    'stop.': [{ args: [{ code: 'Integer' }], writes: true }],
+    'stop.': ['=f', { args: { code: 'Integer' }, writes: true }],
   },
 };
 

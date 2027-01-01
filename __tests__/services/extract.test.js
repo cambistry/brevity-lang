@@ -42,7 +42,7 @@ describe('extract + compile — optional args round-trip', () => {
     `);
 
     // `greeting` is optional
-    expect(ifaceA.service.public.greet).toEqual([{ args: [{ name: 'Text', greeting: ['%opt', 'Text'] }], re: [{ result: 'Text' }], writes: false }]);
+    expect(ifaceA.service.public.greet).toEqual(['=f', { args: { name: 'Text', greeting: ['=opt', 'Text'] }, re: { result: 'Text' }, writes: false }]);
 
     const { ast } = extract(`
       use Greeter

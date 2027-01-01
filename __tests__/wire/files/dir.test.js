@@ -86,7 +86,7 @@ describe('wire Dir', () => {
     expect(await host.send(app, { id: '1', op: { $new: `${outside}/*.txt` }, to: 'Dir', fr: 'c' }))
       .toEqual({ id: '1', re: ['#<Dir:3>', { path: outside }], ty: ['Dir', { path: 'Text' }], to: 'c', fr: 'Dir' });
     expect(await host.send(app, { id: '2', op: 'names', to: 'Dir:3', fr: 'c' }))
-      .toEqual({ id: '2', re: 'far.txt', ty: ['%t', 'List', 'Text'], to: 'c', fr: 'Dir:3' });
+      .toEqual({ id: '2', re: 'far.txt', ty: ['=t', 'List', 'Text'], to: 'c', fr: 'Dir:3' });
   });
 
   it('a glob with no wildcard, or one that climbs after it, is no Dir', async () => {
@@ -100,9 +100,9 @@ describe('wire Dir', () => {
 
   it('names are the files the glob matches, from its base, sorted', async () => {
     expect(await host.send(app, { id: '1', op: 'names', to: 'Dir:1', fr: 'c' }))
-      .toEqual({ id: '1', re: ['a.md', 'b.md'], ty: ['%t', 'List', ['Text', 'Text']], to: 'c', fr: 'Dir:1' });
+      .toEqual({ id: '1', re: ['a.md', 'b.md'], ty: ['=t', 'List', ['Text', 'Text']], to: 'c', fr: 'Dir:1' });
     expect(await host.send(app, { id: '2', op: 'names', to: 'Dir:2', fr: 'c' }))
-      .toEqual({ id: '2', re: ['a.md', 'b.md', 'old/c.md'], ty: ['%t', 'List', ['Text', 'Text', 'Text']], to: 'c', fr: 'Dir:2' });
+      .toEqual({ id: '2', re: ['a.md', 'b.md', 'old/c.md'], ty: ['=t', 'List', ['Text', 'Text', 'Text']], to: 'c', fr: 'Dir:2' });
   });
 
   it('an entry is the File of its path', async () => {
@@ -146,20 +146,20 @@ describe('wire Dir', () => {
   // system's time (the change on disk below).
   it('a watcher of names hears them now, and again on a create or delete', async () => {
     expect(await host.send(app, { id: 'n', op: '$sub', to: 'Dir:1:names', fr: 'c' }))
-      .toEqual({ id: 'n', re: ['a.md', 'b.md'], ty: ['%t', 'List', ['Text', 'Text']], to: 'c', fr: 'Dir:1:names' });
+      .toEqual({ id: 'n', re: ['a.md', 'b.md'], ty: ['=t', 'List', ['Text', 'Text']], to: 'c', fr: 'Dir:1:names' });
     expect(await host.send(app, { id: 'e', op: { 'write!': ['# E\n', { if: null }] }, to: 'Dir:1:[e.md]', fr: 'c' }))
       .toEqual({ id: 'e', re: 'ok', ty: 'Text', to: 'c', fr: 'Dir:1:[e.md]' });
-    expect(pushed.filter(m => m.id === 'n')).toEqual([{ id: 'n', re: ['a.md', 'b.md', 'e.md'], ty: ['%t', 'List', ['Text', 'Text', 'Text']], to: 'c', fr: 'Dir:1:names' }]);
+    expect(pushed.filter(m => m.id === 'n')).toEqual([{ id: 'n', re: ['a.md', 'b.md', 'e.md'], ty: ['=t', 'List', ['Text', 'Text', 'Text']], to: 'c', fr: 'Dir:1:names' }]);
     expect(await host.send(app, { id: 'd', op: 'delete!', to: 'Dir:1:[e.md]', fr: 'c' }))
       .toEqual({ id: 'd', re: 'ok', ty: 'Text', to: 'c', fr: 'Dir:1:[e.md]' });
-    expect(pushed.filter(m => m.id === 'n')[1]).toEqual({ id: 'n', re: ['a.md', 'b.md'], ty: ['%t', 'List', ['Text', 'Text']], to: 'c', fr: 'Dir:1:names' });
+    expect(pushed.filter(m => m.id === 'n')[1]).toEqual({ id: 'n', re: ['a.md', 'b.md'], ty: ['=t', 'List', ['Text', 'Text']], to: 'c', fr: 'Dir:1:names' });
   });
 
   it('a $sub. to names hears nothing now, then each create or delete', async () => {
     const first = host.send(app, { id: 'm', op: '$sub.', to: 'Dir:1:names', fr: 'c' });
     expect(await host.send(app, { id: 'e', op: { 'write!': ['# E\n', { if: null }] }, to: 'Dir:1:[e.md]', fr: 'c' }))
       .toEqual({ id: 'e', re: 'ok', ty: 'Text', to: 'c', fr: 'Dir:1:[e.md]' });
-    expect(await first).toEqual({ id: 'm', re: ['a.md', 'b.md', 'e.md'], ty: ['%t', 'List', ['Text', 'Text', 'Text']], to: 'c', fr: 'Dir:1:names' });
+    expect(await first).toEqual({ id: 'm', re: ['a.md', 'b.md', 'e.md'], ty: ['=t', 'List', ['Text', 'Text', 'Text']], to: 'c', fr: 'Dir:1:names' });
     expect(await host.send(app, { id: 'd', op: 'delete!', to: 'Dir:1:[e.md]', fr: 'c' }))
       .toEqual({ id: 'd', re: 'ok', ty: 'Text', to: 'c', fr: 'Dir:1:[e.md]' });
     host.send(app, { id: 'm', op: '$unsub', to: 'Dir:1:names', fr: 'c' });
@@ -206,7 +206,7 @@ describe('wire Dir', () => {
 
   it('a watcher of names that ends its subscription hears no more', async () => {
     expect(await host.send(app, { id: 'n2', op: '$sub', to: 'Dir:1:names', fr: 'c' }))
-      .toEqual({ id: 'n2', re: ['a.md', 'b.md'], ty: ['%t', 'List', ['Text', 'Text']], to: 'c', fr: 'Dir:1:names' });
+      .toEqual({ id: 'n2', re: ['a.md', 'b.md'], ty: ['=t', 'List', ['Text', 'Text']], to: 'c', fr: 'Dir:1:names' });
     let said = false;
     host.send(app, { id: 'n2', op: '$unsub', to: 'Dir:1:names', fr: 'c' }).then(() => { said = true; });
     expect(await host.send(app, { id: 'f', op: { 'write!': ['# F\n', { if: null }] }, to: 'Dir:1:[f.md]', fr: 'c' }))

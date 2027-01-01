@@ -2,7 +2,7 @@ import { createActor, expectActorBehavior } from '../helpers.js';
 
 // A header's param holding a value: a typed bind of it reads the value, as one of a file cell does.
 // Its type comes from outside the body it heads: a service's (./geo).
-const remotes = [{ path: './geo', service: { public: {}, types: { ':Point': ['Integer', 'Integer'] } } }];
+const remotes = [{ path: './geo', service: { public: {}, types: { ':Point': ['=', 'Integer', 'Integer'] } } }];
 
 describe('class params — a typed bind of a *Geo::Point header param', () => {
   it('reads the cell, in a handler, a private function and a lambda', async () => {

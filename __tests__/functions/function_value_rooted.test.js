@@ -92,7 +92,7 @@ describe('a function value passed into an instance', () => {
   it('passed two levels in and replied back out of the file, it is as the file wrote it', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'back', fr: 'c' } },
-      { output: { id: '1', re: '#<:back:@1>', ty: ['%f', { re: ['Integer'], writes: false }], to: 'c' } },
+      { output: { id: '1', re: '#<:back:@1>', ty: ['=f', { re: 'Integer', writes: false }], to: 'c' } },
     );
   });
 });

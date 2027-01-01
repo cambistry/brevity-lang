@@ -15,7 +15,7 @@ const script = `
 `;
 const remotes = [{ path: '/store', service: {
   public: {
-    count: [{ args: ['Text'], re: ['Integer'], writes: false }],
+    count: ['=f', { args: 'Text', re: 'Integer', writes: false }],
   },
 } }];
 

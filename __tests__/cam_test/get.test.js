@@ -118,21 +118,21 @@ describe('test.get — a function', () => {
   it('reads its address, typed with its signature', async () => {
     await expectBehavior(script,
       { input: { id: '1', test: { get: '~f' }, fr: 't' } },
-      { output: { id: '1', re: '#<:~f>', ty: ['%f', { args: ['Integer'], re: ['Integer'], writes: false }], to: 't' } },
+      { output: { id: '1', re: '#<:~f>', ty: ['=f', { args: 'Integer', re: 'Integer', writes: false }], to: 't' } },
     );
   });
 
   it('a function that writes', async () => {
     await expectBehavior(script,
       { input: { id: '1', test: { get: '~bump!' }, fr: 't' } },
-      { output: { id: '1', re: '#<:~bump!>', ty: ['%f', { args: ['Integer'], re: [], writes: true }], to: 't' } },
+      { output: { id: '1', re: '#<:~bump!>', ty: ['=f', { args: 'Integer', re: [], writes: true }], to: 't' } },
     );
   });
 
   it('is the address replying &f gives', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'ref', fr: 't' } },
-      { output: { id: '1', re: '#<:~f>', ty: ['%f', { args: ['Integer'], re: ['Integer'], writes: false }], to: 't' } },
+      { output: { id: '1', re: '#<:~f>', ty: ['=f', { args: 'Integer', re: 'Integer', writes: false }], to: 't' } },
     );
   });
 });
@@ -144,9 +144,9 @@ describe('test.get — a cell reads as a reply of it', () => {
   it('a List', async () => {
     await expectBehavior(script,
       { input: { id: '1', test: { get: '~l' }, fr: 't' } },
-      { output: { id: '1', re: [1, 2], ty: ['%t', 'List', ['Integer', 'Integer']], to: 't' } },
+      { output: { id: '1', re: [1, 2], ty: ['=t', 'List', ['Integer', 'Integer']], to: 't' } },
       { input: { id: '2', op: 'readL', fr: 't' } },
-      { output: { id: '2', re: [1, 2], ty: ['%t', 'List', ['Integer', 'Integer']], to: 't' } },
+      { output: { id: '2', re: [1, 2], ty: ['=t', 'List', ['Integer', 'Integer']], to: 't' } },
     );
   });
 
@@ -171,9 +171,9 @@ describe('test.get — a cell reads as a reply of it', () => {
   it('a List of a declared type', async () => {
     await expectBehavior(script,
       { input: { id: '1', test: { get: '~o' }, fr: 't' } },
-      { output: { id: '1', re: [1, { k: 2 }], ty: ['%t', 'List', ':Q'], to: 't' } },
+      { output: { id: '1', re: [1, { k: 2 }], ty: ['=t', 'List', ':Q'], to: 't' } },
       { input: { id: '2', op: 'readO', fr: 't' } },
-      { output: { id: '2', re: [1, { k: 2 }], ty: ['%t', 'List', ':Q'], to: 't' } },
+      { output: { id: '2', re: [1, { k: 2 }], ty: ['=t', 'List', ':Q'], to: 't' } },
     );
   });
 });

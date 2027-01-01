@@ -2,8 +2,8 @@ import { compileTree } from '../helpers.js';
 
 const WIDGET = {
   public: {
-    'poke!': [{ re: [':*'], writes: true }],
-    'ping!': [{ re: [], writes: true }],
+    'poke!': ['=f', { re: ':*', writes: true }],
+    'ping!': ['=f', { re: [], writes: true }],
   },
 };
 

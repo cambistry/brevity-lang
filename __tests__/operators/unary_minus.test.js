@@ -47,7 +47,7 @@ describe('unary minus', () => {
       { input: { id: '1', op: 'default', fr: 'c' } },
       { output: { id: '1', re: 2, ty: 'Integer', to: 'c' } },
       { input: { id: '2', op: 'list', fr: 'c' } },
-      { output: { id: '2', re: [-1, 2], ty: ['%t', 'List', ['Integer', 'Integer']], to: 'c' } },
+      { output: { id: '2', re: [-1, 2], ty: ['=t', 'List', ['Integer', 'Integer']], to: 'c' } },
     );
   });
 

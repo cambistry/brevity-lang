@@ -1,8 +1,8 @@
 // A function's type, the service document's signature form (notes/wire-tagged-forms-2026-11-24.md):
-// \`["%f", { args, re, writes }]\`; as a value, each of its clauses' (\`fnValueForm\`). Decided once
+// \`["=f", { args, re, writes }]\`; as a value, each of its clauses' (\`fnValueForm\`). Decided once
 // for each function, in the front end's last step (src/carried_ty.js tagFunctions).
 import { returnShapes } from './return_shapes.js';
-import { replyUnionOf } from './type_enc.js';
+import { replyUnionOf, fnOf, fnSignature } from './type_enc.js';
 import { entryList } from './service_doc.js';
 
 const enc = (t) => (t === undefined ? 'Anything' : t);
@@ -27,13 +27,13 @@ export function fnSignatureForm(fn, tyOf = (p) => p.ty) {
     }
   }
   sig.writes = silent || fn.name.endsWith('!');
-  return ['%f', sig];
+  return fnOf([sig]);
 }
 
 // A function of `fns` named `name` as a value's type: each of its clauses' profiles, in order
 // (notes/overloads-are-tuples-2026-12-15.md, item 4).
 export function fnValueForm(fns, name, tyOf) {
   const family = (fns || []).filter(f => f.name === name && !f.actorDef && !f.emptyOverload);
-  return ['%f', ...family.map(f => fnSignatureForm(f, tyOf)[1])];
+  return fnOf(family.map(f => fnSignature(fnSignatureForm(f, tyOf))));
 }
 

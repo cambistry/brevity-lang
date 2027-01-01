@@ -47,21 +47,21 @@ describe('a caller\'s annotation', () => {
         x Text = Svc.f()
         return x
       }
-    `, { remotes: [{ path: './s', service: { public: { f: [{ re: ['Integer'], writes: false }] } } }] })).toThrow(/'x Text' to 'Svc\.f\(\)' — it can return Integer/);
+    `, { remotes: [{ path: './s', service: { public: { f: ['=f', { re: 'Integer', writes: false }] } } }] })).toThrow(/'x Text' to 'Svc\.f\(\)' — it can return Integer/);
     expect(() => compileTree(`
       use Svc = "./s"
       @g = {
         x Integer = Svc.f()
         return x
       }
-    `, { remotes: [{ path: './s', service: { public: { f: [{ re: [['%or', 'Integer', 'Text']], writes: false }] } } }] })).toThrow(/it can return Integer \| Text/);
+    `, { remotes: [{ path: './s', service: { public: { f: ['=f', { re: ['=or', 'Integer', 'Text'], writes: false }] } } }] })).toThrow(/it can return Integer \| Text/);
     expect(() => compileTree(`
       use Svc = "./s"
       @g = {
         x Integer = Svc.f()
         return x
       }
-    `, { remotes: [{ path: './s', service: { public: { f: [{ re: ['%or', 'Integer', 'Text'], writes: false }] } } }] })).toThrow(/it can return Integer \| Text/);
+    `, { remotes: [{ path: './s', service: { public: { f: ['=f', { re: ['=or', 'Integer', 'Text'], writes: false }] } } }] })).toThrow(/it can return Integer \| Text/);
   });
 
   it('a destructured key has to be in every shape', () => {
@@ -272,9 +272,9 @@ describe('a caller\'s annotation on an overload', () => {
   it('checks a doc', () => {
     const docs = { remotes: [{ path: './s', service: {
       public: {
-        f: [
-          { args: ['Integer'], re: ['Text'], writes: false },
-          { args: ['Text'], re: ['Integer'], writes: false },
+        f: ['=f',
+          { args: 'Integer', re: 'Text', writes: false },
+          { args: 'Text', re: 'Integer', writes: false },
         ],
       },
     } }] };

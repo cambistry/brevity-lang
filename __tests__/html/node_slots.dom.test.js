@@ -48,9 +48,9 @@ describe('HTML node slots and text-only content in a page', () => {
     const page = await loadPage(html, { sources: { '/slots.bv': slots } });
     expect(await inner(page, 'live')).toBe('<li>one</li><li>two</li>');
     const actor = await page.connectActor('/slots');
-    await actor.sendAsync({ id: '1', op: { 'set!': [['three', 'four', 'five'], 'blue'] }, ty: [['%t', 'List', ['Text', 'Text', 'Text']], 'Text'] });
+    await actor.sendAsync({ id: '1', op: { 'set!': [['three', 'four', 'five'], 'blue'] }, ty: [['=t', 'List', ['Text', 'Text', 'Text']], 'Text'] });
     expect(await inner(page, 'live')).toBe('<li>three</li><li>four</li><li>five</li>');
-    await actor.sendAsync({ id: '2', op: { 'set!': [['six', 'seven'], 'green'] }, ty: [['%t', 'List', ['Text', 'Text']], 'Text'] });
+    await actor.sendAsync({ id: '2', op: { 'set!': [['six', 'seven'], 'green'] }, ty: [['=t', 'List', ['Text', 'Text']], 'Text'] });
     expect(await inner(page, 'live')).toBe('<li>six</li><li>seven</li>');
   });
 
@@ -66,7 +66,7 @@ describe('HTML node slots and text-only content in a page', () => {
     const page = await loadPage(html, { sources: { '/slots.bv': slots } });
     expect(await inner(page, 'css')).toBe('p { color: red; }');
     const actor = await page.connectActor('/slots');
-    await actor.sendAsync({ id: '1', op: { 'set!': [['x', 'y'], 'blue'] }, ty: [['%t', 'List', ['Text', 'Text']], 'Text'] });
+    await actor.sendAsync({ id: '1', op: { 'set!': [['x', 'y'], 'blue'] }, ty: [['=t', 'List', ['Text', 'Text']], 'Text'] });
     expect(await inner(page, 'css')).toBe('p { color: blue; }');
   });
 });

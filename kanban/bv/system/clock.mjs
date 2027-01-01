@@ -21,13 +21,13 @@ const wire = walk((t) => t.replace(/\\/g, '\\\\').replace(/#</g, '\\#<'));
 
 export const document = {
   public: {
-    every: [{ args: [{ seconds: 'Integer', immediate: ['%opt', 'Boolean'] }], re: ['Text'], writes: false }],
+    every: ['=f', { args: { seconds: 'Integer', immediate: ['=opt', 'Boolean'] }, re: 'Text', writes: false }],
   },
 };
 
 // A call on the wire (notes/wire-op-call-object-2026-12-15.md): the bare name, or a one-key object,
 // its value the args collapsed as a reply is; its args here a list, one value when its tag is lone.
-const lone = (t) => typeof t === 'string' || t === null || (Array.isArray(t) && typeof t[0] === 'string' && t[0].startsWith('%'));
+const lone = (t) => typeof t === 'string' || t === null || (Array.isArray(t) && typeof t[0] === 'string' && t[0].startsWith('='));
 const call = (msg) => {
   if (msg.op === null || typeof msg.op !== 'object') return [[], msg.op];
   const [op] = Object.keys(msg.op);

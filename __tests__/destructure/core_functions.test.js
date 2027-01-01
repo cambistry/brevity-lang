@@ -44,7 +44,7 @@ describe('a core type\'s functions, destructured', () => {
   it('a List\'s functions, and a rename', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'list', fr: 'c' } },
-      { output: { id: '1', re: [2, 3], ty: ['%t', 'List', ['Integer', 'Integer']], to: 'c' } },
+      { output: { id: '1', re: [2, 3], ty: ['=t', 'List', ['Integer', 'Integer']], to: 'c' } },
       { input: { id: '2', op: { renamed: 'hello' }, ty: 'Text', fr: 'c' } },
       { output: { id: '2', re: 5, ty: 'Integer', to: 'c' } },
     );

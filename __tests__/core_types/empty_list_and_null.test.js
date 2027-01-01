@@ -57,7 +57,7 @@ describe('a List | null from another actor', () => {
       expects: [
         { input: { id: 'a', op: 'g', fr: 'c' } },
         { output: expect.objectContaining({ id: '1', op: 'maybe' }) },
-        { input: { id: '1', re: [], ty: ['%t', 'List'] } },
+        { input: { id: '1', re: [], ty: ['=t', 'List'] } },
         { output: { id: 'a', re: false, ty: 'Boolean', to: 'c' } },
       ],
     });

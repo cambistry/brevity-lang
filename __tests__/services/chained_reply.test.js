@@ -4,10 +4,10 @@ import { createActor, expectActorBehavior } from '../helpers.js';
 // stands: the reply waited for, the call sent to the actor it is, as when it's bound first.
 const remotes = [
   { path: './doc', service: {
-    public: { body: [{ re: [':El'], writes: false }] },
+    public: { body: ['=f', { re: ['&', ':El'], writes: false }] },
     ':El': {
-      public: { $new: [{ re: [':El'], writes: false }] },
-      instance: { public: { inner_html: [{ re: ['Text'], writes: false }] } },
+      public: { $new: ['=f', { re: ['&', ':El'], writes: false }] },
+      instance: { public: { inner_html: ['=f', { re: 'Text', writes: false }] } },
     },
   } },
 ];

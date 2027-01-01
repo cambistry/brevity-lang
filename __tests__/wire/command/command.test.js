@@ -30,7 +30,7 @@ describe.each(['js', 'erlang', 'rust'])('Command on %s', (target) => {
 
   it('args are the arguments after the app\'s path, in order, each Text as the wire escapes it', async () => {
     expect(await host.send(app, { id: '1', op: 'args', fr: 'c' }))
-      .toEqual({ id: '1', re: ['--print', 'active', 'a\\\\b'], ty: ['%t', 'List', ['Text', 'Text', 'Text']], to: 'c' });
+      .toEqual({ id: '1', re: ['--print', 'active', 'a\\\\b'], ty: ['=t', 'List', ['Text', 'Text', 'Text']], to: 'c' });
   });
 
   it('program is the app\'s path as it was given', async () => {
@@ -51,12 +51,12 @@ describe.each(['js', 'erlang', 'rust'])('Command on %s', (target) => {
 
   it('a destructured args is the read where it is bound', async () => {
     expect(await boundHost.send(bound, { id: '4', op: 'rest', fr: 'c' }))
-      .toEqual({ id: '4', re: ['active', 'a\\\\b'], ty: ['%t', 'List', ['Text', 'Text']], to: 'c' });
+      .toEqual({ id: '4', re: ['active', 'a\\\\b'], ty: ['=t', 'List', ['Text', 'Text']], to: 'c' });
   });
 
   it('a destructured read is the read as a function\'s whole value', async () => {
     expect(await boundHost.send(bound, { id: '5', op: 'whole', fr: 'c' }))
-      .toEqual({ id: '5', re: ['--print', 'active', 'a\\\\b'], ty: ['%t', 'List', ['Text', 'Text', 'Text']], to: 'c' });
+      .toEqual({ id: '5', re: ['--print', 'active', 'a\\\\b'], ty: ['=t', 'List', ['Text', 'Text', 'Text']], to: 'c' });
     expect(await boundHost.send(bound, { id: '6', op: 'name', fr: 'c' })).toEqual({ id: '6', re: 'bound', ty: 'Text', to: 'c' });
   });
 
@@ -102,7 +102,7 @@ describe.each(['js', 'erlang', 'rust'])('Command on %s', (target) => {
 
   it('a read given straight to a List function with a lambda is its value', async () => {
     expect(await listedHost.send(listed, { id: '22', op: 'lengths', fr: 'c' }))
-      .toEqual({ id: '22', re: [7n, 6n, 3n], ty: ['%t', 'List', ['Integer', 'Integer', 'Integer']], to: 'c' });
+      .toEqual({ id: '22', re: [7n, 6n, 3n], ty: ['=t', 'List', ['Integer', 'Integer', 'Integer']], to: 'c' });
   });
 
   it('a read given straight to a List function in an if\'s condition is its value', async () => {
@@ -111,7 +111,7 @@ describe.each(['js', 'erlang', 'rust'])('Command on %s', (target) => {
 
   it('a read given straight to a List function in a lambda\'s value is its value', async () => {
     expect(await listedHost.send(listed, { id: '24', op: 'inLambda', fr: 'c' }))
-      .toEqual({ id: '24', re: [4n, 5n], ty: ['%t', 'List', ['Integer', 'Integer']], to: 'c' });
+      .toEqual({ id: '24', re: [4n, 5n], ty: ['=t', 'List', ['Integer', 'Integer']], to: 'c' });
   });
 });
 

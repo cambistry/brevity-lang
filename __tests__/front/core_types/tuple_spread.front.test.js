@@ -24,7 +24,7 @@ describe("a plain value's spread", () => {
   });
 
   it('of a union of plain types, the same', () => {
-    expect(fields('@either')).toEqual(['["%or","Text",null]', 'z: "Integer"']);
+    expect(fields('@either')).toEqual(['["=or","Text",null]', 'z: "Integer"']);
   });
 });
 

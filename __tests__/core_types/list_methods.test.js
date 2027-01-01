@@ -172,37 +172,37 @@ describe('List methods', () => {
   // ─── Tier 1: index slicing ────────────────────────────────────────────────────
 
   it('List.slice / List.take / List.from — slice(1, 4)', async () => {
-    await expectBehavior(script, { input: { id: '1', op: 'sliceMid', fr: 'c' } }, { output: { id: '1', 'ty': { result: ['%t', 'List', ['Integer', 'Integer', 'Integer']] }, re: { result: [2, 3, 4] }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '1', op: 'sliceMid', fr: 'c' } }, { output: { id: '1', 'ty': { result: ['=t', 'List', ['Integer', 'Integer', 'Integer']] }, re: { result: [2, 3, 4] }, to: 'c' } });
   });
   it('List.slice / List.take / List.from — slice(2) — open end', async () => {
-    await expectBehavior(script, { input: { id: '2', op: 'sliceEnd', fr: 'c' } }, { output: { id: '2', 'ty': { result: ['%t', 'List', ['Integer', 'Integer', 'Integer']] }, re: { result: [3, 4, 5] }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '2', op: 'sliceEnd', fr: 'c' } }, { output: { id: '2', 'ty': { result: ['=t', 'List', ['Integer', 'Integer', 'Integer']] }, re: { result: [3, 4, 5] }, to: 'c' } });
   });
   it('List.slice / List.take / List.from — take(3)', async () => {
-    await expectBehavior(script, { input: { id: '3', op: 'takeFirst', fr: 'c' } }, { output: { id: '3', 'ty': { result: ['%t', 'List', ['Integer', 'Integer', 'Integer']] }, re: { result: [1, 2, 3] }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '3', op: 'takeFirst', fr: 'c' } }, { output: { id: '3', 'ty': { result: ['=t', 'List', ['Integer', 'Integer', 'Integer']] }, re: { result: [1, 2, 3] }, to: 'c' } });
   });
   it('List.slice / List.take / List.from — take(99) clamps', async () => {
-    await expectBehavior(script, { input: { id: '4', op: 'takeOver', fr: 'c' } }, { output: { id: '4', 'ty': { result: ['%t', 'List', ['Integer', 'Integer']] }, re: { result: [1, 2] }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '4', op: 'takeOver', fr: 'c' } }, { output: { id: '4', 'ty': { result: ['=t', 'List', ['Integer', 'Integer']] }, re: { result: [1, 2] }, to: 'c' } });
   });
   it('List.slice / List.take / List.from — take(0) → empty', async () => {
-    await expectBehavior(script, { input: { id: '5', op: 'takeZero', fr: 'c' } }, { output: { id: '5', 'ty': { result: ['%t', 'List'] }, re: { result: [] }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '5', op: 'takeZero', fr: 'c' } }, { output: { id: '5', 'ty': { result: ['=t', 'List'] }, re: { result: [] }, to: 'c' } });
   });
   it('List.slice / List.take / List.from — from(2)', async () => {
-    await expectBehavior(script, { input: { id: '6', op: 'fromMid', fr: 'c' } }, { output: { id: '6', 'ty': { result: ['%t', 'List', ['Integer', 'Integer', 'Integer']] }, re: { result: [3, 4, 5] }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '6', op: 'fromMid', fr: 'c' } }, { output: { id: '6', 'ty': { result: ['=t', 'List', ['Integer', 'Integer', 'Integer']] }, re: { result: [3, 4, 5] }, to: 'c' } });
   });
   it('List.slice / List.take / List.from — from(99) → empty', async () => {
-    await expectBehavior(script, { input: { id: '7', op: 'fromOver', fr: 'c' } }, { output: { id: '7', 'ty': { result: ['%t', 'List'] }, re: { result: [] }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '7', op: 'fromOver', fr: 'c' } }, { output: { id: '7', 'ty': { result: ['=t', 'List'] }, re: { result: [] }, to: 'c' } });
   });
   it('List.slice / List.take / List.from — from(0) — whole list', async () => {
-    await expectBehavior(script, { input: { id: '8', op: 'fromZero', fr: 'c' } }, { output: { id: '8', 'ty': { result: ['%t', 'List', ['Integer', 'Integer', 'Integer']] }, re: { result: [1, 2, 3] }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '8', op: 'fromZero', fr: 'c' } }, { output: { id: '8', 'ty': { result: ['=t', 'List', ['Integer', 'Integer', 'Integer']] }, re: { result: [1, 2, 3] }, to: 'c' } });
   });
   it('List.slice / List.take / List.from — slice! mutates ref', async () => {
-    await expectBehavior(script, { input: { id: '9', op: 'sliceBang', fr: 'c' } }, { output: { id: '9', 'ty': { result: ['%t', 'List', ['Integer', 'Integer', 'Integer']] }, re: { result: [2, 3, 4] }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '9', op: 'sliceBang', fr: 'c' } }, { output: { id: '9', 'ty': { result: ['=t', 'List', ['Integer', 'Integer', 'Integer']] }, re: { result: [2, 3, 4] }, to: 'c' } });
   });
   it('List.slice / List.take / List.from — take! mutates ref', async () => {
-    await expectBehavior(script, { input: { id: '10', op: 'takeBang', fr: 'c' } }, { output: { id: '10', 'ty': { result: ['%t', 'List', ['Integer', 'Integer']] }, re: { result: [1, 2] }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '10', op: 'takeBang', fr: 'c' } }, { output: { id: '10', 'ty': { result: ['=t', 'List', ['Integer', 'Integer']] }, re: { result: [1, 2] }, to: 'c' } });
   });
   it('List.slice / List.take / List.from — from! mutates ref', async () => {
-    await expectBehavior(script, { input: { id: '11', op: 'fromBang', fr: 'c' } }, { output: { id: '11', 'ty': { result: ['%t', 'List', ['Integer', 'Integer']] }, re: { result: [4, 5] }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '11', op: 'fromBang', fr: 'c' } }, { output: { id: '11', 'ty': { result: ['=t', 'List', ['Integer', 'Integer']] }, re: { result: [4, 5] }, to: 'c' } });
   });
 
   // ─── Tier 1: predicates and search (uses _bv_eq) ──────────────────────────────
@@ -240,75 +240,75 @@ describe('List methods', () => {
   });
 
   it('List.before / List.after — before(3) → [1,2]', async () => {
-    await expectBehavior(script, { input: { id: '1', op: 'beforeHit', fr: 'c' } }, { output: { id: '1', 'ty': { result: ['%t', 'List', ['Integer', 'Integer']] }, re: { result: [1, 2] }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '1', op: 'beforeHit', fr: 'c' } }, { output: { id: '1', 'ty': { result: ['=t', 'List', ['Integer', 'Integer']] }, re: { result: [1, 2] }, to: 'c' } });
   });
   it('List.before / List.after — after(3) → [4,5]', async () => {
-    await expectBehavior(script, { input: { id: '2', op: 'afterHit', fr: 'c' } }, { output: { id: '2', 'ty': { result: ['%t', 'List', ['Integer', 'Integer']] }, re: { result: [4, 5] }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '2', op: 'afterHit', fr: 'c' } }, { output: { id: '2', 'ty': { result: ['=t', 'List', ['Integer', 'Integer']] }, re: { result: [4, 5] }, to: 'c' } });
   });
   it('List.before / List.after — before miss → whole list', async () => {
-    await expectBehavior(script, { input: { id: '3', op: 'beforeMiss', fr: 'c' } }, { output: { id: '3', 'ty': { result: ['%t', 'List', ['Integer', 'Integer', 'Integer']] }, re: { result: [1, 2, 3] }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '3', op: 'beforeMiss', fr: 'c' } }, { output: { id: '3', 'ty': { result: ['=t', 'List', ['Integer', 'Integer', 'Integer']] }, re: { result: [1, 2, 3] }, to: 'c' } });
   });
   it('List.before / List.after — after miss → empty', async () => {
-    await expectBehavior(script, { input: { id: '4', op: 'afterMiss', fr: 'c' } }, { output: { id: '4', 'ty': { result: ['%t', 'List'] }, re: { result: [] }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '4', op: 'afterMiss', fr: 'c' } }, { output: { id: '4', 'ty': { result: ['=t', 'List'] }, re: { result: [] }, to: 'c' } });
   });
 
   // ─── Tier 1: transforms ───────────────────────────────────────────────────────
 
   it('List.reverse / List.repeat — reverse', async () => {
-    await expectBehavior(script, { input: { id: '1', op: 'rev', fr: 'c' } }, { output: { id: '1', 'ty': { result: ['%t', 'List', ['Integer', 'Integer', 'Integer']] }, re: { result: [3, 2, 1] }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '1', op: 'rev', fr: 'c' } }, { output: { id: '1', 'ty': { result: ['=t', 'List', ['Integer', 'Integer', 'Integer']] }, re: { result: [3, 2, 1] }, to: 'c' } });
   });
   it('List.reverse / List.repeat — repeat 3 times', async () => {
-    await expectBehavior(script, { input: { id: '2', op: 'repeat3', fr: 'c' } }, { output: { id: '2', 'ty': { result: ['%t', 'List', ['Integer', 'Integer', 'Integer', 'Integer', 'Integer', 'Integer']] }, re: { result: [1, 2, 1, 2, 1, 2] }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '2', op: 'repeat3', fr: 'c' } }, { output: { id: '2', 'ty': { result: ['=t', 'List', ['Integer', 'Integer', 'Integer', 'Integer', 'Integer', 'Integer']] }, re: { result: [1, 2, 1, 2, 1, 2] }, to: 'c' } });
   });
   it('List.reverse / List.repeat — repeat 0 → empty', async () => {
-    await expectBehavior(script, { input: { id: '3', op: 'repeat0', fr: 'c' } }, { output: { id: '3', 'ty': { result: ['%t', 'List'] }, re: { result: [] }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '3', op: 'repeat0', fr: 'c' } }, { output: { id: '3', 'ty': { result: ['=t', 'List'] }, re: { result: [] }, to: 'c' } });
   });
   it('List.reverse / List.repeat — reverse! mutates', async () => {
-    await expectBehavior(script, { input: { id: '4', op: 'revBang', fr: 'c' } }, { output: { id: '4', 'ty': { result: ['%t', 'List', ['Integer', 'Integer', 'Integer']] }, re: { result: [3, 2, 1] }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '4', op: 'revBang', fr: 'c' } }, { output: { id: '4', 'ty': { result: ['=t', 'List', ['Integer', 'Integer', 'Integer']] }, re: { result: [3, 2, 1] }, to: 'c' } });
   });
   it('List.reverse / List.repeat — repeat! mutates', async () => {
-    await expectBehavior(script, { input: { id: '5', op: 'repeatBang', fr: 'c' } }, { output: { id: '5', 'ty': { result: ['%t', 'List', ['Integer', 'Integer', 'Integer', 'Integer']] }, re: { result: [1, 2, 1, 2] }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '5', op: 'repeatBang', fr: 'c' } }, { output: { id: '5', 'ty': { result: ['=t', 'List', ['Integer', 'Integer', 'Integer', 'Integer']] }, re: { result: [1, 2, 1, 2] }, to: 'c' } });
   });
 
   it('List.range — from 0 to n-1', async () => {
-    await expectBehavior(script, { input: { id: '1', op: { range: 4 }, 'ty': 'Integer', fr: 'c' } }, { output: { id: '1', 'ty': { result: ['%t', 'List', ['Integer', 'Integer', 'Integer', 'Integer']] }, re: { result: [0, 1, 2, 3] }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '1', op: { range: 4 }, 'ty': 'Integer', fr: 'c' } }, { output: { id: '1', 'ty': { result: ['=t', 'List', ['Integer', 'Integer', 'Integer', 'Integer']] }, re: { result: [0, 1, 2, 3] }, to: 'c' } });
   });
   it('List.range — 0 is empty', async () => {
-    await expectBehavior(script, { input: { id: '2', op: { range: 0 }, 'ty': 'Integer', fr: 'c' } }, { output: { id: '2', 'ty': { result: ['%t', 'List'] }, re: { result: [] }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '2', op: { range: 0 }, 'ty': 'Integer', fr: 'c' } }, { output: { id: '2', 'ty': { result: ['=t', 'List'] }, re: { result: [] }, to: 'c' } });
   });
   it('List.range — from a to b-1', async () => {
-    await expectBehavior(script, { input: { id: '3', op: { rangeAB: [2, 5] }, 'ty': ['Integer', 'Integer'], fr: 'c' } }, { output: { id: '3', 'ty': { result: ['%t', 'List', ['Integer', 'Integer', 'Integer']] }, re: { result: [2, 3, 4] }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '3', op: { rangeAB: [2, 5] }, 'ty': ['Integer', 'Integer'], fr: 'c' } }, { output: { id: '3', 'ty': { result: ['=t', 'List', ['Integer', 'Integer', 'Integer']] }, re: { result: [2, 3, 4] }, to: 'c' } });
   });
   it('List.range — b at or below a is empty', async () => {
-    await expectBehavior(script, { input: { id: '4', op: { rangeAB: [5, 2] }, 'ty': ['Integer', 'Integer'], fr: 'c' } }, { output: { id: '4', 'ty': { result: ['%t', 'List'] }, re: { result: [] }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '4', op: { rangeAB: [5, 2] }, 'ty': ['Integer', 'Integer'], fr: 'c' } }, { output: { id: '4', 'ty': { result: ['=t', 'List'] }, re: { result: [] }, to: 'c' } });
   });
   it('List.range — by a step', async () => {
-    await expectBehavior(script, { input: { id: '5', op: { rangeBy: [0, 10, 3] }, 'ty': ['Integer', 'Integer', 'Integer'], fr: 'c' } }, { output: { id: '5', 'ty': { result: ['%t', 'List', ['Integer', 'Integer', 'Integer', 'Integer']] }, re: { result: [0, 3, 6, 9] }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '5', op: { rangeBy: [0, 10, 3] }, 'ty': ['Integer', 'Integer', 'Integer'], fr: 'c' } }, { output: { id: '5', 'ty': { result: ['=t', 'List', ['Integer', 'Integer', 'Integer', 'Integer']] }, re: { result: [0, 3, 6, 9] }, to: 'c' } });
   });
   it('List.range — down by a negative step', async () => {
-    await expectBehavior(script, { input: { id: '6', op: { rangeBy: [5, 0, -1] }, 'ty': ['Integer', 'Integer', 'Integer'], fr: 'c' } }, { output: { id: '6', 'ty': { result: ['%t', 'List', ['Integer', 'Integer', 'Integer', 'Integer', 'Integer']] }, re: { result: [5, 4, 3, 2, 1] }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '6', op: { rangeBy: [5, 0, -1] }, 'ty': ['Integer', 'Integer', 'Integer'], fr: 'c' } }, { output: { id: '6', 'ty': { result: ['=t', 'List', ['Integer', 'Integer', 'Integer', 'Integer', 'Integer']] }, re: { result: [5, 4, 3, 2, 1] }, to: 'c' } });
   });
   it('List.range — a negative step with b above a is empty', async () => {
-    await expectBehavior(script, { input: { id: '7', op: { rangeBy: [0, 5, -1] }, 'ty': ['Integer', 'Integer', 'Integer'], fr: 'c' } }, { output: { id: '7', 'ty': { result: ['%t', 'List'] }, re: { result: [] }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '7', op: { rangeBy: [0, 5, -1] }, 'ty': ['Integer', 'Integer', 'Integer'], fr: 'c' } }, { output: { id: '7', 'ty': { result: ['=t', 'List'] }, re: { result: [] }, to: 'c' } });
   });
   it('List.range — a step of 0 is an error', async () => {
     await expectBehavior(script, { input: { id: '8', op: { rangeBy: [0, 3, 0] }, 'ty': ['Integer', 'Integer', 'Integer'], fr: 'c' } }, { output: { id: '8', ex: { rangeBy: 'error' }, to: 'c' } });
   });
   it('List.range — a counted loop is over a range', async () => {
-    await expectBehavior(script, { input: { id: '9', op: 'squares', fr: 'c' } }, { output: { id: '9', 'ty': { result: ['%t', 'List', ['Integer', 'Integer', 'Integer', 'Integer']] }, re: { result: [0, 1, 4, 9] }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '9', op: 'squares', fr: 'c' } }, { output: { id: '9', 'ty': { result: ['=t', 'List', ['Integer', 'Integer', 'Integer', 'Integer']] }, re: { result: [0, 1, 4, 9] }, to: 'c' } });
   });
 
   it('List.replace / List.replace_first — replace all', async () => {
-    await expectBehavior(script, { input: { id: '1', op: 'replaceAll', fr: 'c' } }, { output: { id: '1', 'ty': { result: ['%t', 'List', ['Integer', 'Integer', 'Integer', 'Integer', 'Integer']] }, re: { result: [9, 2, 9, 2, 9] }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '1', op: 'replaceAll', fr: 'c' } }, { output: { id: '1', 'ty': { result: ['=t', 'List', ['Integer', 'Integer', 'Integer', 'Integer', 'Integer']] }, re: { result: [9, 2, 9, 2, 9] }, to: 'c' } });
   });
   it('List.replace / List.replace_first — replace first', async () => {
-    await expectBehavior(script, { input: { id: '2', op: 'replaceFirst', fr: 'c' } }, { output: { id: '2', 'ty': { result: ['%t', 'List', ['Integer', 'Integer', 'Integer', 'Integer', 'Integer']] }, re: { result: [9, 2, 1, 2, 1] }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '2', op: 'replaceFirst', fr: 'c' } }, { output: { id: '2', 'ty': { result: ['=t', 'List', ['Integer', 'Integer', 'Integer', 'Integer', 'Integer']] }, re: { result: [9, 2, 1, 2, 1] }, to: 'c' } });
   });
   it('List.replace / List.replace_first — replace miss leaves list intact', async () => {
-    await expectBehavior(script, { input: { id: '3', op: 'replaceMiss', fr: 'c' } }, { output: { id: '3', 'ty': { result: ['%t', 'List', ['Integer', 'Integer', 'Integer']] }, re: { result: [1, 2, 3] }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '3', op: 'replaceMiss', fr: 'c' } }, { output: { id: '3', 'ty': { result: ['=t', 'List', ['Integer', 'Integer', 'Integer']] }, re: { result: [1, 2, 3] }, to: 'c' } });
   });
   it('List.replace / List.replace_first — replace! mutates', async () => {
-    await expectBehavior(script, { input: { id: '4', op: 'replaceBang', fr: 'c' } }, { output: { id: '4', 'ty': { result: ['%t', 'List', ['Integer', 'Integer', 'Integer']] }, re: { result: [9, 2, 9] }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '4', op: 'replaceBang', fr: 'c' } }, { output: { id: '4', 'ty': { result: ['=t', 'List', ['Integer', 'Integer', 'Integer']] }, re: { result: [9, 2, 9] }, to: 'c' } });
   });
 
   // ─── Tier 1: combine ──────────────────────────────────────────────────────────
@@ -316,67 +316,67 @@ describe('List methods', () => {
   // append / prepend are single-element; concat is the list+list operation.
 
   it('List.concat / List.append / List.prepend — concat (list + list)', async () => {
-    await expectBehavior(script, { input: { id: '1', op: 'concat', fr: 'c' } }, { output: { id: '1', 'ty': { result: ['%t', 'List', ['Integer', 'Integer', 'Integer', 'Integer']] }, re: { result: [1, 2, 3, 4] }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '1', op: 'concat', fr: 'c' } }, { output: { id: '1', 'ty': { result: ['=t', 'List', ['Integer', 'Integer', 'Integer', 'Integer']] }, re: { result: [1, 2, 3, 4] }, to: 'c' } });
   });
   it('List.concat / List.append / List.prepend — append (single element)', async () => {
-    await expectBehavior(script, { input: { id: '2', op: 'append', fr: 'c' } }, { output: { id: '2', 'ty': { result: ['%t', 'List', ['Integer', 'Integer', 'Integer']] }, re: { result: [1, 2, 3] }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '2', op: 'append', fr: 'c' } }, { output: { id: '2', 'ty': { result: ['=t', 'List', ['Integer', 'Integer', 'Integer']] }, re: { result: [1, 2, 3] }, to: 'c' } });
   });
   it('List.concat / List.append / List.prepend — prepend (single element)', async () => {
-    await expectBehavior(script, { input: { id: '3', op: 'prepend', fr: 'c' } }, { output: { id: '3', 'ty': { result: ['%t', 'List', ['Integer', 'Integer', 'Integer']] }, re: { result: [1, 2, 3] }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '3', op: 'prepend', fr: 'c' } }, { output: { id: '3', 'ty': { result: ['=t', 'List', ['Integer', 'Integer', 'Integer']] }, re: { result: [1, 2, 3] }, to: 'c' } });
   });
   it('List.concat / List.append / List.prepend — concat! mutates', async () => {
-    await expectBehavior(script, { input: { id: '4', op: 'concatBang', fr: 'c' } }, { output: { id: '4', 'ty': { result: ['%t', 'List', ['Integer', 'Integer', 'Integer', 'Integer']] }, re: { result: [1, 2, 3, 4] }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '4', op: 'concatBang', fr: 'c' } }, { output: { id: '4', 'ty': { result: ['=t', 'List', ['Integer', 'Integer', 'Integer', 'Integer']] }, re: { result: [1, 2, 3, 4] }, to: 'c' } });
   });
   it('List.concat / List.append / List.prepend — append! mutates', async () => {
-    await expectBehavior(script, { input: { id: '5', op: 'appendBang', fr: 'c' } }, { output: { id: '5', 'ty': { result: ['%t', 'List', ['Integer', 'Integer', 'Integer']] }, re: { result: [1, 2, 3] }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '5', op: 'appendBang', fr: 'c' } }, { output: { id: '5', 'ty': { result: ['=t', 'List', ['Integer', 'Integer', 'Integer']] }, re: { result: [1, 2, 3] }, to: 'c' } });
   });
   it('List.concat / List.append / List.prepend — prepend! mutates', async () => {
-    await expectBehavior(script, { input: { id: '6', op: 'prependBang', fr: 'c' } }, { output: { id: '6', 'ty': { result: ['%t', 'List', ['Integer', 'Integer', 'Integer']] }, re: { result: [1, 2, 3] }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '6', op: 'prependBang', fr: 'c' } }, { output: { id: '6', 'ty': { result: ['=t', 'List', ['Integer', 'Integer', 'Integer']] }, re: { result: [1, 2, 3] }, to: 'c' } });
   });
 
   // concat is variadic — accepts 2+ list arguments and folds left-to-right.
 
   it('List.concat — variadic — three lists', async () => {
-    await expectBehavior(script, { input: { id: '1', op: 'three', fr: 'c' } }, { output: { id: '1', 'ty': { result: ['%t', 'List', ['Integer', 'Integer', 'Integer', 'Integer', 'Integer', 'Integer']] }, re: { result: [1, 2, 3, 4, 5, 6] }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '1', op: 'three', fr: 'c' } }, { output: { id: '1', 'ty': { result: ['=t', 'List', ['Integer', 'Integer', 'Integer', 'Integer', 'Integer', 'Integer']] }, re: { result: [1, 2, 3, 4, 5, 6] }, to: 'c' } });
   });
   it('List.concat — variadic — four lists', async () => {
-    await expectBehavior(script, { input: { id: '2', op: 'four', fr: 'c' } }, { output: { id: '2', 'ty': { result: ['%t', 'List', ['Integer', 'Integer', 'Integer', 'Integer']] }, re: { result: [1, 2, 3, 4] }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '2', op: 'four', fr: 'c' } }, { output: { id: '2', 'ty': { result: ['=t', 'List', ['Integer', 'Integer', 'Integer', 'Integer']] }, re: { result: [1, 2, 3, 4] }, to: 'c' } });
   });
   it('List.concat — variadic — empty list in the middle', async () => {
-    await expectBehavior(script, { input: { id: '3', op: 'withEmpty', fr: 'c' } }, { output: { id: '3', 'ty': { result: ['%t', 'List', ['Integer', 'Integer', 'Integer', 'Integer']] }, re: { result: [1, 2, 3, 4] }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '3', op: 'withEmpty', fr: 'c' } }, { output: { id: '3', 'ty': { result: ['=t', 'List', ['Integer', 'Integer', 'Integer', 'Integer']] }, re: { result: [1, 2, 3, 4] }, to: 'c' } });
   });
   it('List.concat — variadic — concat! mutates with multiple args', async () => {
-    await expectBehavior(script, { input: { id: '4', op: 'bang3', fr: 'c' } }, { output: { id: '4', 'ty': { result: ['%t', 'List', ['Integer', 'Integer', 'Integer', 'Integer', 'Integer', 'Integer']] }, re: { result: [1, 2, 3, 4, 5, 6] }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '4', op: 'bang3', fr: 'c' } }, { output: { id: '4', 'ty': { result: ['=t', 'List', ['Integer', 'Integer', 'Integer', 'Integer', 'Integer', 'Integer']] }, re: { result: [1, 2, 3, 4, 5, 6] }, to: 'c' } });
   });
 
   // + on Lists is a synonym for List.concat — pure, returns new list.
 
   it('+ operator on Lists — list + list returns new list', async () => {
-    await expectBehavior(script, { input: { id: '1', op: 'plus', fr: 'c' } }, { output: { id: '1', 'ty': { result: ['%t', 'List', ['Integer', 'Integer', 'Integer', 'Integer']] }, re: { result: [1, 2, 3, 4] }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '1', op: 'plus', fr: 'c' } }, { output: { id: '1', 'ty': { result: ['=t', 'List', ['Integer', 'Integer', 'Integer', 'Integer']] }, re: { result: [1, 2, 3, 4] }, to: 'c' } });
   });
   it('+ operator on Lists — list + list with refs', async () => {
-    await expectBehavior(script, { input: { id: '2', op: 'plusRef', fr: 'c' } }, { output: { id: '2', 'ty': { result: ['%t', 'List', ['Integer', 'Integer', 'Integer', 'Integer']] }, re: { result: [1, 2, 3, 4] }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '2', op: 'plusRef', fr: 'c' } }, { output: { id: '2', 'ty': { result: ['=t', 'List', ['Integer', 'Integer', 'Integer', 'Integer']] }, re: { result: [1, 2, 3, 4] }, to: 'c' } });
   });
   it('+ operator on Lists — chained + (left-associative)', async () => {
-    await expectBehavior(script, { input: { id: '3', op: 'plusChain', fr: 'c' } }, { output: { id: '3', 'ty': { result: ['%t', 'List', ['Integer', 'Integer', 'Integer']] }, re: { result: [1, 2, 3] }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '3', op: 'plusChain', fr: 'c' } }, { output: { id: '3', 'ty': { result: ['=t', 'List', ['Integer', 'Integer', 'Integer']] }, re: { result: [1, 2, 3] }, to: 'c' } });
   });
 
   // ─── Tier 2: list-only ────────────────────────────────────────────────────────
 
   it('List.flatten / List.unique / List.sort — flatten one level', async () => {
-    await expectBehavior(script, { input: { id: '1', op: 'flatten', fr: 'c' } }, { output: { id: '1', 'ty': { result: ['%t', 'List', ['Integer', 'Integer', 'Integer', 'Integer', 'Integer']] }, re: { result: [1, 2, 3, 4, 5] }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '1', op: 'flatten', fr: 'c' } }, { output: { id: '1', 'ty': { result: ['=t', 'List', ['Integer', 'Integer', 'Integer', 'Integer', 'Integer']] }, re: { result: [1, 2, 3, 4, 5] }, to: 'c' } });
   });
   it('List.flatten / List.unique / List.sort — flatten empty', async () => {
-    await expectBehavior(script, { input: { id: '2', op: 'flattenEmpty', fr: 'c' } }, { output: { id: '2', 'ty': { result: ['%t', 'List'] }, re: { result: [] }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '2', op: 'flattenEmpty', fr: 'c' } }, { output: { id: '2', 'ty': { result: ['=t', 'List'] }, re: { result: [] }, to: 'c' } });
   });
   it('List.flatten / List.unique / List.sort — unique dedup', async () => {
-    await expectBehavior(script, { input: { id: '3', op: 'unique', fr: 'c' } }, { output: { id: '3', 'ty': { result: ['%t', 'List', ['Integer', 'Integer', 'Integer', 'Integer']] }, re: { result: [1, 2, 3, 4] }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '3', op: 'unique', fr: 'c' } }, { output: { id: '3', 'ty': { result: ['=t', 'List', ['Integer', 'Integer', 'Integer', 'Integer']] }, re: { result: [1, 2, 3, 4] }, to: 'c' } });
   });
   it('List.flatten / List.unique / List.sort — sort ascending', async () => {
-    await expectBehavior(script, { input: { id: '4', op: 'sort', fr: 'c' } }, { output: { id: '4', 'ty': { result: ['%t', 'List', ['Integer', 'Integer', 'Integer', 'Integer', 'Integer', 'Integer', 'Integer', 'Integer']] }, re: { result: [1, 1, 2, 3, 4, 5, 6, 9] }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '4', op: 'sort', fr: 'c' } }, { output: { id: '4', 'ty': { result: ['=t', 'List', ['Integer', 'Integer', 'Integer', 'Integer', 'Integer', 'Integer', 'Integer', 'Integer']] }, re: { result: [1, 1, 2, 3, 4, 5, 6, 9] }, to: 'c' } });
   });
   it('List.flatten / List.unique / List.sort — sort! mutates', async () => {
-    await expectBehavior(script, { input: { id: '5', op: 'sortBang', fr: 'c' } }, { output: { id: '5', 'ty': { result: ['%t', 'List', ['Integer', 'Integer', 'Integer']] }, re: { result: [1, 2, 3] }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '5', op: 'sortBang', fr: 'c' } }, { output: { id: '5', 'ty': { result: ['=t', 'List', ['Integer', 'Integer', 'Integer']] }, re: { result: [1, 2, 3] }, to: 'c' } });
   });
 
   it('List.join (List[Text] → Text) — join with sep', async () => {

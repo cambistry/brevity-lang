@@ -64,7 +64,7 @@ describe("a reply slot's wire tag", () => {
   });
 
   it("is a function value's own, where its slot is declared wider than it", () => {
-    expect(printContract(functionIn(tree, 'pass').body.find(s => s.type === 'Reply' || s.type === 'Return' || s.type === 'ImplicitReturn'))).toBe('reply forwards nothing, its field nothing, tagged its own, else ["%f",{"re":["Anything"],"writes":false}]');
+    expect(printContract(functionIn(tree, 'pass').body.find(s => s.type === 'Reply' || s.type === 'Return' || s.type === 'ImplicitReturn'))).toBe('reply forwards nothing, its field nothing, tagged its own, else ["=f",{"re":"Anything","writes":false}]');
   });
 
   it("is self's beside a value", () => {
@@ -309,19 +309,19 @@ describe('an arg held as what it is', () => {
 
   it("is a call's on an instance, positional and named", () => {
     expect(nodes('DotCallExpr', '@onInstance').flatMap(c => c.args.map(printContract))).toEqual([
-      'tagged ["%f",{"args":["Integer"],"re":["Integer"],"writes":false}], held as a function (Integer) -> (Integer)',
+      'tagged ["=f",{"args":"Integer","re":"Integer","writes":false}], held as a function (Integer) -> (Integer)',
       'k: tagged "Blob", held as a Blob',
       'tagged "Integer"',
       'k: tagged ":~Box", held as an actor',
-      'tagged ["%f",{"args":["Integer"],"re":["Integer"],"writes":false}], held as a function value (Integer) -> (Integer)',
+      'tagged ["=f",{"args":"Integer","re":"Integer","writes":false}], held as a function value (Integer) -> (Integer)',
       'k: tagged "Integer"',
     ]);
   });
 
   it("is a call's on an inherited function, a level up or two; and inside a class, of one it inherits", () => {
     expect(nodes('DotCallExpr', '@inherited').flatMap(c => c.args.map(printContract))).toEqual([
-      'tagged ["%f",{"args":["Integer"],"re":["Integer"],"writes":false}], held as a function (Integer) -> (Integer)',
-      'k: tagged ["%f",{"args":["Integer"],"re":["Integer"],"writes":false}], held as a function value (Integer) -> (Integer)',
+      'tagged ["=f",{"args":"Integer","re":"Integer","writes":false}], held as a function (Integer) -> (Integer)',
+      'k: tagged ["=f",{"args":"Integer","re":"Integer","writes":false}], held as a function value (Integer) -> (Integer)',
     ]);
     const inner = tree.actors.find(a => a.name === 'Sub').functions.find(f => f.name === '@inner');
     const calls = [];

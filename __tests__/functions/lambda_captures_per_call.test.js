@@ -39,11 +39,11 @@ describe('a lambda captures its own call\'s values', () => {
       { input: { id: '2', re: 'a', ty: 'Text', to: ':tagged:f' } },
       { output: expect.objectContaining({ id: '3', op: { echo: 'b' }, to: './echo' }) },
       { input: { id: '3', re: 'b', ty: 'Text', to: ':tagged:f' } },
-      { output: { id: '2', re: ['qa', 'qb'], ty: ['%t', 'List', ['Text', 'Text']], to: 'c' } },
+      { output: { id: '2', re: ['qa', 'qb'], ty: ['=t', 'List', ['Text', 'Text']], to: 'c' } },
       { input: { id: '1', re: 'a', ty: 'Text', to: ':tagged:f' } },
       { output: expect.objectContaining({ id: '4', op: { echo: 'b' }, to: './echo' }) },
       { input: { id: '4', re: 'b', ty: 'Text', to: ':tagged:f' } },
-      { output: { id: '1', re: ['pa', 'pb'], ty: ['%t', 'List', ['Text', 'Text']], to: 'c' } },
+      { output: { id: '1', re: ['pa', 'pb'], ty: ['=t', 'List', ['Text', 'Text']], to: 'c' } },
     );
   });
 
@@ -96,11 +96,11 @@ describe('a lambda local replying what it captures', () => {
   it('a List, a call on an actor, a captured name given to a map, a Float', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: { list: 4 }, ty: 'Integer', fr: 'c' } },
-      { output: { id: '1', re: [4, 2], ty: ['%t', 'List', ['Integer', 'Integer']], to: 'c' } },
+      { output: { id: '1', re: [4, 2], ty: ['=t', 'List', ['Integer', 'Integer']], to: 'c' } },
       { input: { id: '2', op: { actor: 4 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '2', re: 'box', ty: 'Text', to: 'c' } },
       { input: { id: '3', op: { passed: 4 }, ty: 'Integer', fr: 'c' } },
-      { output: { id: '3', re: [[4, 4], [4, 4]], ty: [['%t', 'List', ['Integer', 'Integer']], ['%t', 'List', ['Integer', 'Integer']]], to: 'c' } },
+      { output: { id: '3', re: [[4, 4], [4, 4]], ty: [['=t', 'List', ['Integer', 'Integer']], ['=t', 'List', ['Integer', 'Integer']]], to: 'c' } },
       { input: { id: '4', op: { float: 4 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '4', re: [1.5, 2], ty: ['Float', 'Float'], to: 'c' } },
     );

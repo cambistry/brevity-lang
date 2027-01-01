@@ -87,16 +87,16 @@ describe('DI spread operator — use ... = HTML', () => {
     const OTHER = {
       ':div': {
         public: {
-          $new: [{ args: [{ inner_html: ['%or', 'Text', null] }], re: [':div'], writes: false }],
+          $new: ['=f', { args: { inner_html: ['=or', 'Text', null] }, re: ['&', ':div'], writes: false }],
         },
         instance: {},
       },
       ':section': {
         public: {
-          $new: [
+          $new: ['=f',
             {
-              args: [{ inner_html: ['%or', 'Text', null] }],
-              re: [':section'],
+              args: { inner_html: ['=or', 'Text', null] },
+              re: ['&', ':section'],
               writes: false,
             },
           ],

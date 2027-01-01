@@ -66,7 +66,7 @@ describe('the pipe and the spread, wherever a value stands — runtime', () => {
       { input: { id: '1', op: 'fileTuple', fr: 'c' } },
       { output: { id: '1', re: [1, { k: 5 }], ty: ['Integer', { k: 'Integer' }], to: 'c' } },
       { input: { id: '2', op: 'hole', fr: 'c' } },
-      { output: { id: '2', re: ['v ', '#<:hole:@0>'], ty: ['%t', 'List', ['Text', '&Text']], to: 'c' } },
+      { output: { id: '2', re: ['v ', '#<:hole:@0>'], ty: ['=t', 'List', ['Text', '&Text']], to: 'c' } },
     );
   });
 
@@ -155,7 +155,7 @@ describe('the spread of each kind of value — runtime', () => {
       { input: { id: '1', op: 'args', fr: 'c' } },
       { output: { id: '1', re: [6, 6, 6], ty: ['Integer', 'Integer', 'Integer'], to: 'c' } },
       { input: { id: '2', op: 'hole', fr: 'c' } },
-      { output: { id: '2', re: ['v ', '#<:hole:@0>'], ty: ['%t', 'List', ['Text', '&Text']], to: 'c' } },
+      { output: { id: '2', re: ['v ', '#<:hole:@0>'], ty: ['=t', 'List', ['Text', '&Text']], to: 'c' } },
     );
   });
 
@@ -184,7 +184,7 @@ describe('the spread of each kind of value — runtime', () => {
   it("a List takes a tuple's slots and a List's elements, a List of the elements' type", async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'lists', fr: 'c' } },
-      { output: { id: '1', re: [[3, 4], 2, [1, 2], [1, 2, 3]], ty: [['%t', 'List', ['Integer', 'Integer']], 'Integer', ['%t', 'List', ['Integer', 'Integer']], ['%t', 'List', ['Integer', 'Integer', 'Integer']]], to: 'c' } },
+      { output: { id: '1', re: [[3, 4], 2, [1, 2], [1, 2, 3]], ty: [['=t', 'List', ['Integer', 'Integer']], 'Integer', ['=t', 'List', ['Integer', 'Integer']], ['=t', 'List', ['Integer', 'Integer', 'Integer']]], to: 'c' } },
     );
   });
 

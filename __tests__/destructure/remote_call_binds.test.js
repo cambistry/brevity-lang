@@ -43,7 +43,7 @@ const script = `
 
   @run = { cs List[C] = [C(), C()]; xs List = over(cs) (c) -> { c.seven() }; return a1: xs }
 `;
-const compileOptions = { remotes: [{ path: './counter', service: { public: { count: [{ re: ['Integer'], writes: false }] } } }] };
+const compileOptions = { remotes: [{ path: './counter', service: { public: { count: ['=f', { re: 'Integer', writes: false }] } } }] };
 
 describe('remote actor (constructor-block construction)', () => {
   it('x T = r.m() binds a one-element positional reply', async () => {

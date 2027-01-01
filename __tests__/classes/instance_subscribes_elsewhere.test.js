@@ -20,10 +20,10 @@ const script = `
 `;
 const remotes = [{ path: './store', service: {
   public: {
-    count: [{ args: ['Text'], re: ['Integer'], writes: false }],
-    origin: [{ re: [':Point'], writes: false }],
+    count: ['=f', { args: 'Text', re: 'Integer', writes: false }],
+    origin: ['=f', { re: ':Point', writes: false }],
   },
-  types: { ':Point': ['Integer', 'Integer'] },
+  types: { ':Point': ['=', 'Integer', 'Integer'] },
 } }];
 
 describe("an instance's subscription to another actor's member", () => {

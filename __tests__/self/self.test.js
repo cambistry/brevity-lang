@@ -55,7 +55,7 @@ describe('`class` — recursive list reverse', () => {
     const actor = await createActor(REVERSE_SCRIPT, { constructorArgs: [[42]] });
     await expectActorBehavior(actor,
       { input: { id: '1', op: 'reverse', fr: 'caller' } },
-      { output: expect.objectContaining({ id: '1', re: { reversed: 42 }, ty: { reversed: ['%t', 'List', 'Integer'] }, to: 'caller' }) },
+      { output: expect.objectContaining({ id: '1', re: { reversed: 42 }, ty: { reversed: ['=t', 'List', 'Integer'] }, to: 'caller' }) },
     );
   });
 

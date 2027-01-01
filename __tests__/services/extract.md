@@ -55,13 +55,13 @@ The service document is JSON (`notes/wire-type-encoding-2026-11-21.md`). Public 
 is:
 
 ```json
-{ "public": { "greet": [{ "args": [{ "name": "Text" }], "re": [{ "greeting": "Text" }], "writes": false }] } }
+{ "public": { "greet": ["=f", { "args": { "name": "Text" }, "re": { "greeting": "Text" }, "writes": false }] } }
 ```
 
-An optional arg is `["%opt", T]`:
+An optional arg is `["=opt", T]`:
 
 ```json
-{ "args": [{ "name": "Text", "greeting": ["%opt", "Text"] }] }
+{ "args": { "name": "Text", "greeting": ["=opt", "Text"] } }
 ```
 
 ## Extract vs Compile

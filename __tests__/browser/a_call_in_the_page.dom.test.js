@@ -81,7 +81,7 @@ describe('a call in the page', () => {
     await settle(page);
     await page.drain();
     expect(actor.posts).toEqual([
-      { id: '3', re: ['a=A', 'a=/a.txt/a.txt', 'b=B', 'b=/b.txt/b.txt'], ty: ['%t', 'List', ['Text', 'Text', 'Text', 'Text']], fr: '/calls', to: '__connect_/calls' },
+      { id: '3', re: ['a=A', 'a=/a.txt/a.txt', 'b=B', 'b=/b.txt/b.txt'], ty: ['=t', 'List', ['Text', 'Text', 'Text', 'Text']], fr: '/calls', to: '__connect_/calls' },
     ]);
   });
 });

@@ -105,7 +105,7 @@ export function _bv_text_map(v, tag, f) {
   return _bv_scalar_map(v, tag, (x, t) => (typeof x === 'string' && (t === 'Text' || (Array.isArray(t) && t.includes('Text'))) ? f(x) : x));
 }
 // Each scalar of a value, walked alongside its tag (`Text`, a List's, positional and named slots),
-// mapped by `f(x, t)`: `t` the scalar's own tag, a name or a union (`['%or', …]`). A value whose
+// mapped by `f(x, t)`: `t` the scalar's own tag, a name or a union (`['=or', …]`). A value whose
 // tag says nothing of its parts (a typed value, an address) passes whole, and one with no scalar
 // changed is itself.
 export function _bv_scalar_map(v, tag, f) {
@@ -134,12 +134,12 @@ export function _bv_scalar_map(v, tag, f) {
     const head = _bv_scalar_map(v.head, el, f), tail = _bv_scalar_map(v.tail, tag, f);
     return head === v.head && tail === v.tail ? v : _bv_cell(head, tail);
   }
-  if (Array.isArray(tag) && tag[0] === '%opt') return v == null ? v : _bv_scalar_map(v, tag[1], f);
-  if (Array.isArray(tag) && tag[0] === '%or') return v === null || typeof v !== 'object' ? f(v, tag) : v;
+  if (Array.isArray(tag) && tag[0] === '=opt') return v == null ? v : _bv_scalar_map(v, tag[1], f);
+  if (Array.isArray(tag) && tag[0] === '=or') return v === null || typeof v !== 'object' ? f(v, tag) : v;
   if (Array.isArray(tag)) {
-    // A function's tag (`['%f', sig]`) is a scalar's: its value is its address.
-    if (tag[0] === '%f') return f(v, tag);
-    if (typeof tag[0] === 'string' && tag[0].startsWith('%')) return v;
+    // A function's tag (`['=f', sig]`) is a scalar's: its value is its address.
+    if (tag[0] === '=f') return f(v, tag);
+    if (typeof tag[0] === 'string' && tag[0].startsWith('=')) return v;
     // A Tuple of named values only is their object, its tag a list of their tags' object.
     if (_bv_plain(v) && tag.length === 1 && _bv_plain(tag[0])) return _bv_scalar_map(v, tag[0], f);
     return Array.isArray(v) ? each(v, i => tag[i]) : v;
@@ -215,10 +215,10 @@ export function _bv_sorted(v) {
   return Object.fromEntries(Object.keys(v).sort().map(k => [k, _bv_sorted(v[k])]));
 }
 
-// A List's tag: `['%t', 'List', T]`, `T` its elements' types by position, a tuple: one element's
+// A List's tag: `['=t', 'List', T]`, `T` its elements' types by position, a tuple: one element's
 // tag alone, none for an empty List (notes/wire-list-tags-2026-12-10.md). A List's type, as the
-// compiler writes a declared one, is `['%t', 'List', [el]]`: each element is an `el`.
-export function _bv_is_list_tag(tag) { return Array.isArray(tag) && tag[0] === '%t' && tag[1] === 'List'; }
+// compiler writes a declared one, is `['=t', 'List', [el]]`: each element is an `el`.
+export function _bv_is_list_tag(tag) { return Array.isArray(tag) && tag[0] === '=t' && tag[1] === 'List'; }
 // A List type's element type; undefined for a List's tag.
 export function _bv_list_el(tag) { return tag.length === 3 && Array.isArray(tag[2]) && tag[2].length === 1 && !_bv_lone_tag(tag[2]) ? tag[2][0] : undefined; }
 // Whether a List's tag says one element: the List's value is then that element's.
@@ -238,7 +238,7 @@ export function _bv_named_list(a, t, k) {
   return tag === undefined ? a[k] : _bv_items(_bv_from_wire(tag, a[k]));
 }
 // A List's tag from its elements' tags.
-export function _bv_list_tag(tags) { return tags.length === 0 ? ['%t', 'List'] : ['%t', 'List', tags.length === 1 ? tags[0] : tags]; }
+export function _bv_list_tag(tags) { return tags.length === 0 ? ['=t', 'List'] : ['=t', 'List', tags.length === 1 ? tags[0] : tags]; }
 // A List's items: an array, or its cells read out.
 export function _bv_items(v) {
   if (Array.isArray(v)) return v;
@@ -290,12 +290,12 @@ export function _bv_tagged(v, t) {
 // read from the value as the program holds it: in its wire form (_bv_out) a Decimal is a Number,
 // as a Float is. A whole Float is a Float, a js Number, though it looks an Integer.
 export function _bv_own_tags(v, t) {
-  if (Array.isArray(t) && t[0] === '%or') {
+  if (Array.isArray(t) && t[0] === '=or') {
     // A function value by its signature; an actor held by its address as it came.
     if (typeof v === 'function' && v[Symbol.for('bv.fn')]) return v[Symbol.for('bv.fn')].ty ?? t;
     if (v != null && v[Symbol.for('bv.addr')] === true && v.ty !== undefined) return v.ty;
     // A lambda held as its address (\`#<:g:@0>\`), where Text isn't a member: the union's function.
-    const fns = t.slice(1).filter(m => Array.isArray(m) && m[0] === '%f');
+    const fns = t.slice(1).filter(m => Array.isArray(m) && m[0] === '=f');
     if (typeof v === 'string' && v.startsWith('#<') && fns.length === 1 && !t.includes('Text')) return fns[0];
     const k = typeof _bvAsKind === 'function' ? _bvAsKind(v) : undefined;
     return typeof k === 'string' && t.slice(1).includes(k) ? k : t;
@@ -380,7 +380,7 @@ export function _bv_from_wire(tag, payload, _bv_types) {
   }
   // A tag per value (a List's, its elements' tags, as `_bvTyOf` gives them): each value by its
   // own, as `_bv_text_map` escaped it.
-  if (Array.isArray(tag) && !(typeof tag[0] === 'string' && tag[0].startsWith('%'))) {
+  if (Array.isArray(tag) && !(typeof tag[0] === 'string' && tag[0].startsWith('='))) {
     return Array.isArray(payload) ? payload.map((x, i) => _bv_from_wire(tag[i], x, _bv_types)) : payload;
   }
   const key = _bv_type_name(tag, _bv_types);
@@ -430,7 +430,7 @@ export function _bv_unwire_reply(re, ty, _bv_types) {
   if (ty == null || typeof ty !== 'object' || re == null || typeof re !== 'object') return re;
   if (Array.isArray(re) !== Array.isArray(ty)) return re;
   // A slot's tag is a type (a name, or a \`%\` form such as a List's), or a nest of slots.
-  const nested = (t) => t !== null && typeof t === 'object' && !(Array.isArray(t) && typeof t[0] === 'string' && t[0].startsWith('%'));
+  const nested = (t) => t !== null && typeof t === 'object' && !(Array.isArray(t) && typeof t[0] === 'string' && t[0].startsWith('='));
   if (Array.isArray(re)) {
     return re.map((v, i) => (nested(ty[i])
       ? _bv_unwire_reply(v, ty[i], _bv_types)
@@ -515,7 +515,7 @@ export function _bv_plain(v) {
 // A value's own tag, never a tuple's: a type (a string), or a `%` form (a List's, a union, …). A
 // plain list of tags is a tuple's.
 export function _bv_lone_tag(t) {
-  return typeof t === 'string' || t === null || (Array.isArray(t) && typeof t[0] === 'string' && t[0].startsWith('%'));
+  return typeof t === 'string' || t === null || (Array.isArray(t) && typeof t[0] === 'string' && t[0].startsWith('='));
 }
 // A one-slot tuple: one positional value and no named part. A List's cell is a value, and so are a
 // typed value as the program holds it (its \`__type\`) and a Tuple as one value: its shape kept

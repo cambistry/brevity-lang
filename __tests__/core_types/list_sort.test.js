@@ -71,34 +71,34 @@ describe('List.sort by a function', () => {
   it('natural order, and by a key', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'natural', fr: 'c' } },
-      { output: { id: '1', re: [1, 2, 3], ty: ['%t', 'List', ['Integer', 'Integer', 'Integer']], to: 'c' } },
+      { output: { id: '1', re: [1, 2, 3], ty: ['=t', 'List', ['Integer', 'Integer', 'Integer']], to: 'c' } },
       { input: { id: '2', op: 'byKey', fr: 'c' } },
-      { output: { id: '2', re: ['a', 'd', 'bb', 'cc'], ty: ['%t', 'List', ['Text', 'Text', 'Text', 'Text']], to: 'c' } },
+      { output: { id: '2', re: ['a', 'd', 'bb', 'cc'], ty: ['=t', 'List', ['Text', 'Text', 'Text', 'Text']], to: 'c' } },
     );
   });
 
   it('by a comparator, written or referenced', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'descending', fr: 'c' } },
-      { output: { id: '1', re: [5, 4, 3, 1, 1], ty: ['%t', 'List', ['Integer', 'Integer', 'Integer', 'Integer', 'Integer']], to: 'c' } },
+      { output: { id: '1', re: [5, 4, 3, 1, 1], ty: ['=t', 'List', ['Integer', 'Integer', 'Integer', 'Integer', 'Integer']], to: 'c' } },
       { input: { id: '2', op: 'byRef', fr: 'c' } },
-      { output: { id: '2', re: [9, 4, 2], ty: ['%t', 'List', ['Integer', 'Integer', 'Integer']], to: 'c' } },
+      { output: { id: '2', re: [9, 4, 2], ty: ['=t', 'List', ['Integer', 'Integer', 'Integer']], to: 'c' } },
     );
   });
 
   it("by a function param's or a local function's name", async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'byParam', fr: 'c' } },
-      { output: { id: '1', re: [4, 5], ty: ['%t', 'List', ['Integer', 'Integer']], to: 'c' } },
+      { output: { id: '1', re: [4, 5], ty: ['=t', 'List', ['Integer', 'Integer']], to: 'c' } },
       { input: { id: '2', op: 'byLocal', fr: 'c' } },
-      { output: { id: '2', re: ['a', 'cc', 'bbb'], ty: ['%t', 'List', ['Text', 'Text', 'Text']], to: 'c' } },
+      { output: { id: '2', re: ['a', 'cc', 'bbb'], ty: ['=t', 'List', ['Text', 'Text', 'Text']], to: 'c' } },
     );
   });
 
   it("by a lambda's local function, by its name", async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'inLambda', fr: 'c' } },
-      { output: { id: '1', re: ['a', 'ccc'], ty: ['%t', 'List', ['Text', 'Text']], to: 'c' } },
+      { output: { id: '1', re: ['a', 'ccc'], ty: ['=t', 'List', ['Text', 'Text']], to: 'c' } },
     );
   });
 
@@ -106,9 +106,9 @@ describe('List.sort by a function', () => {
   it("by a name a bind, a call or an if gives, and a lambda's untyped param", async () => {
     await expectBehavior(script,
       { input: { id: '1', op: { byBound: true }, ty: 'Boolean', fr: 'c' } },
-      { output: { id: '1', re: [[9, 2], [8, 3], [7, 1]], ty: [['%t', 'List', ['Integer', 'Integer']], ['%t', 'List', ['Integer', 'Integer']], ['%t', 'List', ['Integer', 'Integer']]], to: 'c' } },
+      { output: { id: '1', re: [[9, 2], [8, 3], [7, 1]], ty: [['=t', 'List', ['Integer', 'Integer']], ['=t', 'List', ['Integer', 'Integer']], ['=t', 'List', ['Integer', 'Integer']]], to: 'c' } },
       { input: { id: '2', op: 'inMap', fr: 'c' } },
-      { output: { id: '2', re: [6, 2], ty: ['%t', 'List', ['%t', 'List', ['Integer', 'Integer']]], to: 'c' } },
+      { output: { id: '2', re: [6, 2], ty: ['=t', 'List', ['=t', 'List', ['Integer', 'Integer']]], to: 'c' } },
     );
   });
 
@@ -117,16 +117,16 @@ describe('List.sort by a function', () => {
   it("by a file's cell, and by a param of a local function's name", async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'byCell', fr: 'c' } },
-      { output: { id: '1', re: [8, 2], ty: ['%t', 'List', ['Integer', 'Integer']], to: 'c' } },
+      { output: { id: '1', re: [8, 2], ty: ['=t', 'List', ['Integer', 'Integer']], to: 'c' } },
       { input: { id: '2', op: 'shadowed', fr: 'c' } },
-      { output: { id: '2', re: [3, 1], ty: ['%t', 'List', ['%t', 'List', ['Integer', 'Integer']]], to: 'c' } },
+      { output: { id: '2', re: [3, 1], ty: ['=t', 'List', ['=t', 'List', ['Integer', 'Integer']]], to: 'c' } },
     );
   });
 
   it('stable: equal ones keep their order', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'stable', fr: 'c' } },
-      { output: { id: '1', re: ['a1', 'a2', 'b2', 'b1'], ty: ['%t', 'List', ['Text', 'Text', 'Text', 'Text']], to: 'c' } },
+      { output: { id: '1', re: ['a1', 'a2', 'b2', 'b1'], ty: ['=t', 'List', ['Text', 'Text', 'Text', 'Text']], to: 'c' } },
     );
   });
 });

@@ -12,7 +12,7 @@ describe('type coercion — runtime', () => {
         }
       `);
       const fn = ast.actors[0].functions.find(f => f.name === '@f');
-      expect(fn.body[0].value).toMatchObject({ type: 'BinaryExpr', op: '??', left: { type: 'BinaryExpr', op: '+', attestedAsEnc: ['%or', 'Integer', null] } });
+      expect(fn.body[0].value).toMatchObject({ type: 'BinaryExpr', op: '??', left: { type: 'BinaryExpr', op: '+', attestedAsEnc: ['=or', 'Integer', null] } });
     });
   });
 });

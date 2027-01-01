@@ -41,8 +41,8 @@ const TAG_MATCHES_FN = `fn tag_matches(tag: &Value, expected: &str) -> bool {
     if expected.contains('|') && !expected.starts_with('[') && !tag.is_string() { return expected.split('|').any(|m| tag_matches(tag, m.trim())); }
     // A \`&Text\` param takes live text's parts: a List, each a Text or a hole.
     if expected == "&Text" && bv_is_list_tag(tag) && bv_list_el(tag).is_none() { return bv_list_tags(tag).iter().all(|x| x == "Text" || x == "&Text"); }
-    // A function is tagged with its signature (["%f", sig]): the same one, or any for Function.
-    if tag.get(0).and_then(|h| h.as_str()) == Some("%f") {
+    // A function is tagged with its signature (["=f", sig]): the same one, or any for Function.
+    if tag.get(0).and_then(|h| h.as_str()) == Some("=f") {
         return expected == "Function" || bv_from_str(expected).map(|e| &e == tag).unwrap_or(false);
     }
     // A tagged form or a shape, as its JSON text (notes/wire-tagged-forms-2026-11-24.md).
@@ -52,19 +52,19 @@ const TAG_MATCHES_FN = `fn tag_matches(tag: &Value, expected: &str) -> bool {
     tag.as_str().map(|a| type_member_of(a, expected)).unwrap_or(false)
 }
 
-fn bv_is_tagged(t: &Value) -> bool { t.get(0).and_then(|h| h.as_str()).map(|h| h.starts_with('%')).unwrap_or(false) }
+fn bv_is_tagged(t: &Value) -> bool { t.get(0).and_then(|h| h.as_str()).map(|h| h.starts_with('=')).unwrap_or(false) }
 
 // A tag against an expected tag: a union, any of its members (an actual one, each of its own); a
 // generic, by its name and parameters; a shape, by its entries.
 fn tag_fits(tag: &Value, expected: &Value) -> bool {
     if let Some(ts) = tag.as_array() {
-        if ts.first().and_then(|h| h.as_str()) == Some("%or") { return ts[1..].iter().all(|a| tag_fits(a, expected)); }
+        if ts.first().and_then(|h| h.as_str()) == Some("=or") { return ts[1..].iter().all(|a| tag_fits(a, expected)); }
     }
     match expected {
         Value::String(e) => tag_matches(tag, e),
         Value::Array(es) => match es.get(0).and_then(|h| h.as_str()) {
-            Some("%or") => es[1..].iter().any(|m| tag_fits(tag, m)),
-            Some("%t") => match tag.as_array() {
+            Some("=or") => es[1..].iter().any(|m| tag_fits(tag, m)),
+            Some("=t") => match tag.as_array() {
                 // A Map's tag, its entries' by position: each key and value fits the Map type's.
                 Some(ts) if bv_is_map_tag(tag) && bv_is_map_tag(expected) && bv_map_one(expected) => {
                     let (ek, ev) = (&es[2][0], &es[2][1]);
@@ -76,10 +76,10 @@ fn tag_fits(tag: &Value, expected: &Value) -> bool {
                     Some(el) => bv_list_tags(tag).iter().all(|a| tag_fits(a, el)),
                     None => false,
                 },
-                Some(ts) if bv_is_tagged(tag) => ts.len() == 3 && es.len() == 3 && ts[0] == "%t" && tag_fits(&ts[1], &es[1]) && entries_fit(&ts[2], &es[2]),
+                Some(ts) if bv_is_tagged(tag) => ts.len() == 3 && es.len() == 3 && ts[0] == "=t" && tag_fits(&ts[1], &es[1]) && entries_fit(&ts[2], &es[2]),
                 _ => false,
             },
-            Some(h) if h.starts_with('%') => tag == expected,
+            Some(h) if h.starts_with('=') => tag == expected,
             _ => entries_fit(tag, expected),
         },
         _ => tag == expected,
@@ -470,7 +470,7 @@ fn bv_text_unesc(s: &str) -> String {
 // wire, or unescaped off it.
 #[allow(dead_code)]
 fn bv_is_text_tag(t: &Value) -> bool {
-    t == "Text" || t.as_array().is_some_and(|ts| ts.first().is_some_and(|h| h == "%or") && ts.iter().any(|m| m == "Text"))
+    t == "Text" || t.as_array().is_some_and(|ts| ts.first().is_some_and(|h| h == "=or") && ts.iter().any(|m| m == "Text"))
 }
 #[allow(dead_code)]
 fn bv_esc_leaf(s: &str, t: &Value) -> Option<Value> { if bv_is_text_tag(t) { Some(Value::String(bv_text_esc(s))) } else { None } }
@@ -489,7 +489,7 @@ fn bv_in_leaf(s: &str, t: &Value) -> Option<Value> {
     match t {
         Value::String(n) if n == "Blob" => Some(Value::Blob(bv_base64_decode(s))),
         Value::String(n) if bv_actor_tag(n) => Some(Value::Actor(s.to_string(), Box::new(t.clone()))),
-        Value::Array(ts) if ts.first().is_some_and(|h| h == "%f") => Some(Value::Fn(s.to_string(), Box::new(t.clone()))),
+        Value::Array(ts) if ts.first().is_some_and(|h| h == "=f") => Some(Value::Fn(s.to_string(), Box::new(t.clone()))),
         _ => None,
     }
 }
@@ -548,8 +548,8 @@ fn bv_tag_map(v: &Value, tag: &Value, f: &dyn Fn(&str, &Value) -> Option<Value>)
             }
         },
         // An optional value: a value there is the value.
-        (_, Value::Array(ts)) if ts.len() == 2 && ts[0] == "%opt" => bv_tag_map(v, &ts[1], f),
-        (_, Value::Array(ts)) if ts.first().and_then(|h| h.as_str()).map(|h| h.starts_with('%')).unwrap_or(false) => v.clone(),
+        (_, Value::Array(ts)) if ts.len() == 2 && ts[0] == "=opt" => bv_tag_map(v, &ts[1], f),
+        (_, Value::Array(ts)) if ts.first().and_then(|h| h.as_str()).map(|h| h.starts_with('=')).unwrap_or(false) => v.clone(),
         // A typed value in its wire form, its positionals and named object: each field by its type.
         // One of a type of one positional field, with no named part, is that field's value, and one
         // of named values alone their object.
@@ -588,15 +588,15 @@ fn bv_tag_map(v: &Value, tag: &Value, f: &dyn Fn(&str, &Value) -> Option<Value>)
 fn bv_lone_tag(t: &Value) -> bool {
     match t {
         Value::String(_) | Value::Null => true,
-        Value::Array(a) => a.first().and_then(|x| x.as_str()).is_some_and(|s| s.starts_with('%')),
+        Value::Array(a) => a.first().and_then(|x| x.as_str()).is_some_and(|s| s.starts_with('=')),
         _ => false,
     }
 }
-// A List's tag is ["%t", "List", T], T its elements' tags by position, a tuple: one element's tag
+// A List's tag is ["=t", "List", T], T its elements' tags by position, a tuple: one element's tag
 // alone, none for an empty List (notes/wire-list-tags-2026-12-10.md). A List's type, as the
-// compiler writes a declared one, is ["%t", "List", [el]]: each element an el.
+// compiler writes a declared one, is ["=t", "List", [el]]: each element an el.
 #[allow(dead_code)]
-fn bv_is_list_tag(t: &Value) -> bool { t.as_array().is_some_and(|a| a.len() >= 2 && a[0] == "%t" && a[1] == "List") }
+fn bv_is_list_tag(t: &Value) -> bool { t.as_array().is_some_and(|a| a.len() >= 2 && a[0] == "=t" && a[1] == "List") }
 // A List type's element type; None for a List's tag.
 #[allow(dead_code)]
 fn bv_list_el(t: &Value) -> Option<&Value> {
@@ -617,14 +617,14 @@ fn bv_list_tags(t: &Value) -> Vec<Value> {
 // A List's tag from its elements' tags.
 #[allow(dead_code)]
 fn bv_list_tag(mut tags: Vec<Value>) -> Value {
-    match tags.len() { 0 => json!(["%t", "List"]), 1 => json!(["%t", "List", tags.remove(0)]), _ => json!(["%t", "List", tags]) }
+    match tags.len() { 0 => json!(["=t", "List"]), 1 => json!(["=t", "List", tags.remove(0)]), _ => json!(["=t", "List", tags]) }
 }
-// A Map's tag (notes/map-and-collection-literals-2026-12-26.md): ["%t", "Map", E], E its entries'
+// A Map's tag (notes/map-and-collection-literals-2026-12-26.md): ["=t", "Map", E], E its entries'
 // tags, a [kt, vt] pair each, in its entries' order; none for an empty Map. A Map of one entry is
 // that entry, [k, v], its tag the entry's alone, as a List of one is its element. A Map's type, as
-// the compiler writes a declared one, is the same form, ["%t", "Map", [K, V]]: each entry a (K, V).
+// the compiler writes a declared one, is the same form, ["=t", "Map", [K, V]]: each entry a (K, V).
 #[allow(dead_code)]
-fn bv_is_map_tag(t: &Value) -> bool { t.as_array().is_some_and(|a| a.len() >= 2 && a[0] == "%t" && a[1] == "Map") }
+fn bv_is_map_tag(t: &Value) -> bool { t.as_array().is_some_and(|a| a.len() >= 2 && a[0] == "=t" && a[1] == "Map") }
 // Whether a Map's tag is one entry's, or its type: its key's tag a name or a tagged form.
 #[allow(dead_code)]
 fn bv_map_one(t: &Value) -> bool { t.get(2).and_then(|p| p.as_array()).is_some_and(|p| p.len() == 2 && bv_lone_tag(&p[0])) }
@@ -652,7 +652,7 @@ fn bv_map_tags(t: &Value, n: usize) -> Vec<Value> {
 // A Map's tag from its entries' tags: one entry's alone.
 #[allow(dead_code)]
 fn bv_map_tag(mut tags: Vec<Value>) -> Value {
-    match tags.len() { 0 => json!(["%t", "Map"]), 1 => json!(["%t", "Map", tags.remove(0)]), _ => json!(["%t", "Map", tags]) }
+    match tags.len() { 0 => json!(["=t", "Map"]), 1 => json!(["=t", "Map", tags.remove(0)]), _ => json!(["=t", "Map", tags]) }
 }
 // A Map's entries as the program holds them, from its [k, v] pairs, a later key's over an earlier.
 #[allow(dead_code)]
@@ -665,7 +665,7 @@ fn bv_map_new(pairs: Vec<(Value, Value)>) -> Value {
 // is the union's one function; any other value by what it is.
 #[allow(dead_code)]
 fn bv_union_own(x: &Value, members: &[Value]) -> Value {
-    let fns: Vec<&Value> = members[1..].iter().filter(|m| m.as_array().and_then(|a| a.first()).is_some_and(|h| h == "%f")).collect();
+    let fns: Vec<&Value> = members[1..].iter().filter(|m| m.as_array().and_then(|a| a.first()).is_some_and(|h| h == "=f")).collect();
     let text = members[1..].iter().any(|m| m == "Text");
     match x {
         Value::String(s) if s.starts_with("#<") && fns.len() == 1 && !text => fns[0].clone(),
@@ -686,7 +686,7 @@ fn bv_tagged(v: &Value, t: &Value) -> (Value, Value) {
         if tags.len() != ps.len() { return (v.clone(), t.clone()); }
         let own = |x: &Value, xt: &Value| match xt {
             Value::String(s) if s == "Anything" => bv_ty_of(x, &[]),
-            Value::Array(e) if e.first().is_some_and(|h| h == "%or" || h == "%and" || h == "%opt") => bv_union_own(x, e),
+            Value::Array(e) if e.first().is_some_and(|h| h == "=or" || h == "=and" || h == "=opt") => bv_union_own(x, e),
             _ => xt.clone(),
         };
         let (mut vs, ts): (Vec<Value>, Vec<Value>) = ps.iter().zip(&tags).map(|(p, pt)| {
@@ -702,7 +702,7 @@ fn bv_tagged(v: &Value, t: &Value) -> (Value, Value) {
         let tags: Vec<Value> = match bv_list_el(t) {
             Some(el) => items.iter().map(|x| match el {
                 Value::String(s) if s == "Anything" => bv_ty_of(x, &[]),
-                Value::Array(e) if e.first().is_some_and(|h| h == "%or" || h == "%and" || h == "%opt") => bv_union_own(x, e),
+                Value::Array(e) if e.first().is_some_and(|h| h == "=or" || h == "=and" || h == "=opt") => bv_union_own(x, e),
                 _ => el.clone(),
             }).collect(),
             None => {
@@ -1124,7 +1124,7 @@ fn bv_addr_split(address: &str) -> Vec<Option<String>> {
 
 #[allow(dead_code)]
 fn bv_addr_quote(token: &str) -> String {
-    if token.is_empty() || token.contains(':') || token.starts_with('\\'') {
+    if token.is_empty() || token.contains(':') || token.starts_with('\\'') || token.starts_with('=') {
         format!("'{}'", token.replace('\\'', "''"))
     } else {
         token.to_string()
@@ -1390,7 +1390,7 @@ fn bv_dyn(v: Value, t: Option<&Value>) -> Value {
     match (v, t) {
         (Value::String(s), Some(Value::String(t))) if t == "Blob" => Value::Blob(s.into_bytes()),
         (Value::String(s), Some(Value::String(t))) if bv_actor_tag(t) => Value::Actor(s, Box::new(Value::String(t.clone()))),
-        (Value::String(s), Some(Value::Array(t))) if t.first().and_then(|x| x.as_str()) == Some("%f") => Value::Fn(s, Box::new(Value::Array(t.clone()))),
+        (Value::String(s), Some(Value::Array(t))) if t.first().and_then(|x| x.as_str()) == Some("=f") => Value::Fn(s, Box::new(Value::Array(t.clone()))),
         (v, _) => v,
     }
 }
@@ -2131,7 +2131,7 @@ function fnReturnsFunction(fn) {
 
 // A function value given to the actor may be another actor's: a call through it waits for
 // that actor's reply (bv_call_fn).
-const isFnTy = (t) => t === 'Function' || (Array.isArray(t) && t[0] === '%f');
+const isFnTy = (t) => t === 'Function' || (Array.isArray(t) && t[0] === '=f');
 const takesFnValues = (actor) => (actor.functions || []).some(f => (f.params || []).some(p => isFnTy(p.ty)))
   || (actor.stateVarDecls || []).some(d => isFnTy(d.ty));
 

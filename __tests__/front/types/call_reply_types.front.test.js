@@ -68,8 +68,8 @@ describe('a call a remote parent answers', () => {
   `, {
     remotes: [{ path: 'svc', service: {
       ':T': {
-        public: { $new: [{ args: [{ n: 'Integer' }], re: [':T'], writes: false }] },
-        instance: { public: { n: [{ re: ['Integer'], writes: false }] } },
+        public: { $new: ['=f', { args: { n: 'Integer' }, re: ['&', ':T'], writes: false }] },
+        instance: { public: { n: ['=f', { re: 'Integer', writes: false }] } },
       },
     } }],
   });

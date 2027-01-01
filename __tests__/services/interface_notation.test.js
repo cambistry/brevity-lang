@@ -55,16 +55,16 @@ describe('props and cells — validation', () => {
 
   const shapes = {
     ':Box': {
-      public: { $new: [{ re: [':Box'], writes: false }] },
+      public: { $new: ['=f', { re: ['&', ':Box'], writes: false }] },
       instance: {
-        public: { total: [{ re: ['Integer'], writes: false }], slot: [{ re: ['Integer'], writes: false }] },
+        public: { total: ['=f', { re: 'Integer', writes: false }], slot: ['=f', { re: 'Integer', writes: false }] },
         ':slot': {
           public: {
-            $get: [{ re: ['Integer'], writes: false }],
-            $set: [{ args: ['Integer'], writes: true }],
+            $get: ['=f', { re: 'Integer', writes: false }],
+            $set: ['=f', { args: 'Integer', writes: true }],
           },
         },
-        ':label': { public: { $set: [{ args: ['Text'], writes: true }] } },
+        ':label': { public: { $set: ['=f', { args: 'Text', writes: true }] } },
       },
     },
   };

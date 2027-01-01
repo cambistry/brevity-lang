@@ -225,7 +225,7 @@ describe('file-level DI — inline constraint checks', () => {
 // ─── options.remotes injection ───────────────────────────────────────────────
 
 describe('file-level DI — options.remotes injection', () => {
-  const dbManifest = { public: { lookup: [{ args: [{ key: 'Text' }], re: [{ value: 'Text' }], writes: false }] } };
+  const dbManifest = { public: { lookup: ['=f', { args: { key: 'Text' }, re: { value: 'Text' }, writes: false }] } };
 
   it('bare * compiles when interface supplied via options.remotes', () => {
     const { ast } = extract(`

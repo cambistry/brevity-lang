@@ -31,7 +31,7 @@ describe('a service\'s function as a value', () => {
       { input: { id: '1', re: 'A', ty: 'Text', to: ':all:@0' } },
       { output: expect.objectContaining({ id: '2', op: { echo: 'b' }, to: './echo' }) },
       { input: { id: '2', re: 'B', ty: 'Text', to: ':all:@0' } },
-      { output: { id: '1', re: ['A', 'B'], ty: ['%t', 'List', ['Text', 'Text']], to: 'c' } },
+      { output: { id: '1', re: ['A', 'B'], ty: ['=t', 'List', ['Text', 'Text']], to: 'c' } },
     );
   });
 

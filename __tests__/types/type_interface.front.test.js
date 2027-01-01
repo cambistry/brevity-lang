@@ -1,8 +1,8 @@
 import { extract } from '../../index.js';
 
-// A file's types are its service document's `types`, each an entry list: positional
-// fields as items, named ones in an object after them
-// (notes/wire-type-encoding-2026-11-21.md, notes/positional-type-fields-2026-11-26.md).
+// A file's types are its service document's `types`, each its fields' types as a tuple's slots:
+// `"="` heading two or more, named ones in an object last, one field its type alone, none `[]`
+// (notes/wire-values-carry-their-heads-2027-01-01.md, notes/positional-type-fields-2026-11-26.md).
 // Named fields' names are part of the contract.
 
 describe('type interface — the document\'s types', () => {
@@ -10,14 +10,14 @@ describe('type interface — the document\'s types', () => {
     const { interface: iface } = extract(`
       term Point(Integer, Integer)
     `);
-    expect(iface.service.types).toEqual({ ':Point': ['Integer', 'Integer'] });
+    expect(iface.service.types).toEqual({ ':Point': ['=', 'Integer', 'Integer'] });
   });
 
   it('a field with a default is optional', () => {
     const { interface: iface } = extract(`
       term Prefs(Text = "plain", size: Integer = 12)
     `);
-    expect(iface.service.types).toEqual({ ':Prefs': [['%opt', 'Text'], { size: ['%opt', 'Integer'] }] });
+    expect(iface.service.types).toEqual({ ':Prefs': ['=', ['=opt', 'Text'], { size: ['=opt', 'Integer'] }] });
   });
 
   it('a nullable field is optional, its default null', () => {
@@ -25,7 +25,7 @@ describe('type interface — the document\'s types', () => {
       term Game(Boolean?, turn: Integer?, players: List[Text]?)
     `);
     expect(iface.service.types).toEqual({
-      ':Game': [['%opt', ['%or', 'Boolean', null]], { turn: ['%opt', ['%or', 'Integer', null]], players: ['%opt', ['%or', ['%t', 'List', ['Text']], null]] }],
+      ':Game': ['=', ['=opt', ['=or', 'Boolean', null]], { turn: ['=opt', ['=or', 'Integer', null]], players: ['=opt', ['=or', ['List', 'Text'], null]] }],
     });
   });
 
@@ -33,14 +33,14 @@ describe('type interface — the document\'s types', () => {
     const { interface: iface } = extract(`
       term Rank(Integer, kind: Text)
     `);
-    expect(iface.service.types).toEqual({ ':Rank': ['Integer', { kind: 'Text' }] });
+    expect(iface.service.types).toEqual({ ':Rank': ['=', 'Integer', { kind: 'Text' }] });
   });
 
   it('a type reached through another actor', () => {
     const { interface: iface } = extract(`
       term User(Geom::Profile)
     `);
-    expect(iface.service.types).toEqual({ ':User': ['Geom:Profile'] });
+    expect(iface.service.types).toEqual({ ':User': 'Geom:Profile' });
   });
 
   it('a type with no fields', () => {
@@ -56,8 +56,8 @@ describe('type interface — the document\'s types', () => {
       term Pair(Integer, Integer)
     `);
     expect(iface.service.types).toEqual({
-      ':Point': ['Integer', 'Integer'],
-      ':Pair': ['Integer', 'Integer'],
+      ':Point': ['=', 'Integer', 'Integer'],
+      ':Pair': ['=', 'Integer', 'Integer'],
     });
   });
 
@@ -67,8 +67,8 @@ describe('type interface — the document\'s types', () => {
       @get = () -> coords: 1
     `);
     expect(iface.service).toEqual({
-      public: { get: [{ re: [{ coords: 'Integer' }], writes: false }] },
-      types: { ':Point': ['Integer', 'Integer'] },
+      public: { get: ['=f', { re: { coords: 'Integer' }, writes: false }] },
+      types: { ':Point': ['=', 'Integer', 'Integer'] },
     });
   });
 });

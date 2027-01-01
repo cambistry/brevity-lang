@@ -95,8 +95,8 @@ describe('a number replied and received by its lexeme', () => {
   it('a whole Float in a union slot, replied and received', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'mixed', fr: 'c' } },
-      { output: { id: '1', re: [1, 4], ty: ['%t', 'List', ['Integer', 'Float']], to: 'c' } },
-      { input: { id: '2', op: { mixedIn: [1n, 4] }, ty: ['%t', 'List', ['Integer', 'Float']], fr: 'c' } },
+      { output: { id: '1', re: [1, 4], ty: ['=t', 'List', ['Integer', 'Float']], to: 'c' } },
+      { input: { id: '2', op: { mixedIn: [1n, 4] }, ty: ['=t', 'List', ['Integer', 'Float']], fr: 'c' } },
       { output: { id: '2', re: '1 4.0e+0', ty: 'Text', to: 'c' } },
     );
   });
@@ -105,15 +105,15 @@ describe('a number replied and received by its lexeme', () => {
   it('a Decimal in a union slot, replied and received', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'decimalsAndFloats', fr: 'c' } },
-      { output: { id: '1', re: [1.5, 2.5], ty: ['%t', 'List', ['Decimal', 'Float']], to: 'c' } },
+      { output: { id: '1', re: [1.5, 2.5], ty: ['=t', 'List', ['Decimal', 'Float']], to: 'c' } },
       { input: { id: '2', op: 'declaredDecimalsAndFloats', fr: 'c' } },
-      { output: { id: '2', re: [1.5, 2.5], ty: ['%t', 'List', ['Decimal', 'Float']], to: 'c' } },
+      { output: { id: '2', re: [1.5, 2.5], ty: ['=t', 'List', ['Decimal', 'Float']], to: 'c' } },
       { input: { id: '3', op: { decimalArg: 1.5 }, ty: 'Decimal', fr: 'c' } },
-      { output: { id: '3', re: [1.5, 2.5], ty: ['%t', 'List', ['Decimal', 'Float']], to: 'c' } },
+      { output: { id: '3', re: [1.5, 2.5], ty: ['=t', 'List', ['Decimal', 'Float']], to: 'c' } },
       { input: { id: '4', op: { decimalOrFloat: 1.5 }, ty: 'Decimal', fr: 'c' } },
-      { output: { id: '4', re: 1.5, ty: ['%t', 'List', 'Decimal'], to: 'c' } },
+      { output: { id: '4', re: 1.5, ty: ['=t', 'List', 'Decimal'], to: 'c' } },
       { input: { id: '5', op: { decimalOrFloat: 1.5 }, ty: 'Float', fr: 'c' } },
-      { output: { id: '5', re: 1.5, ty: ['%t', 'List', 'Float'], to: 'c' } },
+      { output: { id: '5', re: 1.5, ty: ['=t', 'List', 'Float'], to: 'c' } },
     );
   });
   it('a negative zero Float keeps its sign', async () => {

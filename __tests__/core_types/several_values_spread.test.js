@@ -188,7 +188,7 @@ describe('several values take the spread, in a List, a fallback and a term — r
   it("a List takes a spread's values, of any count, and a plain value's itself", async () => {
     await expectBehavior(script,
       { input: { id: '1', op: { list: 5 }, ty: 'Integer', fr: 'c' } },
-      { output: { id: '1', re: [5, 6, 5, 6, 5], ty: ['%t', 'List', ['Integer', 'Integer', 'Integer', 'Integer', 'Integer']], to: 'c' } },
+      { output: { id: '1', re: [5, 6, 5, 6, 5], ty: ['=t', 'List', ['Integer', 'Integer', 'Integer', 'Integer', 'Integer']], to: 'c' } },
     );
   });
 

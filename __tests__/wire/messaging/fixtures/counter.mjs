@@ -1,7 +1,7 @@
 // A count shared by whoever uses it: one actor, however many apps use it.
 export const document = {
   public: {
-    'bump!': [{ re: ['Integer'], writes: true }],
+    'bump!': ['=f', { re: 'Integer', writes: true }],
   },
 };
 

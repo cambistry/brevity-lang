@@ -601,7 +601,7 @@ describe('! functions — runtime', () => {
   it('! function — return paths — `&name!` works with `over`', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'passesToOver!', fr: 'c' } },
-      { output: { id: '1', re: [[1, 2], 12], 'ty': [['%t', 'List', ['Integer', 'Integer']], 'Integer'], to: 'c' } },
+      { output: { id: '1', re: [[1, 2], 12], 'ty': [['=t', 'List', ['Integer', 'Integer']], 'Integer'], to: 'c' } },
     );
   });
 
@@ -870,13 +870,13 @@ describe('effect arrows in signatures', () => {
   const self = ':*';
 
   it.each([
-    ['a read', { total: [{ re: ['Integer'], writes: false }] }],
-    ['the identity', { me: [{ re: [self], writes: false }] }],
-    ['no claim', { total: [{ re: ['Integer'] }] }],
-    ['a write', { pop: [{ re: ['Integer'], writes: true }] }],
-    ['a write replying self', { sort: [{ args: ['Integer'], re: [self], writes: true }] }],
-    ['no reply', { log: [{ args: ['Text'], writes: true }] }],
-    ['no reply, a silent name', { 'log.': [{ args: ['Text'], writes: true }] }],
+    ['a read', { total: ['=f', { re: 'Integer', writes: false }] }],
+    ['the identity', { me: ['=f', { re: self, writes: false }] }],
+    ['no claim', { total: ['=f', { re: 'Integer' }] }],
+    ['a write', { pop: ['=f', { re: 'Integer', writes: true }] }],
+    ['a write replying self', { sort: ['=f', { args: 'Integer', re: self, writes: true }] }],
+    ['no reply', { log: ['=f', { args: 'Text', writes: true }] }],
+    ['no reply, a silent name', { 'log.': ['=f', { args: 'Text', writes: true }] }],
   ])('%s is valid', (_, entry) => {
     expect(() => compileSource(useWidget, { remotes: [{ path: 'Widget', service: { public: entry } }] })).not.toThrow();
   });
@@ -929,7 +929,7 @@ describe('effect arrows in signatures', () => {
         return :n
       }
     `,
-      { remotes: [{ path: 'Svc', service: { public: { untracked: [{ re: [{ n: 'Integer' }], writes: false }] } } }] })).not.toThrow();
+      { remotes: [{ path: 'Svc', service: { public: { untracked: ['=f', { re: { n: 'Integer' }, writes: false }] } } }] })).not.toThrow();
   });
 
   it('a generated doc states each function\'s effect', () => {
@@ -945,11 +945,11 @@ describe('effect arrows in signatures', () => {
       @me = { self }
       @total = { return a }
     `);
-    expect(opIn(doc.service, 'inc!')).toEqual([{ args: ['Integer'], re: [':*'], writes: true }]);
-    expect(opIn(doc.service, 'take!')).toEqual([{ re: ['Integer'], writes: true }]);
-    expect(opIn(doc.service, 'ping.')).toEqual([{ writes: true }]);
-    expect(opIn(doc.service, 'me')).toEqual([{ re: [':*'], writes: false }]);
-    expect(opIn(doc.service, 'total')[0].writes).toBe(false);
+    expect(opIn(doc.service, 'inc!')).toEqual(['=f', { args: 'Integer', re: ':*', writes: true }]);
+    expect(opIn(doc.service, 'take!')).toEqual(['=f', { re: 'Integer', writes: true }]);
+    expect(opIn(doc.service, 'ping.')).toEqual(['=f', { writes: true }]);
+    expect(opIn(doc.service, 'me')).toEqual(['=f', { re: ':*', writes: false }]);
+    expect(opIn(doc.service, 'total')[1].writes).toBe(false);
   });
 
   it('a claim spreads: a function reading a `~>` gets `~>` in its own doc', () => {
@@ -970,9 +970,9 @@ describe('effect arrows in signatures', () => {
       }
       @plain = { return 1 }
     `);
-    expect(opIn(doc.service, 'direct')[0]).not.toHaveProperty('writes');
-    expect(opIn(doc.service, 'indirect')[0]).not.toHaveProperty('writes');
-    expect(opIn(doc.service, 'plain')[0].writes).toBe(false);
+    expect(opIn(doc.service, 'direct')[1]).not.toHaveProperty('writes');
+    expect(opIn(doc.service, 'indirect')[1]).not.toHaveProperty('writes');
+    expect(opIn(doc.service, 'plain')[1].writes).toBe(false);
   });
 
   it('a foreign silent function needs no dot in its name', () => {
@@ -980,7 +980,7 @@ describe('effect arrows in signatures', () => {
       use Logger
       @go. = { Logger.log("x")... }
     `,
-      { remotes: [{ path: 'Logger', service: { public: { log: [{ args: ['Text'], writes: true }] } } }] });
+      { remotes: [{ path: 'Logger', service: { public: { log: ['=f', { args: 'Text', writes: true }] } } }] });
     expect(output).toBeTruthy();
   });
 });
@@ -1071,7 +1071,7 @@ describe('effect enforcement', () => {
         :n Integer = Svc.uniq!()
         return :n
       }
-    `, { remotes: [{ path: 'Svc', service: { public: { 'uniq!': [{ re: [{ n: 'Integer' }], writes: false }] } } }] })).not.toThrow();
+    `, { remotes: [{ path: 'Svc', service: { public: { 'uniq!': ['=f', { re: { n: 'Integer' }, writes: false }] } } }] })).not.toThrow();
   });
 
   it('a purported read counts as a read', () => {
@@ -1081,7 +1081,7 @@ describe('effect enforcement', () => {
         :n Integer = Svc.get()
         return :n
       }
-    `, { remotes: [{ path: 'Svc', service: { public: { get: [{ re: [{ n: 'Integer' }] }] } } }] })).not.toThrow();
+    `, { remotes: [{ path: 'Svc', service: { public: { get: ['=f', { re: { n: 'Integer' } }] } } }] })).not.toThrow();
   });
 
   describe('calling a `~>`', () => {
@@ -1176,10 +1176,10 @@ describe('effect enforcement', () => {
         }
       `);
       for (const name of ['g', 'viaLocal', 'viaFresh', 'viaTwoClasses', 'viaParam', 'direct']) {
-        expect(opIn(doc.service, name)[0]).not.toHaveProperty('writes');
+        expect(opIn(doc.service, name)[1]).not.toHaveProperty('writes');
       }
-      expect(opIn(doc.service, 'h')[0].writes).toBe(false);
-      expect(opIn(doc.service, 'certain')[0].writes).toBe(false);
+      expect(opIn(doc.service, 'h')[1].writes).toBe(false);
+      expect(opIn(doc.service, 'certain')[1].writes).toBe(false);
     });
 
     it('a claim shows on a public class\'s members', () => {
@@ -1195,7 +1195,7 @@ describe('effect enforcement', () => {
                   }
                 }
       `);
-      expect(opIn(doc.service, 'g')[0]).not.toHaveProperty('writes');
+      expect(opIn(doc.service, 'g')[1]).not.toHaveProperty('writes');
     });
 
     it('a claim through a class is reason enough for `!`', () => {
@@ -1236,7 +1236,7 @@ describe('effect enforcement', () => {
                   return v
                 }
       `);
-      expect(opIn(doc.service, 'go')[0]).not.toHaveProperty('writes');
+      expect(opIn(doc.service, 'go')[1]).not.toHaveProperty('writes');
     });
 
     it('`!` and `.` keep `=>` in their docs', () => {
@@ -1252,8 +1252,8 @@ describe('effect enforcement', () => {
           x Integer = n
         }
       `);
-      expect(opIn(doc.service, 'a!')).toEqual([{ re: [':*'], writes: true }]);
-      expect(opIn(doc.service, 'b.')).toEqual([{ writes: true }]);
+      expect(opIn(doc.service, 'a!')).toEqual(['=f', { re: ':*', writes: true }]);
+      expect(opIn(doc.service, 'b.')).toEqual(['=f', { writes: true }]);
     });
   });
 
@@ -1516,7 +1516,7 @@ describe('untracked', () => {
       @go = { Svc.write(1)...
        return 1 }
     `,
-      { remotes: [{ path: 'Svc', service: { public: { 'write.': [{ args: ['Integer'], writes: 'untracked' }] } } }] })).not.toThrow();
+      { remotes: [{ path: 'Svc', service: { public: { 'write.': ['=f', { args: 'Integer', writes: 'untracked' }] } } }] })).not.toThrow();
   });
 
   it('crosses actor borders in the generated doc', () => {
@@ -1525,8 +1525,8 @@ describe('untracked', () => {
       untracked hidden *Text = ""
       untracked @write. = (m Text) -> { hidden <- m }
     `);
-    expect(doc.service[':log'].public.$set).toEqual([{ args: ['Text'], writes: 'untracked' }]);
-    expect(opIn(doc.service, 'write.')).toEqual([{ args: ['Text'], writes: 'untracked' }]);
+    expect(doc.service[':log'].public.$set).toEqual(['=f', { args: 'Text', writes: 'untracked' }]);
+    expect(opIn(doc.service, 'write.')).toEqual(['=f', { args: 'Text', writes: 'untracked' }]);
   });
 });
 // A class named with `!` writes while constructing: here it tells `Svc`. Also the

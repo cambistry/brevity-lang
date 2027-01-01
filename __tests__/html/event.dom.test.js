@@ -42,7 +42,7 @@ async function fireAndCapture(page, { on, tag = 'button', event }) {
   // HTML.<tag>($new) with the handler wired back to us (`#<t>`)
   await page.send({
     id: 'new',
-    op: { $new: { id: 'evtel', [on]: '#<t>', children: [] } }, ty: { id: 'Text', [on]: '*', children: ['%t', 'List'] },
+    op: { $new: { id: 'evtel', [on]: '#<t>', children: [] } }, ty: { id: 'Text', [on]: '*', children: ['=t', 'List'] },
     to: `HTML:${tag}`,
     fr: 't',
   });

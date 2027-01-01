@@ -65,7 +65,7 @@ describe('an if of cells, elements and literals', () => {
 
   it('an index held in a cell, in an if\'s branch', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: { rows: [5, 6, 7] }, ty: ['%t', 'List', ['Integer', 'Integer', 'Integer']], fr: 'c' } },
+      { input: { id: '1', op: { rows: [5, 6, 7] }, ty: ['=t', 'List', ['Integer', 'Integer', 'Integer']], fr: 'c' } },
       { output: { id: '1', re: 13, ty: 'Integer', to: 'c' } },
     );
   });

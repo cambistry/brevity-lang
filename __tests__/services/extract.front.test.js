@@ -13,7 +13,7 @@ describe('extract — basic', () => {
   it('interface separates file-level params from service', () => {
     const { interface: iface } = extract('@ping = () -> 1\n');
     expect(iface.params).toBe('()');
-    expect(iface.service).toEqual({ public: { ping: [{ re: ['Integer'], writes: false }] } });
+    expect(iface.service).toEqual({ public: { ping: ['=f', { re: 'Integer', writes: false }] } });
   });
 });
 
@@ -163,7 +163,7 @@ describe('extract — basic (continued)', () => {
       @greet = (name: Text) -> greeting: "hi"
     `);
     expect(iface.service).toEqual({
-      public: { greet: [{ args: [{ name: 'Text' }], re: [{ greeting: 'Text' }], writes: false }] },
+      public: { greet: ['=f', { args: { name: 'Text' }, re: { greeting: 'Text' }, writes: false }] },
     });
   });
 
@@ -173,7 +173,7 @@ describe('extract — basic (continued)', () => {
         @get = () -> value
       }
     `);
-    expect(iface.service[':Box'].public.$new).toEqual([{ args: [{ value: 'Integer' }], re: [':Box'], writes: false }]);
+    expect(iface.service[':Box'].public.$new).toEqual(['=f', { args: { value: 'Integer' }, re: ['&', ':Box'], writes: false }]);
   });
 });
 
@@ -220,7 +220,7 @@ describe('extract + compile — optional args round-trip', () => {
       }
     `);
 
-    expect(ifaceA.service[':Counter'].public.$new).toEqual([{ args: [['%opt', 'Integer']], re: [':Counter'], writes: false }]);
+    expect(ifaceA.service[':Counter'].public.$new).toEqual(['=f', { args: ['=opt', 'Integer'], re: ['&', ':Counter'], writes: false }]);
   });
 });
 

@@ -1632,7 +1632,7 @@ ${hasBlocks ? `    // A class block that extends another holds it as its base: t
         // cell's \`$set\` to an extender).
         let ty = if wire_op == "$extend" {
             let rec = payload.get(0).and_then(|r| r.as_object());
-            let tags: Map<String, Value> = rec.map(|r| r.keys().map(|k| (k.clone(), json!(["%t", "List", ["Text"]]))).collect()).unwrap_or_default();
+            let tags: Map<String, Value> = rec.map(|r| r.keys().map(|k| (k.clone(), json!(["=t", "List", ["Text"]]))).collect()).unwrap_or_default();
             Some(json!([[tags]]))
         } else if has_args {
             let arity = payload.as_array().map(|a| a.len()).unwrap_or(1);
@@ -2996,15 +2996,15 @@ fn bv_sel(addr: &str) -> String {
 // Whether a call came from outside the process, so it has tags to check.
 #[allow(dead_code)]
 // A message we sent to an address under us (\`__loop\`, bv_held_send) is our own traffic.
-// A function of ours whose value leaves us (\`#<:~g>\`, tagged \`%f\`) is answered at its address
+// A function of ours whose value leaves us (\`#<:~g>\`, tagged \`=f\`) is answered at its address
 // from then on, as an instance is once it's published (bv_fn_admit).
 #[allow(dead_code)]
 fn bv_fn_note(v: &Value, t: &Value, out: &mut std::collections::HashSet<String>) {
     let own = |a: &str| a.strip_prefix("#<:").and_then(|r| r.strip_suffix('>')).filter(|r| !r.is_empty()).map(String::from);
     match (v, t) {
         (Value::Fn(a, _), _) => { if let Some(r) = own(a) { out.insert(r); } }
-        (Value::String(a), Value::Array(ts)) if ts.first().and_then(|x| x.as_str()) == Some("%f") => { if let Some(r) = own(a) { out.insert(r); } }
-        (_, Value::Array(ts)) if ts.first().and_then(|x| x.as_str()).is_some_and(|x| x.starts_with('%')) => {}
+        (Value::String(a), Value::Array(ts)) if ts.first().and_then(|x| x.as_str()) == Some("=f") => { if let Some(r) = own(a) { out.insert(r); } }
+        (_, Value::Array(ts)) if ts.first().and_then(|x| x.as_str()).is_some_and(|x| x.starts_with('=')) => {}
         (Value::Array(vs), Value::Array(ts)) if vs.len() == ts.len() => { for (x, y) in vs.iter().zip(ts.iter()) { bv_fn_note(x, y, out); } }
         (Value::Object(vs), Value::Object(ts)) => { for (k, y) in ts.iter() { if let Some(x) = vs.get(k) { bv_fn_note(x, y, out); } } }
         _ => {}
@@ -3601,10 +3601,10 @@ fn bv_tags_at(t: &Value, at: &str, own_only: bool) -> Value {
         Value::String(_) if own_only => json!("%pass"),
         // A List type's element type; a List's tag, its elements' by position.
         Value::Array(_) if bv_is_list_tag(t) => match bv_list_el(t) {
-            Some(el) => json!(["%t", "List", [bv_tags_at(el, at, own_only)]]),
+            Some(el) => json!(["=t", "List", [bv_tags_at(el, at, own_only)]]),
             None => bv_list_tag(bv_list_tags(t).iter().map(|x| bv_tags_at(x, at, own_only)).collect()),
         },
-        Value::Array(a) if a.len() == 2 && a[0] == "%opt" => json!(["%opt", bv_tags_at(&a[1], at, own_only)]),
+        Value::Array(a) if a.len() == 2 && a[0] == "=opt" => json!(["=opt", bv_tags_at(&a[1], at, own_only)]),
         Value::Array(a) => Value::Array(a.iter().map(|x| bv_tags_at(x, at, own_only)).collect()),
         Value::Object(m) => Value::Object(m.iter().map(|(k, x)| (k.clone(), bv_tags_at(x, at, own_only))).collect()),
         x => x.clone(),
@@ -3686,7 +3686,7 @@ fn bv_wire_field(v: &Value) -> Value {
 // Whether a declared type's first field is a List.
 #[allow(dead_code)]
 fn bv_list_field(key: &str) -> bool {
-    bv_type_tys(key).and_then(|t| t.get(0).cloned()).is_some_and(|t| t.get(0).and_then(|h| h.as_str()) == Some("%t") && t.get(1).and_then(|h| h.as_str()) == Some("List"))
+    bv_type_tys(key).and_then(|t| t.get(0).cloned()).is_some_and(|t| t.get(0).and_then(|h| h.as_str()) == Some("=t") && t.get(1).and_then(|h| h.as_str()) == Some("List"))
 }
 #[allow(dead_code)]
 fn bv_type_tuple(p: &Value, n_fields: usize, list_field: bool) -> bool {

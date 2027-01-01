@@ -18,10 +18,10 @@ describe('a map\'s lambda ending in a local bound to a named-arg call', () => {
 
   it('replies each element its value: one, and two', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: { named: '2026-12-07' }, ty: ['%t', 'List', 'Text'], fr: 'c' } },
-      { output: { id: '1', re: '2026-12-07', ty: ['%t', 'List', 'Text'], to: 'c' } },
-      { input: { id: '2', op: { named: ['a', 'b'] }, ty: ['%t', 'List', ['Text', 'Text']], fr: 'c' } },
-      { output: { id: '2', re: ['a', 'b'], ty: ['%t', 'List', ['Text', 'Text']], to: 'c' } },
+      { input: { id: '1', op: { named: '2026-12-07' }, ty: ['=t', 'List', 'Text'], fr: 'c' } },
+      { output: { id: '1', re: '2026-12-07', ty: ['=t', 'List', 'Text'], to: 'c' } },
+      { input: { id: '2', op: { named: ['a', 'b'] }, ty: ['=t', 'List', ['Text', 'Text']], fr: 'c' } },
+      { output: { id: '2', re: ['a', 'b'], ty: ['=t', 'List', ['Text', 'Text']], to: 'c' } },
     );
   });
 });

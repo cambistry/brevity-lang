@@ -14,8 +14,8 @@ describe('class interface — basic', () => {
     expect(iface.service).toEqual(
       {
         ':Greeter': {
-          public: { $new: [{ re: [':Greeter'], writes: false }] },
-          instance: { public: { hello: [{ re: [{ greeting: 'Text' }], writes: false }] } },
+          public: { $new: ['=f', { re: ['&', ':Greeter'], writes: false }] },
+          instance: { public: { hello: ['=f', { re: { greeting: 'Text' }, writes: false }] } },
         },
       },
     );
@@ -30,8 +30,8 @@ describe('class interface — basic', () => {
     expect(iface.service).toEqual(
       {
         ':Document': {
-          public: { $new: [{ args: [{ content: 'Text' }], re: [':Document'], writes: false }] },
-          instance: { public: { body: [{ re: ['Text'], writes: false }] } },
+          public: { $new: ['=f', { args: { content: 'Text' }, re: ['&', ':Document'], writes: false }] },
+          instance: { public: { body: ['=f', { re: 'Text', writes: false }] } },
         },
       },
     );
@@ -46,8 +46,8 @@ describe('class interface — basic', () => {
     expect(iface.service).toEqual(
       {
         ':Wrapper': {
-          public: { $new: [{ args: ['Integer'], re: [':Wrapper'], writes: false }] },
-          instance: { public: { get: [{ re: [{ value: 'Integer' }], writes: false }] } },
+          public: { $new: ['=f', { args: 'Integer', re: ['&', ':Wrapper'], writes: false }] },
+          instance: { public: { get: ['=f', { re: { value: 'Integer' }, writes: false }] } },
         },
       },
     );
@@ -62,8 +62,8 @@ describe('class interface — basic', () => {
     expect(iface.service).toEqual(
       {
         ':Pair': {
-          public: { $new: [{ args: ['Integer', 'Integer'], re: [':Pair'], writes: false }] },
-          instance: { public: { sum: [{ re: [{ total: 'Integer' }], writes: false }] } },
+          public: { $new: ['=f', { args: ['=', 'Integer', 'Integer'], re: ['&', ':Pair'], writes: false }] },
+          instance: { public: { sum: ['=f', { re: { total: 'Integer' }, writes: false }] } },
         },
       },
     );
@@ -82,9 +82,9 @@ describe('class interface — actor methods', () => {
     expect(iface.service).toEqual(
       {
         ':Search': {
-          public: { $new: [{ args: [{ corpus: 'Text' }], re: [':Search'], writes: false }] },
+          public: { $new: ['=f', { args: { corpus: 'Text' }, re: ['&', ':Search'], writes: false }] },
           instance: {
-            public: { find: [{ args: [{ query: 'Text' }], re: [{ result: 'Text' }], writes: false }] },
+            public: { find: ['=f', { args: { query: 'Text' }, re: { result: 'Text' }, writes: false }] },
           },
         },
       },
@@ -100,8 +100,8 @@ describe('class interface — actor methods', () => {
     expect(iface.service).toEqual(
       {
         ':Logger': {
-          public: { $new: [{ re: [':Logger'], writes: false }] },
-          instance: { public: { 'log.': [{ args: [{ msg: 'Text' }], writes: true }] } },
+          public: { $new: ['=f', { re: ['&', ':Logger'], writes: false }] },
+          instance: { public: { 'log.': ['=f', { args: { msg: 'Text' }, writes: true }] } },
         },
       },
     );
@@ -118,12 +118,12 @@ describe('class interface — actor methods', () => {
     expect(iface.service).toEqual(
       {
         ':Document': {
-          public: { $new: [{ args: [{ content: 'Text' }], re: [':Document'], writes: false }] },
+          public: { $new: ['=f', { args: { content: 'Text' }, re: ['&', ':Document'], writes: false }] },
           instance: {
             public: {
-              title: [{ re: ['Text'], writes: false }],
-              body: [{ re: ['Text'], writes: false }],
-              index_of: [{ args: [{ match: 'Text' }], re: [{ pos: 'Integer' }], writes: false }],
+              title: ['=f', { re: 'Text', writes: false }],
+              body: ['=f', { re: 'Text', writes: false }],
+              index_of: ['=f', { args: { match: 'Text' }, re: { pos: 'Integer' }, writes: false }],
             },
           },
         },
@@ -140,8 +140,8 @@ describe('class interface — actor methods', () => {
     expect(iface.service).toEqual(
       {
         ':Box': {
-          public: { $new: [{ args: [{ value: 'Integer' }], re: [':Box'], writes: false }] },
-          instance: { public: { get: [{ re: ['Integer'], writes: false }] } },
+          public: { $new: ['=f', { args: { value: 'Integer' }, re: ['&', ':Box'], writes: false }] },
+          instance: { public: { get: ['=f', { re: 'Integer', writes: false }] } },
         },
       },
     );
@@ -161,8 +161,8 @@ describe('class interface — private methods excluded', () => {
     expect(iface.service).toEqual(
       {
         ':Document': {
-          public: { $new: [{ args: [{ content: 'Text' }], re: [':Document'], writes: false }] },
-          instance: { public: { title: [{ re: ['Text'], writes: false }] } },
+          public: { $new: ['=f', { args: { content: 'Text' }, re: ['&', ':Document'], writes: false }] },
+          instance: { public: { title: ['=f', { re: 'Text', writes: false }] } },
         },
       },
     );
@@ -183,14 +183,14 @@ describe('class interface — mixed with public functions', () => {
     `);
     expect(iface.service).toEqual(
       {
-        public: { 'publish.': [{ args: [{ doc: ':Document' }], writes: true }] },
+        public: { 'publish.': ['=f', { args: { doc: ['&', ':Document'] }, writes: true }] },
         ':Document': {
-          public: { $new: [{ args: [{ content: 'Text' }], re: [':Document'], writes: false }] },
+          public: { $new: ['=f', { args: { content: 'Text' }, re: ['&', ':Document'], writes: false }] },
           instance: {
             public: {
-              title: [{ re: ['Text'], writes: false }],
-              body: [{ re: ['Text'], writes: false }],
-              index_of: [{ args: [{ match: 'Text' }], re: [{ pos: 'Integer' }], writes: false }],
+              title: ['=f', { re: 'Text', writes: false }],
+              body: ['=f', { re: 'Text', writes: false }],
+              index_of: ['=f', { args: { match: 'Text' }, re: { pos: 'Integer' }, writes: false }],
             },
           },
         },
@@ -207,10 +207,10 @@ describe('class interface — mixed with public functions', () => {
     `);
     expect(iface.service).toEqual(
       {
-        public: { ping: [{ re: ['Integer'], writes: false }] },
+        public: { ping: ['=f', { re: 'Integer', writes: false }] },
         ':Counter': {
-          public: { $new: [{ args: ['Integer'], re: [':Counter'], writes: false }] },
-          instance: { public: { get: [{ re: [{ value: 'Integer' }], writes: false }] } },
+          public: { $new: ['=f', { args: 'Integer', re: ['&', ':Counter'], writes: false }] },
+          instance: { public: { get: ['=f', { re: { value: 'Integer' }, writes: false }] } },
         },
       },
     );
@@ -228,12 +228,12 @@ describe('class interface — mixed with public functions', () => {
     expect(iface.service).toEqual(
       {
         ':Point': {
-          public: { $new: [{ args: ['Integer', 'Integer'], re: [':Point'], writes: false }] },
-          instance: { public: { sum: [{ re: [{ total: 'Integer' }], writes: false }] } },
+          public: { $new: ['=f', { args: ['=', 'Integer', 'Integer'], re: ['&', ':Point'], writes: false }] },
+          instance: { public: { sum: ['=f', { re: { total: 'Integer' }, writes: false }] } },
         },
         ':Label': {
-          public: { $new: [{ args: [{ text: 'Text' }], re: [':Label'], writes: false }] },
-          instance: { public: { get: [{ re: ['Text'], writes: false }] } },
+          public: { $new: ['=f', { args: { text: 'Text' }, re: ['&', ':Label'], writes: false }] },
+          instance: { public: { get: ['=f', { re: 'Text', writes: false }] } },
         },
       },
     );
@@ -262,10 +262,10 @@ describe('class interface — private classes excluded', () => {
   it('leaves out a private class and its members, keeping public entries', () => {
     expect(iface.service).toEqual(
       {
-        public: { use: [{ re: [{ value: 'Integer' }], writes: false }] },
+        public: { use: ['=f', { re: { value: 'Integer' }, writes: false }] },
         ':Shown': {
-          public: { $new: [{ re: [':Shown'], writes: false }] },
-          instance: { public: { show: [{ re: [{ value: 'Integer' }], writes: false }] } },
+          public: { $new: ['=f', { re: ['&', ':Shown'], writes: false }] },
+          instance: { public: { show: ['=f', { re: { value: 'Integer' }, writes: false }] } },
         },
       },
     );
@@ -284,8 +284,8 @@ describe('class interface — optional params', () => {
     expect(iface.service).toEqual(
       {
         ':Counter': {
-          public: { $new: [{ args: [['%opt', 'Integer']], re: [':Counter'], writes: false }] },
-          instance: { public: { get: [{ re: [{ value: 'Integer' }], writes: false }] } },
+          public: { $new: ['=f', { args: ['=opt', 'Integer'], re: ['&', ':Counter'], writes: false }] },
+          instance: { public: { get: ['=f', { re: { value: 'Integer' }, writes: false }] } },
         },
       },
     );
@@ -300,8 +300,8 @@ describe('class interface — optional params', () => {
     expect(iface.service).toEqual(
       {
         ':Config': {
-          public: { $new: [{ args: [{ label: ['%opt', 'Text'] }], re: [':Config'], writes: false }] },
-          instance: { public: { get: [{ re: ['Text'], writes: false }] } },
+          public: { $new: ['=f', { args: { label: ['=opt', 'Text'] }, re: ['&', ':Config'], writes: false }] },
+          instance: { public: { get: ['=f', { re: 'Text', writes: false }] } },
         },
       },
     );
@@ -316,8 +316,8 @@ describe('class interface — optional params', () => {
     expect(iface.service).toEqual(
       {
         ':Pair': {
-          public: { $new: [{ args: ['Integer', ['%opt', 'Integer']], re: [':Pair'], writes: false }] },
-          instance: { public: { sum: [{ re: [{ total: 'Integer' }], writes: false }] } },
+          public: { $new: ['=f', { args: ['=', 'Integer', ['=opt', 'Integer']], re: ['&', ':Pair'], writes: false }] },
+          instance: { public: { sum: ['=f', { re: { total: 'Integer' }, writes: false }] } },
         },
       },
     );
@@ -332,8 +332,8 @@ describe('class interface — optional params', () => {
     expect(iface.service).toEqual(
       {
         ':Box': {
-          public: { $new: [{ args: [['%opt', 'Integer']], re: [':Box'], writes: false }] },
-          instance: { public: { get: [{ re: ['Integer'], writes: false }] } },
+          public: { $new: ['=f', { args: ['=opt', 'Integer'], re: ['&', ':Box'], writes: false }] },
+          instance: { public: { get: ['=f', { re: 'Integer', writes: false }] } },
         },
       },
     );
@@ -348,13 +348,13 @@ describe('class interface — optional params', () => {
     expect(iface.service).toEqual(
       {
         ':Store': {
-          public: { $new: [{ re: [':Store'], writes: false }] },
+          public: { $new: ['=f', { re: ['&', ':Store'], writes: false }] },
           instance: {
             public: {
-              get: [
+              get: ['=f',
                 {
-                  args: [{ key: 'Text', fallback: ['%opt', 'Text'] }],
-                  re: [{ value: 'Text' }],
+                  args: { key: 'Text', fallback: ['=opt', 'Text'] },
+                  re: { value: 'Text' },
                   writes: false,
                 },
               ],
@@ -375,15 +375,15 @@ describe('class interface — optional params', () => {
       {
         ':Defaults': {
           public: {
-            $new: [
+            $new: ['=f',
               {
-                args: [['%opt', 'Integer'], ['%opt', 'Integer']],
-                re: [':Defaults'],
+                args: ['=', ['=opt', 'Integer'], ['=opt', 'Integer']],
+                re: ['&', ':Defaults'],
                 writes: false,
               },
             ],
           },
-          instance: { public: { sum: [{ re: [{ total: 'Integer' }], writes: false }] } },
+          instance: { public: { sum: ['=f', { re: { total: 'Integer' }, writes: false }] } },
         },
       },
     );
@@ -404,8 +404,8 @@ describe('class interface — imported type address resolution', () => {
     expect(iface.service).toEqual(
       {
         ':Wrapper': {
-          public: { $new: [{ args: [{ item: '/models/item' }], re: [':Wrapper'], writes: false }] },
-          instance: { public: { get: [{ re: ['/models/item'], writes: false }] } },
+          public: { $new: ['=f', { args: { item: '/models/item' }, re: ['&', ':Wrapper'], writes: false }] },
+          instance: { public: { get: ['=f', { re: '/models/item', writes: false }] } },
         },
       },
     );
@@ -422,8 +422,8 @@ describe('class interface — imported type address resolution', () => {
     expect(iface.service).toEqual(
       {
         ':Factory': {
-          public: { $new: [{ re: [':Factory'], writes: false }] },
-          instance: { public: { make: [{ re: ['/models/pair'], writes: false }] } },
+          public: { $new: ['=f', { re: ['&', ':Factory'], writes: false }] },
+          instance: { public: { make: ['=f', { re: '/models/pair', writes: false }] } },
         },
       },
     );
@@ -440,8 +440,8 @@ describe('class interface — imported type address resolution', () => {
     expect(iface.service).toEqual(
       {
         ':Processor': {
-          public: { $new: [{ re: [':Processor'], writes: false }] },
-          instance: { public: { 'handle.': [{ args: [{ item: '/models/item' }], writes: true }] } },
+          public: { $new: ['=f', { re: ['&', ':Processor'], writes: false }] },
+          instance: { public: { 'handle.': ['=f', { args: { item: '/models/item' }, writes: true }] } },
         },
       },
     );
@@ -462,8 +462,8 @@ describe('class interface — a class named with `!`', () => {
   it('shows the name callers write, and a writing arrow', () => {
     expect(extract(source).interface.service).toEqual({
       ':W!': {
-        public: { $new: [{ re: [':W!'], writes: true }] },
-        instance: { public: { get: [{ re: ['Integer'], writes: false }] } },
+        public: { $new: ['=f', { re: ['&', ':W!'], writes: true }] },
+        instance: { public: { get: ['=f', { re: 'Integer', writes: false }] } },
       },
     });
   });
@@ -482,8 +482,8 @@ describe('class interface — a class named with `!`', () => {
     `).interface.service;
     expect(doc).toEqual({
       ':W': {
-        public: { $new: [{ re: [':W'], writes: false }] },
-        instance: { public: { get: [{ re: ['Integer'], writes: false }] } },
+        public: { $new: ['=f', { re: ['&', ':W'], writes: false }] },
+        instance: { public: { get: ['=f', { re: 'Integer', writes: false }] } },
       },
     });
     expect(documentShape(doc).__types.W.effect).toBe('read');
@@ -493,7 +493,7 @@ describe('class interface — a class named with `!`', () => {
     const doc = extract(`
       @E! = () -> *{}
     `).interface.service;
-    expect(doc).toEqual({ ':E!': { public: { $new: [{ re: [':E!'], writes: true }] }, instance: {} } });
+    expect(doc).toEqual({ ':E!': { public: { $new: ['=f', { re: ['&', ':E!'], writes: true }] }, instance: {} } });
     expect(documentShape(doc).__types['E!'].effect).toBe('write');
   });
 
@@ -508,14 +508,14 @@ describe('class interface — a class named with `!`', () => {
     `).interface.service;
     expect(doc).toEqual({
       ':W!': {
-        public: { $new: [{ re: [':W!'], writes: true }] },
-        instance: { public: { get: [{ re: ['Integer'], writes: false }] } },
+        public: { $new: ['=f', { re: ['&', ':W!'], writes: true }] },
+        instance: { public: { get: ['=f', { re: 'Integer', writes: false }] } },
       },
       ':S!': {
         extends: [':W!'],
-        public: { $new: [{ re: [':S!'], writes: true }] },
+        public: { $new: ['=f', { re: ['&', ':S!'], writes: true }] },
         instance: {
-          public: { h: [{ re: ['Integer'], writes: false }], get: [{ re: ['Integer'], writes: false }] },
+          public: { h: ['=f', { re: 'Integer', writes: false }], get: ['=f', { re: 'Integer', writes: false }] },
         },
       },
     });
@@ -533,9 +533,9 @@ describe('class interface — a class named with `!`', () => {
     `).interface.service)
       .toEqual({
         ':S!': {
-          public: { $new: [{ re: [':S!'], writes: true }] },
+          public: { $new: ['=f', { re: ['&', ':S!'], writes: true }] },
           instance: {
-            public: { get: [{ re: ['Integer'], writes: false }], h: [{ re: ['Integer'], writes: false }] },
+            public: { get: ['=f', { re: 'Integer', writes: false }], h: ['=f', { re: 'Integer', writes: false }] },
           },
         },
       });
@@ -547,7 +547,7 @@ describe('class interface — a class named with `!`', () => {
         @get = { return 1 }
       }
       @go = { return 1 }
-    `).interface.service).toEqual({ public: { go: [{ re: ['Integer'], writes: false }] } });
+    `).interface.service).toEqual({ public: { go: ['=f', { re: 'Integer', writes: false }] } });
   });
 
   it('a type in a doc is the class name without `!`', () => {
@@ -556,13 +556,13 @@ describe('class interface — a class named with `!`', () => {
         @get = { return 1 }
       }
       @go = (w W) -> { return 1 }
-    `).interface.service).toEqual({ public: { go: [{ args: ['W'], re: ['Integer'], writes: false }] } });
+    `).interface.service).toEqual({ public: { go: ['=f', { args: 'W', re: 'Integer', writes: false }] } });
   });
 });
 
 describe('class interface — return paths', () => {
   it('a value and self show both, whichever comes first', () => {
-    const expected = { public: { 'go!': [{ args: ['Boolean'], re: ['%or', 'Integer', ':*'], writes: true }] } };
+    const expected = { public: { 'go!': ['=f', { args: 'Boolean', re: ['=or', 'Integer', ':*'], writes: true }] } };
     expect(extract(`
       n *Integer = 0
       @go! = (b Boolean) -> {
@@ -608,22 +608,22 @@ describe('class interface — return paths', () => {
     `).interface.service;
     expect(doc).toEqual({
       ':C': {
-        public: { $new: [{ re: [':C'], writes: false }] },
+        public: { $new: ['=f', { re: ['&', ':C'], writes: false }] },
         instance: {
           public: {
-            'go!': [
+            'go!': ['=f',
               {
-                args: ['Boolean'],
-                re: ['%or', 'Integer', ':*'],
+                args: 'Boolean',
+                re: ['=or', 'Integer', ':*'],
                 writes: true,
               },
             ],
           },
-          protected: { '~n': [{ re: ['Integer'], writes: false }] },
+          protected: { '~n': ['=f', { re: 'Integer', writes: false }] },
           ':~n': {
             public: {
-              $get: [{ re: ['Integer'], writes: false }],
-              $set: [{ args: ['Integer'], writes: true }],
+              $get: ['=f', { re: 'Integer', writes: false }],
+              $set: ['=f', { args: 'Integer', writes: true }],
             },
           },
         },
@@ -642,7 +642,7 @@ describe('class interface — return paths', () => {
         if b { return 1 } else { return 2 }
       }
     `).interface.service;
-    expect(doc).toEqual({ public: { 'go!': [{ args: ['Boolean'], re: ['Integer'], writes: true }] } });
+    expect(doc).toEqual({ public: { 'go!': ['=f', { args: 'Boolean', re: 'Integer', writes: true }] } });
     expect(documentShape(doc)['go!'][0].returnsSelf).toBeUndefined();
   });
 
@@ -659,7 +659,7 @@ describe('class interface — return paths', () => {
       }
     `).interface.service).toEqual({
       public: {
-        'go!': [{ args: ['Boolean'], re: ['%or', 'Integer', ':*'], writes: true }],
+        'go!': ['=f', { args: 'Boolean', re: ['=or', 'Integer', ':*'], writes: true }],
       },
     });
   });
@@ -671,7 +671,7 @@ describe('class interface — return paths', () => {
         if b { n <- 1 } else { n <- 2 }
       }
     `).interface.service;
-    expect(doc).toEqual({ public: { 'go!': [{ args: ['Boolean'], re: [':*'], writes: true }] } });
+    expect(doc).toEqual({ public: { 'go!': ['=f', { args: 'Boolean', re: ':*', writes: true }] } });
     const [sig] = documentShape(doc)['go!'];
     expect(sig.returnsSelf).toBe(true);
     expect(sig.returns).toBeNull();
@@ -684,7 +684,7 @@ describe('class interface — return paths', () => {
         f = { return "x" }
         n <- 1
       }
-    `).interface.service).toEqual({ public: { 'go!': [{ re: [':*'], writes: true }] } });
+    `).interface.service).toEqual({ public: { 'go!': ['=f', { re: ':*', writes: true }] } });
   });
 
   it('a read-only function can mix them as well', () => {
@@ -695,7 +695,7 @@ describe('class interface — return paths', () => {
       }
     `).interface.service).toEqual({
       public: {
-        go: [{ args: ['Boolean'], re: ['%or', 'Integer', ':*'], writes: false }],
+        go: ['=f', { args: 'Boolean', re: ['=or', 'Integer', ':*'], writes: false }],
       },
     });
   });
@@ -707,7 +707,7 @@ describe('class interface — return paths', () => {
         if b { return }
         n <- 1
       }
-    `).interface.service).toEqual({ public: { 'fire.': [{ args: ['Boolean'], writes: true }] } });
+    `).interface.service).toEqual({ public: { 'fire.': ['=f', { args: 'Boolean', writes: true }] } });
   });
 
   it('other text after a return is still rejected', () => {
@@ -723,10 +723,10 @@ describe('class interface — return paths', () => {
       @go = (f () => (Integer) | self) -> { return 1 }
     `).interface.service).toEqual({
       public: {
-        go: [
+        go: ['=f',
           {
-            args: [['%f', { re: ['%or', 'Integer', ':*'], writes: true }]],
-            re: ['Integer'],
+            args: ['=f', { re: ['=or', 'Integer', ':*'], writes: true }],
+            re: 'Integer',
             writes: false,
           },
         ],
@@ -742,7 +742,7 @@ describe('class interface — a read-only tail `if`', () => {
         if b { 1 } else { 2 }
       }
     `).interface.service;
-    expect(doc).toEqual({ public: { f: [{ args: ['Boolean'], re: ['Integer'], writes: false }] } });
+    expect(doc).toEqual({ public: { f: ['=f', { args: 'Boolean', re: 'Integer', writes: false }] } });
     expect(documentShape(doc).f[0].returns.map(r => r.typeEnc)).toEqual(['Integer']);
   });
 
@@ -754,7 +754,7 @@ describe('class interface — a read-only tail `if`', () => {
           x
         } else if b { 2 } else { 3 }
       }
-    `).interface.service).toEqual({ public: { f: [{ args: ['Boolean'], re: ['Integer'], writes: false }] } });
+    `).interface.service).toEqual({ public: { f: ['=f', { args: 'Boolean', re: 'Integer', writes: false }] } });
   });
 
   it('an `if` that isn\'t the tail returns nothing', () => {
@@ -763,6 +763,6 @@ describe('class interface — a read-only tail `if`', () => {
         if b { 1 } else { 2 }
         return "x"
       }
-    `).interface.service).toEqual({ public: { f: [{ args: ['Boolean'], re: ['Text'], writes: false }] } });
+    `).interface.service).toEqual({ public: { f: ['=f', { args: 'Boolean', re: 'Text', writes: false }] } });
   });
 });

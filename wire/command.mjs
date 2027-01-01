@@ -10,13 +10,15 @@ import { genericOf } from '../src/type_enc.js';
 import { _bv_reply_of } from '../src/codegen/javascript/runtime/wire.js';
 import { opName, wireText } from './file.mjs';
 
+// A List of Text: its tag, `ty`'s, and its type as the document writes it.
 const TEXTS = genericOf('List', ['Text']);
+const TEXTS_TYPE = ['List', 'Text'];
 
 export const document = {
   public: {
-    args: [{ re: [TEXTS], writes: false }],
-    program: [{ re: ['Text'], writes: false }],
-    cwd: [{ re: ['Text'], writes: false }],
+    args: ['=f', { re: TEXTS_TYPE, writes: false }],
+    program: ['=f', { re: 'Text', writes: false }],
+    cwd: ['=f', { re: 'Text', writes: false }],
   },
 };
 

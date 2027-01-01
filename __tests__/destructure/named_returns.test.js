@@ -80,14 +80,14 @@ describe('positional result of a class method — bind by position', () => {
   it('List cell reply', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'news', fr: 'c' } },
-      { output: expect.objectContaining({ id: '1', re: { a1: 'x' }, ty: { a1: ['%t', 'List', 'Text'] } }) },
+      { output: expect.objectContaining({ id: '1', re: { a1: 'x' }, ty: { a1: ['=t', 'List', 'Text'] } }) },
     );
   });
 
   it('typed construction', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'newsTyped', fr: 'c' } },
-      { output: expect.objectContaining({ id: '1', re: { a1: 'x' }, ty: { a1: ['%t', 'List', 'Text'] } }) },
+      { output: expect.objectContaining({ id: '1', re: { a1: 'x' }, ty: { a1: ['=t', 'List', 'Text'] } }) },
     );
   });
 
@@ -136,21 +136,21 @@ describe('return shape — inherited methods', () => {
   describe('manifest classes', () => {
     const shapes = {
       ':Base': {
-        public: { $new: [{ re: [':Base'], writes: false }] },
+        public: { $new: ['=f', { re: ['&', ':Base'], writes: false }] },
         instance: {
           public: {
-            get: [{ re: [{ value: 'Integer' }], writes: false }],
-            size: [{ re: ['Integer'], writes: false }],
+            get: ['=f', { re: { value: 'Integer' }, writes: false }],
+            size: ['=f', { re: 'Integer', writes: false }],
           },
         },
       },
       ':Box': {
         extends: [':Base'],
-        public: { $new: [{ re: [':Box'], writes: false }] },
+        public: { $new: ['=f', { re: ['&', ':Box'], writes: false }] },
         instance: {
           public: {
-            get: [{ re: [{ value: 'Integer' }], writes: false }],
-            size: [{ re: ['Integer'], writes: false }],
+            get: ['=f', { re: { value: 'Integer' }, writes: false }],
+            size: ['=f', { re: 'Integer', writes: false }],
           },
         },
       },

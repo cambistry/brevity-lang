@@ -75,9 +75,9 @@ describe('a closure kept after its site makes another', () => {
   it('replied out, each construction at its own address, called back there', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: { out: 1 }, ty: 'Integer', fr: 't' } },
-      { output: { id: '1', re: '#<:out:g:1>', ty: ['%f', { args: ['Integer'], re: ['Integer'], writes: false }], to: 't' } },
+      { output: { id: '1', re: '#<:out:g:1>', ty: ['=f', { args: 'Integer', re: 'Integer', writes: false }], to: 't' } },
       { input: { id: '2', op: { out: 2 }, ty: 'Integer', fr: 't' } },
-      { output: { id: '2', re: '#<:out:g:2>', ty: ['%f', { args: ['Integer'], re: ['Integer'], writes: false }], to: 't' } },
+      { output: { id: '2', re: '#<:out:g:2>', ty: ['=f', { args: 'Integer', re: 'Integer', writes: false }], to: 't' } },
       { input: { id: '3', op: { g: 10 }, ty: 'Integer', to: ':out:g:1', fr: 't' } },
       { output: { id: '3', re: 11, ty: 'Integer', to: 't', fr: ':out:g:1' } },
       { input: { id: '4', op: { g: 10 }, ty: 'Integer', to: ':out:g:2', fr: 't' } },
@@ -127,9 +127,9 @@ describe('a closure kept after its site makes another', () => {
   it('a call a construction makes to itself is its own', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: { recur: 7 }, ty: 'Integer', fr: 't' } },
-      { output: { id: '1', re: '#<:recur:g:1>', ty: ['%f', { args: ['Integer'], re: ['Integer'], writes: false }], to: 't' } },
+      { output: { id: '1', re: '#<:recur:g:1>', ty: ['=f', { args: 'Integer', re: 'Integer', writes: false }], to: 't' } },
       { input: { id: '2', op: { recur: 8 }, ty: 'Integer', fr: 't' } },
-      { output: { id: '2', re: '#<:recur:g:2>', ty: ['%f', { args: ['Integer'], re: ['Integer'], writes: false }], to: 't' } },
+      { output: { id: '2', re: '#<:recur:g:2>', ty: ['=f', { args: 'Integer', re: 'Integer', writes: false }], to: 't' } },
       { input: { id: '3', op: { g: 2 }, ty: 'Integer', to: ':recur:g:1', fr: 't' } },
       { output: { id: '3', re: 7, ty: 'Integer', to: 't', fr: ':recur:g:1' } },
       { input: { id: '4', op: { g: 0 }, ty: 'Integer', to: ':recur:g:2', fr: 't' } },
@@ -140,7 +140,7 @@ describe('a closure kept after its site makes another', () => {
   it('one never made, a number after a site that captures nothing, and a capturing site\'s own path, refused', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: { recur: 7 }, ty: 'Integer', fr: 't' } },
-      { output: { id: '1', re: '#<:recur:g:1>', ty: ['%f', { args: ['Integer'], re: ['Integer'], writes: false }], to: 't' } },
+      { output: { id: '1', re: '#<:recur:g:1>', ty: ['=f', { args: 'Integer', re: 'Integer', writes: false }], to: 't' } },
       { input: { id: '2', op: { g: 2 }, ty: 'Integer', to: ':recur:g:99', fr: 't' } },
       { output: { id: '2', ex: { g: 'unhandled' }, to: 't', fr: ':recur:g:99' } },
       { input: { id: '3', op: { g: 2 }, ty: 'Integer', to: ':recur:g', fr: 't' } },

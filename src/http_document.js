@@ -4,6 +4,6 @@
 // status not 2xx) replies an `ex`.
 export const httpDocument = {
   public: {
-    get: [{ args: ['Text'], re: ['Text'], writes: false }],
+    get: ['=f', { args: 'Text', re: 'Text', writes: false }],
   },
 };

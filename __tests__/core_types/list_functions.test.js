@@ -60,36 +60,36 @@ describe('List.map, filter, find, sum', () => {
   it("map by a lambda's local function, by its name", async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'inLambda', fr: 'c' } },
-      { output: { id: '1', re: [3, 1], ty: ['%t', 'List', ['Integer', 'Integer']], to: 'c' } },
+      { output: { id: '1', re: [3, 1], ty: ['=t', 'List', ['Integer', 'Integer']], to: 'c' } },
     );
   });
 
   it('map and filter, with a block and a reference', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'mapped', fr: 'c' } },
-      { output: { id: '1', re: [10, 20, 30], ty: ['%t', 'List', ['Integer', 'Integer', 'Integer']], to: 'c' } },
+      { output: { id: '1', re: [10, 20, 30], ty: ['=t', 'List', ['Integer', 'Integer', 'Integer']], to: 'c' } },
       { input: { id: '2', op: 'filtered', fr: 'c' } },
-      { output: { id: '2', re: [2, 4], ty: ['%t', 'List', ['Integer', 'Integer']], to: 'c' } },
+      { output: { id: '2', re: [2, 4], ty: ['=t', 'List', ['Integer', 'Integer']], to: 'c' } },
       { input: { id: '3', op: 'byRef', fr: 'c' } },
-      { output: { id: '3', re: [3, 4], ty: ['%t', 'List', ['Integer', 'Integer']], to: 'c' } },
+      { output: { id: '3', re: [3, 4], ty: ['=t', 'List', ['Integer', 'Integer']], to: 'c' } },
     );
   });
 
   it('a block whose value is a call: the call\'s value', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'viaCall', fr: 'c' } },
-      { output: { id: '1', re: { v: [3, 4], f: 3 }, ty: { v: ['%t', 'List', ['Integer', 'Integer']], f: 'Integer' }, to: 'c' } },
+      { output: { id: '1', re: { v: [3, 4], f: 3 }, ty: { v: ['=t', 'List', ['Integer', 'Integer']], f: 'Integer' }, to: 'c' } },
     );
   });
 
   it('a map that is a function\'s value: its list', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'tens', fr: 'c' } },
-      { output: { id: '1', re: [10, 20], ty: ['%t', 'List', ['Integer', 'Integer']], to: 'c' } },
+      { output: { id: '1', re: [10, 20], ty: ['=t', 'List', ['Integer', 'Integer']], to: 'c' } },
       { input: { id: '2', op: 'pair', fr: 'c' } },
-      { output: { id: '2', re: [1, 2], ty: ['%t', 'List', ['Integer', 'Integer']], to: 'c' } },
+      { output: { id: '2', re: [1, 2], ty: ['=t', 'List', ['Integer', 'Integer']], to: 'c' } },
       { input: { id: '3', op: 'viaOwn', fr: 'c' } },
-      { output: { id: '3', re: [10, 20], ty: ['%t', 'List', ['Integer', 'Integer']], to: 'c' } },
+      { output: { id: '3', re: [10, 20], ty: ['=t', 'List', ['Integer', 'Integer']], to: 'c' } },
     );
   });
 

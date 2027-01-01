@@ -123,21 +123,21 @@ describe('over — all forms', () => {
   it('maps integers: adds 1 to each element', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'mapAddOne', fr: 'c' } },
-      { output: { id: '1', 'ty': { result: ['%t', 'List', ['Integer', 'Integer', 'Integer']] }, re: { result: [2, 3, 4] }, to: 'c' } },
+      { output: { id: '1', 'ty': { result: ['=t', 'List', ['Integer', 'Integer', 'Integer']] }, re: { result: [2, 3, 4] }, to: 'c' } },
     );
   });
 
   it('identity map over texts', async () => {
     await expectBehavior(script,
       { input: { id: '2', op: 'identityText', fr: 'c' } },
-      { output: { id: '2', 'ty': { result: ['%t', 'List', ['Text', 'Text']] }, re: { result: ['hello', 'world'] }, to: 'c' } },
+      { output: { id: '2', 'ty': { result: ['=t', 'List', ['Text', 'Text']] }, re: { result: ['hello', 'world'] }, to: 'c' } },
     );
   });
 
   it('untyped fn body → ty emits the List form', async () => {
     await expectBehavior(script,
       { input: { id: '3', op: 'untypedBody', fr: 'c' } },
-      { output: expect.objectContaining({ 'ty': { result: ['%t', 'List', ['Integer', 'Integer']] }, re: { result: [10, 20] } }) },
+      { output: expect.objectContaining({ 'ty': { result: ['=t', 'List', ['Integer', 'Integer']] }, re: { result: [10, 20] } }) },
     );
   });
 
@@ -151,56 +151,56 @@ describe('over — all forms', () => {
   it('function call inside fn body', async () => {
     await expectBehavior(script,
       { input: { id: '5', op: 'fnCallInBody', fr: 'c' } },
-      { output: { id: '5', 'ty': { result: ['%t', 'List', ['Integer', 'Integer']] }, re: { result: [9, 16] }, to: 'c' } },
+      { output: { id: '5', 'ty': { result: ['=t', 'List', ['Integer', 'Integer']] }, re: { result: [9, 16] }, to: 'c' } },
     );
   });
 
   it('over(list, &fn) — with parens', async () => {
     await expectBehavior(script,
       { input: { id: '6', op: 'refParen', fr: 'c' } },
-      { output: { id: '6', 'ty': { result: ['%t', 'List', ['Integer', 'Integer', 'Integer']] }, re: { result: [2, 4, 6] }, to: 'c' } },
+      { output: { id: '6', 'ty': { result: ['=t', 'List', ['Integer', 'Integer', 'Integer']] }, re: { result: [2, 4, 6] }, to: 'c' } },
     );
   });
 
   it('over list, &fn — without parens', async () => {
     await expectBehavior(script,
       { input: { id: '7', op: 'refNoParen', fr: 'c' } },
-      { output: { id: '7', 'ty': { result: ['%t', 'List', ['Integer', 'Integer', 'Integer']] }, re: { result: [11, 21, 31] }, to: 'c' } },
+      { output: { id: '7', 'ty': { result: ['=t', 'List', ['Integer', 'Integer', 'Integer']] }, re: { result: [11, 21, 31] }, to: 'c' } },
     );
   });
 
   it('over(list, &localFn) — local function reference', async () => {
     await expectBehavior(script,
       { input: { id: '8', op: 'localRefParen', fr: 'c' } },
-      { output: { id: '8', 'ty': { result: ['%t', 'List', ['Integer', 'Integer', 'Integer']] }, re: { result: [3, 6, 9] }, to: 'c' } },
+      { output: { id: '8', 'ty': { result: ['=t', 'List', ['Integer', 'Integer', 'Integer']] }, re: { result: [3, 6, 9] }, to: 'c' } },
     );
   });
 
   it('over list, &localFn — local without parens', async () => {
     await expectBehavior(script,
       { input: { id: '9', op: 'localRefNoParen', fr: 'c' } },
-      { output: { id: '9', 'ty': { result: ['%t', 'List', ['Integer', 'Integer', 'Integer']] }, re: { result: [-5, -10, -15] }, to: 'c' } },
+      { output: { id: '9', 'ty': { result: ['=t', 'List', ['Integer', 'Integer', 'Integer']] }, re: { result: [-5, -10, -15] }, to: 'c' } },
     );
   });
 
   it('over(nums), a trailing block on the next line — with parens', async () => {
     await expectBehavior(script,
       { input: { id: '10', op: 'spaciousParen', fr: 'c' } },
-      { output: { id: '10', 'ty': { result: ['%t', 'List', ['Integer', 'Integer', 'Integer']] }, re: { result: [2, 3, 4] }, to: 'c' } },
+      { output: { id: '10', 'ty': { result: ['=t', 'List', ['Integer', 'Integer', 'Integer']] }, re: { result: [2, 3, 4] }, to: 'c' } },
     );
   });
 
   it('over nums, a trailing block on the next line — without parens', async () => {
     await expectBehavior(script,
       { input: { id: '11', op: 'spaciousNoParen', fr: 'c' } },
-      { output: { id: '11', 'ty': { result: ['%t', 'List', ['Integer', 'Integer', 'Integer']] }, re: { result: [20, 40, 60] }, to: 'c' } },
+      { output: { id: '11', 'ty': { result: ['=t', 'List', ['Integer', 'Integer', 'Integer']] }, re: { result: [20, 40, 60] }, to: 'c' } },
     );
   });
 
   it('a function with statements before its `return`', async () => {
     await expectBehavior(script,
       { input: { id: '12', op: 'statementsFirst', fr: 'c' } },
-      { output: { id: '12', 'ty': { result: ['%t', 'List', ['Integer', 'Integer', 'Integer']] }, re: { result: [3, 5, 7] }, to: 'c' } },
+      { output: { id: '12', 'ty': { result: ['=t', 'List', ['Integer', 'Integer', 'Integer']] }, re: { result: [3, 5, 7] }, to: 'c' } },
     );
   });
 });

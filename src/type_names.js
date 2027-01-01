@@ -9,7 +9,7 @@
 //     `Svc::Point`. Without a document there is nothing to reach it through.
 
 import { declaredTypeNames } from './names.js';
-import { operands } from './type_enc.js';
+import { operands, isFn, fnSignatures } from './type_enc.js';
 import { _addr_quote as quote, _addr_split as split } from './codegen/wire_tokens.js';
 
 // Keys whose encoding (`<key>Enc`) is a type.
@@ -88,6 +88,8 @@ export function resolveTypeNames(program, remotesParsed = {}) {
   const checkEnc = (t, own) => {
     if (typeof t === 'string') { if (t !== ':*') checkAddress(t, own); return; }
     if (!t || typeof t !== 'object') return;
+    // A function type's profiles are held in the wire's grammar: checked read back.
+    if (isFn(t)) { for (const sig of fnSignatures(t)) { checkEnc(sig.args, own); checkEnc(sig.re, own); } return; }
     if (Array.isArray(t)) { operands(t).forEach(x => checkEnc(x, own)); return; }
     for (const v of Object.values(t)) checkEnc(v, own);
   };

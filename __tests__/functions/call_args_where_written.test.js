@@ -29,7 +29,7 @@ describe("a call's arg, where the call is written", () => {
   it("in a loop's body, each pass; in a branch's, after its binds", async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'loop', fr: 'c' } },
-      { output: { id: '1', re: ['/1', '/2'], ty: ['%t', 'List', ['Text', 'Text']], to: 'c' } },
+      { output: { id: '1', re: ['/1', '/2'], ty: ['=t', 'List', ['Text', 'Text']], to: 'c' } },
       { input: { id: '2', op: { branch: 1 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '2', re: '/2', ty: 'Text', to: 'c' } },
     );

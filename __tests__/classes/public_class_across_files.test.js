@@ -54,40 +54,40 @@ const SVC = `
 
 const DOC = {
   public: {
-    plain: [{ re: ['Integer'], writes: false }],
-    origin: [{ re: [':Mark'], writes: false }],
-    'bump!': [{ re: [':*'], writes: true }],
+    plain: ['=f', { re: 'Integer', writes: false }],
+    origin: ['=f', { re: ':Mark', writes: false }],
+    'bump!': ['=f', { re: ':*', writes: true }],
   },
-  types: { ':Mark': [{ x: 'Integer' }], ':Point': ['Integer', { y: 'Integer' }] },
+  types: { ':Mark': { x: 'Integer' }, ':Point': ['=', 'Integer', { y: 'Integer' }] },
   ':Counter': {
-    public: { $new: [{ args: ['Integer', { step: 'Integer' }], re: [':Counter'], writes: false }] },
+    public: { $new: ['=f', { args: ['=', 'Integer', { step: 'Integer' }], re: ['&', ':Counter'], writes: false }] },
     instance: {
       public: {
-        get: [{ re: ['Integer'], writes: false }],
-        'inc!': [{ re: [':*'], writes: true }],
+        get: ['=f', { re: 'Integer', writes: false }],
+        'inc!': ['=f', { re: ':*', writes: true }],
       },
     },
   },
   ':W!': {
-    public: { $new: [{ re: [':W!'], writes: true }] },
-    instance: { public: { one: [{ re: ['Integer'], writes: false }] } },
+    public: { $new: ['=f', { re: ['&', ':W!'], writes: true }] },
+    instance: { public: { one: ['=f', { re: 'Integer', writes: false }] } },
   },
   ':V': {
-    public: { $new: [{ re: [':V'], writes: false }] },
+    public: { $new: ['=f', { re: ['&', ':V'], writes: false }] },
     instance: {
       public: {
-        get: [{ re: [':Point'], writes: false }],
-        pair: [{ re: [{ p: ':Point', n: 'Integer' }], writes: false }],
+        get: ['=f', { re: ':Point', writes: false }],
+        pair: ['=f', { re: { p: ':Point', n: 'Integer' }, writes: false }],
       },
     },
   },
   ':Holder': {
-    public: { $new: [{ args: [':Point'], re: [':Holder'], writes: false }] },
-    instance: { public: { y: [{ re: ['Anything'], writes: false }] } },
+    public: { $new: ['=f', { args: ':Point', re: ['&', ':Holder'], writes: false }] },
+    instance: { public: { y: ['=f', { re: 'Anything', writes: false }] } },
   },
   ':Reader': {
-    public: { $new: [{ re: [':Reader'], writes: false }] },
-    instance: { public: { get: [{ re: ['Integer'], writes: false }] } },
+    public: { $new: ['=f', { re: ['&', ':Reader'], writes: false }] },
+    instance: { public: { get: ['=f', { re: 'Integer', writes: false }] } },
   },
 };
 const remotes = [{ path: './svc', service: DOC }];
@@ -295,17 +295,17 @@ describe('checks', () => {
   it('a class with a constructor of its own takes its own params; one without, its parent\'s', () => {
     const service = {
       ':Base': {
-        public: { $new: [{ args: [{ a: 'Integer' }], re: [':Base'], writes: false }] },
+        public: { $new: ['=f', { args: { a: 'Integer' }, re: ['&', ':Base'], writes: false }] },
         instance: {},
       },
       ':Sub': {
         extends: [':Base'],
-        public: { $new: [{ args: [{ b: 'Integer' }], re: [':Sub'], writes: false }] },
+        public: { $new: ['=f', { args: { b: 'Integer' }, re: ['&', ':Sub'], writes: false }] },
         instance: {},
       },
       ':Same': {
         extends: [':Base'],
-        public: { $new: [{ args: [{ a: 'Integer' }], re: [':Same'], writes: false }] },
+        public: { $new: ['=f', { args: { a: 'Integer' }, re: ['&', ':Same'], writes: false }] },
         instance: {},
       },
     };
@@ -448,8 +448,8 @@ describe('constructing and messaging a dependency', () => {
         return v
       }
     `, { remotes: [{ path: './thing', service: {
-      public: { $new: [{ args: [{ a: 'Integer' }], re: [':'], writes: false }] },
-      instance: { public: { get: [{ re: ['Integer'], writes: false }] } },
+      public: { $new: ['=f', { args: { a: 'Integer' }, re: ['&', ':'], writes: false }] },
+      instance: { public: { get: ['=f', { re: 'Integer', writes: false }] } },
     } }] })).not.toThrow();
   });
 });

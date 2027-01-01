@@ -155,7 +155,7 @@ describe("an over before a lambda's value", () => {
 // An `over` standing as a statement calls its function for its effects: a silent call may end it.
 // Where its value is used, the call's result is, and that's refused.
 describe("an over whose function ends on a silent call", () => {
-  const remotes = [{ path: 'Store', service: { public: { 'drop!': [{ args: ['Text'], re: [], writes: true }] } } }];
+  const remotes = [{ path: 'Store', service: { public: { 'drop!': ['=f', { args: 'Text', re: [], writes: true }] } } }];
 
   it('compiles standing as a statement, last or not', () => {
     const tree = compileTree(`

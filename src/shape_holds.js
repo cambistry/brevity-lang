@@ -1,12 +1,12 @@
 // A tuple is described by its slots' types (notes/tuple-is-no-type-2026-12-23.md): its \`ty\` is
 // its entry list (\`['Integer', { k: 'Text' }]\`), a run of slots among them where nothing types them
-// (\`[['%many', 'Anything']]\`, src/type_enc.js). Every target reads whether a value is one by
+// (\`[['=many', 'Anything']]\`, src/type_enc.js). Every target reads whether a value is one by
 // \`isTupleTy\`, its one test.
 import { isUnion, members } from './type_enc.js';
 
 // A shape's encoding: its positional types then a map of its named ones (`['Integer', {k: 'Text'}]`),
-// or the map alone; a tagged form (`['%t', …]`, `['%or', …]`) is not one.
-export const isShapeEnc = (t) => (Array.isArray(t) && !(typeof t[0] === 'string' && t[0].startsWith('%')))
+// or the map alone; a tagged form (`['=t', …]`, `['=or', …]`) is not one.
+export const isShapeEnc = (t) => (Array.isArray(t) && !(typeof t[0] === 'string' && t[0].startsWith('=')))
   || (t !== null && typeof t === 'object' && !Array.isArray(t));
 
 // Whether a value of type \`t\` is a tuple: its type is its slots'.

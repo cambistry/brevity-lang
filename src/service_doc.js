@@ -8,7 +8,7 @@
 // encoded by src/wire_types.js.
 
 import { cellNode, typeScope, SELF } from './wire_types.js';
-import { intern, translate, isInterned, fnReply, replyUnionOf, replyShapes, isEncoding, optionalOf, isOptional, optionalType, isNamedEntries } from './type_enc.js';
+import { intern, translate, isInterned, fnReply, replyUnionOf, replyShapes, isEncoding, optionalOf, isOptional, optionalType, isNamedEntries, fnOf, fnSignature, fnSignatures, isFn, slotsForm, slotsList } from './type_enc.js';
 import { _addr_quote as quote } from './codegen/wire_tokens.js';
 import { wireLabel } from './codegen/wire_labels.js';
 
@@ -60,14 +60,14 @@ function section(doc, scope, node, sectionName, untracked = new Set()) {
     const field = doc.__fields?.[name];
     if (field && !field.writeOnly) {
       const type = encOf(field);
-      ops[name] = [{ re: [type], writes: false }];
+      ops[name] = fnOf([{ re: [type], writes: false }]);
       if (field.cell) node[`:${name}`] = cellNode(type, { readOnly: field.readOnly, untracked: untracked.has(name) });
       continue;
     }
-    ops[name] = doc[name].map(s => signature(s, scope, { untracked: untracked.has(name) }));
+    ops[name] = fnOf(doc[name].map(s => signature(s, scope, { untracked: untracked.has(name) })));
   }
   for (const [name, field] of Object.entries(doc.__fields || {})) {
-    if (field.writeOnly) node[`:${name}`] = { public: { $set: [{ args: [encOf(field)], writes: true }] } };
+    if (field.writeOnly) node[`:${name}`] = { public: { $set: fnOf([{ args: [encOf(field)], writes: true }]) } };
   }
   if (Object.keys(ops).length) node[sectionName] = { ...node[sectionName], ...ops };
 }
@@ -76,9 +76,9 @@ function section(doc, scope, node, sectionName, untracked = new Set()) {
 function typesOf(typeDecls) {
   const out = {};
   for (const [name, { fields }] of Object.entries(typeDecls || {})) {
-    out[`:${name}`] = [...entryList((fields || []).map(f => ({
+    out[`:${name}`] = slotsForm([...entryList((fields || []).map(f => ({
       name: f.named ? f.name : null, enc: f.paramTypeEnc ?? 'Anything', optional: f.optional,
-    })))];
+    })))]);
   }
   return out;
 }
@@ -93,7 +93,7 @@ function classNode(name, cls, outer) {
   const newSig = { ...(cls.initParams?.length && { args: entries(cls.initParams) }), re: [`:${quote(name)}`] };
   const writes = cls.effect === undefined ? false : WRITES[cls.effect];
   if (writes !== undefined) newSig.writes = writes;
-  node.public = { $new: [newSig], ...block.public };
+  node.public = { $new: fnOf([newSig]), ...block.public };
   if (block.protected) node.protected = block.protected;
   const types = { ...typesOf(cls.typeDecls), ...block.types };
   if (Object.keys(types).length) node.types = types;
@@ -115,7 +115,7 @@ export function interfaceNode(doc, scope) {
   section(doc, scope, node, 'public', new Set(doc.__untracked || []));
   // `$as` takes the type to convert to, and replies the value as it: one signature
   // per type, its arg the type of its reply.
-  if (doc.__asTypesEnc?.length) node.public = { ...node.public, $as: doc.__asTypesEnc.map(t => ({ re: [t], writes: false })) };
+  if (doc.__asTypesEnc?.length) node.public = { ...node.public, $as: fnOf(doc.__asTypesEnc.map(t => ({ re: [t], writes: false }))) };
   if (doc.__protected) section(doc.__protected, scope, node, 'protected');
   const types = typesOf(doc.__typeDecls);
   if (Object.keys(types).length) node.types = types;
@@ -195,8 +195,8 @@ export function serviceDocument(parsed, scope) {
     const parents = (node.extends || []).map(a => [a, at(a)]).filter(([, p]) => p);
     for (const [a] of parents) if (parsed.__types?.[a.slice(1)]) inheritNew(a.slice(1), parsed.__types[a.slice(1)]);
     if (parents.length && !cls.ownNew && !cls.initParams?.length) {
-      const args = mergeEntries(parents.map(([, p]) => p.public?.$new?.[0]?.args || []));
-      if (args.length) node.public.$new = node.public.$new.map(s => orderSig({ ...s, args }));
+      const args = mergeEntries(parents.map(([, p]) => (p.public?.$new ? fnSignature(p.public.$new).args : undefined) || []));
+      if (args.length) node.public.$new = fnOf(fnSignatures(node.public.$new).map(s => orderSig({ ...s, args })));
     }
   };
   for (const [name, cls] of Object.entries(parsed.__types || {})) inheritNew(name, cls);
@@ -266,6 +266,12 @@ function addressName(address) {
   return segs.join('::');
 }
 
+// An op's profiles, each's `args` and `re` an entry list: its `=f` form's.
+function profilesOf(form, op) {
+  if (!isFn(form)) throw new Error(`The op '${op}' of a service document is its function type, an '=f' form, not ${JSON.stringify(form)}`);
+  return fnSignatures(form);
+}
+
 const isCell = (node) => node?.public?.$get && Object.keys(node.public).every(k => k === '$get' || k === '$set');
 
 // An entry list as fields: `[{ name, typeEnc, positional, optional }]`.
@@ -308,14 +314,15 @@ function readSection(ops, node, doc) {
   for (const [op, sigs] of Object.entries(ops || {})) {
     const child = node[`:${op}`];
     if (isCell(child)) {
-      const enc = intern(child.public.$get[0].re[0]);
+      const enc = intern(fnSignature(child.public.$get).re[0]);
       (doc[op] ??= []).push({ params: [], returns: [{ name: null, typeEnc: enc, positional: true }] });
       (doc.__fields ??= {})[op] = { typeEnc: enc, cell: true, readOnly: !child.public.$set };
-      if (child.public.$set?.[0]?.writes === 'untracked') (doc.__untracked ??= []).push(op);
+      if (child.public.$set && fnSignature(child.public.$set).writes === 'untracked') (doc.__untracked ??= []).push(op);
       continue;
     }
-    doc[op] = sigs.map(decodeSignature);
-    if (sigs.some(s => s.writes === 'untracked')) (doc.__untracked ??= []).push(op);
+    const profiles = profilesOf(sigs, op);
+    doc[op] = profiles.map(decodeSignature);
+    if (profiles.some(s => s.writes === 'untracked')) (doc.__untracked ??= []).push(op);
   }
 }
 
@@ -325,7 +332,7 @@ function readTypes(types) {
     // A silent-function field is named with its silent `.`, stored without it.
     const bare = (name, enc) => (name?.endsWith('.') && fnReply(enc) === 'silent' ? name.slice(0, -1) : name);
     // A positional field's key is its index among the positional fields.
-    const fields = decodeEntries(list).map(f => ({
+    const fields = decodeEntries(slotsList(list)).map(f => ({
       type: 'TypeField', name: f.positional ? String(i++) : bare(f.name, f.typeEnc), paramTypeEnc: f.typeEnc,
       ...(f.optional && { optional: true }), ...(!f.positional && { named: true }),
     }));
@@ -338,7 +345,7 @@ export function documentShape(node) {
   const doc = {};
   const { $as, ...ops } = node.public || {};
   readSection(ops, node, doc);
-  if ($as) doc.__asTypesEnc = $as.map(s => intern(s.re[0]));
+  if ($as) doc.__asTypesEnc = profilesOf($as, '$as').map(s => intern(s.re[0]));
   if (node.protected) {
     const prot = {};
     readSection(node.protected, node, prot);
@@ -351,7 +358,7 @@ export function documentShape(node) {
     if (doc.__fields?.[name] || doc.__protected?.__fields?.[name]) continue;
     if (child.public?.$new) (doc.__types ??= {})[name] = readClass(child);
     else if (child.public?.$set && Object.keys(child.public).length === 1) {
-      const enc = intern(child.public.$set[0].args[0]);
+      const enc = intern(fnSignature(child.public.$set).args[0]);
       (doc.__setters ??= []).push({ name, typeEnc: enc });
       (doc.__fields ??= {})[name] = { typeEnc: enc, cell: true, writeOnly: true };
     } else (doc.__services ??= {})[name] = documentShape(child);
@@ -360,8 +367,8 @@ export function documentShape(node) {
 }
 
 function readClass(node) {
-  const { $new: [newSig], ...blockOps } = node.public;
-  const nu = decodeSignature(newSig);
+  const { $new, ...blockOps } = node.public;
+  const nu = decodeSignature(profilesOf($new, '$new')[0]);
   const inst = documentShape(node.instance || {});
   // A published param reads as an op of its name and type, taking nothing.
   for (const p of nu.params) {
@@ -412,7 +419,32 @@ export function readDocument(node, path) {
   return copyOf(byPath.get(key));
 }
 
+// A document names an instance of one of its classes as \`["&", ":T"]\` (notes/wire-values-carry-their-heads-2027-01-01.md,
+// "A receiver is headed \`"&"\`"): the class's address alone, where a type stands, is refused.
+function refuseBareClasses(node) {
+  // The document's own class, its root's, is `:`.
+  const classes = new Set([...documentClassTypes(node, '')].map(c => c || ':'));
+  const types = (t) => {
+    if (typeof t === 'string') {
+      if (classes.has(t)) throw new Error(`The service document names its class '${t}' where a type stands: an instance of it is ["&", "${t}"]`);
+    } else if (Array.isArray(t)) {
+      if (t[0] === '&') return;
+      (t[0] === '=f' ? t.slice(1).flatMap(p => [p?.args, p?.re]) : t).forEach(types);
+    } else if (t && typeof t === 'object') Object.values(t).forEach(types);
+  };
+  const walk = (n) => {
+    if (!n || typeof n !== 'object' || Array.isArray(n)) return;
+    for (const [k, v] of Object.entries(n)) {
+      if (k === 'types') Object.values(v || {}).forEach(types);
+      else if (k.startsWith(':')) walk(v);
+      else if (k === 'public' || k === 'instance') Object.values(v || {}).forEach(types);
+    }
+  };
+  walk(node);
+}
+
 function readDocumentNow(node, path) {
+  refuseBareClasses(node);
   const doc = documentShape(node);
   if (!path) return doc;
   const from = quote(path);

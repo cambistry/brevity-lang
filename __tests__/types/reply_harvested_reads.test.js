@@ -122,16 +122,16 @@ describe('a harvested read replied by a handler: actors, calls and local functio
   it('a mixed List held as anything: a List\'s tag is its elements\' by position (notes/wire-list-tags-2026-12-10.md)', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'mixedListHeldAsAnything', fr: 'c' } },
-      { output: { id: '1', re: [1, 'a'], ty: ['%t', 'List', ['Integer', 'Text']], to: 'c' } },
+      { output: { id: '1', re: [1, 'a'], ty: ['=t', 'List', ['Integer', 'Text']], to: 'c' } },
     );
   });
 
   it('a List held by an anything param: a List\'s tag is its elements\' by position (notes/wire-list-tags-2026-12-10.md)', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: { listHeldByAnAnythingParam: [1, 2] }, ty: ['%t', 'List', ['Integer', 'Integer']], fr: 'c' } },
-      { output: { id: '1', re: [1, 2], ty: ['%t', 'List', ['Integer', 'Integer']], to: 'c' } },
+      { input: { id: '1', op: { listHeldByAnAnythingParam: [1, 2] }, ty: ['=t', 'List', ['Integer', 'Integer']], fr: 'c' } },
+      { output: { id: '1', re: [1, 2], ty: ['=t', 'List', ['Integer', 'Integer']], to: 'c' } },
       { input: { id: '2', op: 'listHeldByAnAnythingParamRun', fr: 'c' } },
-      { output: { id: '2', re: [1, 2], ty: ['%t', 'List', ['Integer', 'Integer']], to: 'c' } },
+      { output: { id: '2', re: [1, 2], ty: ['=t', 'List', ['Integer', 'Integer']], to: 'c' } },
     );
   });
 
@@ -382,7 +382,7 @@ describe('a harvested read replied by a handler: published params, lambdas, call
   it('a callback field\'s call in a List element: ty the declared List[Integer], by position', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'callbackFieldsCallInAListElement', fr: 'c' } },
-      { output: { id: '1', re: [5, 1], ty: ['%t', 'List', ['Integer', 'Integer']], to: 'c' } },
+      { output: { id: '1', re: [5, 1], ty: ['=t', 'List', ['Integer', 'Integer']], to: 'c' } },
     );
   });
 
@@ -396,7 +396,7 @@ describe('a harvested read replied by a handler: published params, lambdas, call
   it('a map\'s concat of a call on an actor: a List of one: ty its element\'s, the declared List[Text]', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'mapsConcatOfACallOnAnActor', fr: 'c' } },
-      { output: { id: '1', re: 'public!', ty: ['%t', 'List', 'Text'], to: 'c' } },
+      { output: { id: '1', re: 'public!', ty: ['=t', 'List', 'Text'], to: 'c' } },
     );
   });
 

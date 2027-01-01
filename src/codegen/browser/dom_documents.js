@@ -30,16 +30,16 @@
 // they inherit from their parents.
 
 import { expandInheritance } from '../../service_doc.js';
-import { unionOf, optionalOf, fnOf, genericOf, intern, mapOf } from '../../type_enc.js';
+import { unionOf, optionalOf, fnOf, intern } from '../../type_enc.js';
 
 // Element's attributes. A subclass with params of its own takes only those
 // (notes/super-2026-11-19.md), so each such class's `$new` states Element's too.
 // A mixed element's children: DOM nodes, each a Text or an element.
-const NODES = genericOf('List', [unionOf(['Text', ':Element'])]);
+const NODES = ['List', unionOf(['Text', ['&', ':Element']])];
 
 const ELEMENT_ARGS = {
   id: optionalOf('Text'),
-  class: optionalOf(unionOf(['Text', genericOf('List', ['Text'])])),
+  class: optionalOf(unionOf(['Text', ['List', 'Text']])),
   style: optionalOf('Text'),
   title: optionalOf('Text'),
   lang: optionalOf('Text'),
@@ -72,8 +72,8 @@ const ELEMENT_ARGS = {
   virtualkeyboardpolicy: optionalOf('Text'),
   // \`data-*\`: a Map of each attribute's name, after \`data-\`, to its value
   // (notes/map-and-collection-literals-2026-12-26.md).
-  data: optionalOf(mapOf('Text', 'Text')),
-  aria: optionalOf(':Aria'),
+  data: optionalOf(['Map', ['=', 'Text', 'Text']]),
+  aria: optionalOf(['&', ':Aria']),
 };
 
 // Arbitrary JavaScript, its own grant: a file that can run anything says so in its
@@ -81,7 +81,7 @@ const ELEMENT_ARGS = {
 // result as Text.
 export const jsDocument = {
   public: {
-    eval: [{ args: ['Text'], re: ['Text'], writes: false }],
+    eval: ['=f', { args: 'Text', re: 'Text', writes: false }],
   },
 };
 
@@ -92,9 +92,9 @@ export { httpDocument } from '../../http_document.js';
 // null for a key none is kept under; `put!` keeps one; `remove!` drops a key's.
 export const storageDocument = {
   public: {
-    get: [{ args: ['Text'], re: [unionOf(['Text', null])], writes: false }],
-    'put!': [{ args: ['Text', 'Text'], re: [], writes: true }],
-    'remove!': [{ args: ['Text'], re: [], writes: true }],
+    get: ['=f', { args: 'Text', re: unionOf(['Text', null]), writes: false }],
+    'put!': ['=f', { args: ['=', 'Text', 'Text'], re: [], writes: true }],
+    'remove!': ['=f', { args: 'Text', re: [], writes: true }],
   },
 };
 
@@ -102,7 +102,7 @@ export const storageDocument = {
 // hears the time, ISO-8601, after each interval, and at once as well with `immediate: true`.
 export const clockDocument = {
   public: {
-    every: [{ args: [{ seconds: 'Integer', immediate: optionalOf('Boolean') }], re: ['Text'], writes: false }],
+    every: ['=f', { args: { seconds: 'Integer', immediate: optionalOf('Boolean') }, re: 'Text', writes: false }],
   },
 };
 
@@ -110,68 +110,68 @@ export const clockDocument = {
 // `inner_html` (scripts, handlers and `javascript:` links taken out).
 export const markdownDocument = {
   public: {
-    html: [{ args: ['Text'], re: ['Text'], writes: false }],
+    html: ['=f', { args: 'Text', re: 'Text', writes: false }],
   },
 };
 
 export const documentDocument = {
   ':document': {
-    public: { $new: [{ re: [':document'], writes: false }] },
+    public: { $new: ['=f', { re: ['&', ':document'], writes: false }] },
     instance: {
       public: {
-        title: [{ re: ['Text'], writes: false }],
-        first: [{ args: [{ selector: 'Text' }], re: ['Element'], writes: false }],
-        body: [{ re: ['body'], writes: false }],
-        node_name: [{ re: ['Text'], writes: false }],
-        node_type: [{ re: ['Integer'], writes: false }],
-        node_value: [{ re: [unionOf(['Text', null])], writes: false }],
-        parent_node: [{ re: [unionOf(['Node', null])], writes: false }],
-        parent_element: [{ re: [unionOf(['Element', null])], writes: false }],
-        child_nodes: [{ re: [genericOf('List', ['Nodes'])], writes: false }],
-        first_child: [{ re: [unionOf(['Node', null])], writes: false }],
-        last_child: [{ re: [unionOf(['Node', null])], writes: false }],
-        next_sibling: [{ re: [unionOf(['Node', null])], writes: false }],
-        previous_sibling: [{ re: [unionOf(['Node', null])], writes: false }],
-        owner_document: [{ re: [unionOf(['Node', null])], writes: false }],
-        is_connected: [{ re: ['Boolean'], writes: false }],
-        get_root_node: [{ re: ['Node'], writes: false }],
-        contains: [
-          { args: ['Node'], re: ['Boolean'], writes: false },
-          { args: [{ other: 'Node' }], re: ['Boolean'], writes: false },
+        title: ['=f', { re: 'Text', writes: false }],
+        first: ['=f', { args: { selector: 'Text' }, re: 'Element', writes: false }],
+        body: ['=f', { re: 'body', writes: false }],
+        node_name: ['=f', { re: 'Text', writes: false }],
+        node_type: ['=f', { re: 'Integer', writes: false }],
+        node_value: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        parent_node: ['=f', { re: unionOf(['Node', null]), writes: false }],
+        parent_element: ['=f', { re: unionOf(['Element', null]), writes: false }],
+        child_nodes: ['=f', { re: ['List', 'Nodes'], writes: false }],
+        first_child: ['=f', { re: unionOf(['Node', null]), writes: false }],
+        last_child: ['=f', { re: unionOf(['Node', null]), writes: false }],
+        next_sibling: ['=f', { re: unionOf(['Node', null]), writes: false }],
+        previous_sibling: ['=f', { re: unionOf(['Node', null]), writes: false }],
+        owner_document: ['=f', { re: unionOf(['Node', null]), writes: false }],
+        is_connected: ['=f', { re: 'Boolean', writes: false }],
+        get_root_node: ['=f', { re: 'Node', writes: false }],
+        contains: ['=f',
+          { args: 'Node', re: 'Boolean', writes: false },
+          { args: { other: 'Node' }, re: 'Boolean', writes: false },
         ],
-        compare_document_position: [
-          { args: ['Node'], re: ['Integer'], writes: false },
-          { args: [{ other: 'Node' }], re: ['Integer'], writes: false },
+        compare_document_position: ['=f',
+          { args: 'Node', re: 'Integer', writes: false },
+          { args: { other: 'Node' }, re: 'Integer', writes: false },
         ],
-        clone_node: [
-          { re: ['Node'], writes: false },
-          { args: ['Boolean'], re: ['Node'], writes: false },
-          { args: [{ deep: 'Boolean' }], re: ['Node'], writes: false },
+        clone_node: ['=f',
+          { re: 'Node', writes: false },
+          { args: 'Boolean', re: 'Node', writes: false },
+          { args: { deep: 'Boolean' }, re: 'Node', writes: false },
         ],
-        is_equal_node: [
-          { args: ['Node'], re: ['Boolean'], writes: false },
-          { args: [{ other: 'Node' }], re: ['Boolean'], writes: false },
+        is_equal_node: ['=f',
+          { args: 'Node', re: 'Boolean', writes: false },
+          { args: { other: 'Node' }, re: 'Boolean', writes: false },
         ],
-        is_same_node: [
-          { args: ['Node'], re: ['Boolean'], writes: false },
-          { args: [{ other: 'Node' }], re: ['Boolean'], writes: false },
+        is_same_node: ['=f',
+          { args: 'Node', re: 'Boolean', writes: false },
+          { args: { other: 'Node' }, re: 'Boolean', writes: false },
         ],
-        'normalize!': [{ re: [':*'], writes: true }],
-        query_selector: [
-          { args: ['Text'], re: [unionOf(['Element', null])], writes: false },
-          { args: [{ selector: 'Text' }], re: [unionOf(['Element', null])], writes: false },
+        'normalize!': ['=f', { re: ':*', writes: true }],
+        query_selector: ['=f',
+          { args: 'Text', re: unionOf(['Element', null]), writes: false },
+          { args: { selector: 'Text' }, re: unionOf(['Element', null]), writes: false },
         ],
-        query_selector_all: [
-          { args: ['Text'], re: [genericOf('List', ['Elements'])], writes: false },
-          { args: [{ selector: 'Text' }], re: [genericOf('List', ['Elements'])], writes: false },
+        query_selector_all: ['=f',
+          { args: 'Text', re: ['List', 'Elements'], writes: false },
+          { args: { selector: 'Text' }, re: ['List', 'Elements'], writes: false },
         ],
-        get_elements_by_tag_name: [
-          { args: ['Text'], re: [genericOf('List', ['Elements'])], writes: false },
-          { args: [{ name: 'Text' }], re: [genericOf('List', ['Elements'])], writes: false },
+        get_elements_by_tag_name: ['=f',
+          { args: 'Text', re: ['List', 'Elements'], writes: false },
+          { args: { name: 'Text' }, re: ['List', 'Elements'], writes: false },
         ],
-        get_elements_by_class_name: [
-          { args: ['Text'], re: [genericOf('List', ['Elements'])], writes: false },
-          { args: [{ names: 'Text' }], re: [genericOf('List', ['Elements'])], writes: false },
+        get_elements_by_class_name: ['=f',
+          { args: 'Text', re: ['List', 'Elements'], writes: false },
+          { args: { names: 'Text' }, re: ['List', 'Elements'], writes: false },
         ],
       },
     },
@@ -180,8 +180,7 @@ export const documentDocument = {
 
 export const domDocument = expandInheritance({
   types: {
-    ':Event': [
-      {
+    ':Event': {
         prevent: fnOf([{ writes: true }]),
         stop: fnOf([{ writes: true }]),
         stop_immediate: fnOf([{ writes: true }]),
@@ -193,9 +192,9 @@ export const domDocument = expandInheritance({
         default_prevented: optionalOf('Boolean'),
         is_trusted: optionalOf('Boolean'),
         time_stamp: optionalOf('Float'),
-        target: optionalOf(':Element'),
-        current_target: optionalOf(':Element'),
-        related_target: optionalOf(':Element'),
+        target: optionalOf(['&', ':Element']),
+        current_target: optionalOf(['&', ':Element']),
+        related_target: optionalOf(['&', ':Element']),
         key: optionalOf('Text'),
         code: optionalOf('Text'),
         repeat: optionalOf('Boolean'),
@@ -216,312 +215,302 @@ export const domDocument = expandInheritance({
         offset_x: optionalOf('Float'),
         offset_y: optionalOf('Float'),
       },
-    ],
   },
   ':Node': {
-    public: { $new: [{ re: [':Node'], writes: false }] },
+    public: { $new: ['=f', { re: ['&', ':Node'], writes: false }] },
     instance: {
       public: {
-        node_name: [{ re: ['Text'], writes: false }],
-        node_type: [{ re: ['Integer'], writes: false }],
-        node_value: [{ re: [unionOf(['Text', null])], writes: false }],
-        parent_node: [{ re: [unionOf([':Node', null])], writes: false }],
-        parent_element: [{ re: [unionOf([':Element', null])], writes: false }],
-        child_nodes: [{ re: [genericOf('List', ['Nodes'])], writes: false }],
-        first_child: [{ re: [unionOf([':Node', null])], writes: false }],
-        last_child: [{ re: [unionOf([':Node', null])], writes: false }],
-        next_sibling: [{ re: [unionOf([':Node', null])], writes: false }],
-        previous_sibling: [{ re: [unionOf([':Node', null])], writes: false }],
-        owner_document: [{ re: [unionOf([':Node', null])], writes: false }],
-        is_connected: [{ re: ['Boolean'], writes: false }],
-        get_root_node: [{ re: [':Node'], writes: false }],
-        contains: [
-          { args: [':Node'], re: ['Boolean'], writes: false },
-          { args: [{ other: ':Node' }], re: ['Boolean'], writes: false },
+        node_name: ['=f', { re: 'Text', writes: false }],
+        node_type: ['=f', { re: 'Integer', writes: false }],
+        node_value: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        parent_node: ['=f', { re: unionOf([['&', ':Node'], null]), writes: false }],
+        parent_element: ['=f', { re: unionOf([['&', ':Element'], null]), writes: false }],
+        child_nodes: ['=f', { re: ['List', 'Nodes'], writes: false }],
+        first_child: ['=f', { re: unionOf([['&', ':Node'], null]), writes: false }],
+        last_child: ['=f', { re: unionOf([['&', ':Node'], null]), writes: false }],
+        next_sibling: ['=f', { re: unionOf([['&', ':Node'], null]), writes: false }],
+        previous_sibling: ['=f', { re: unionOf([['&', ':Node'], null]), writes: false }],
+        owner_document: ['=f', { re: unionOf([['&', ':Node'], null]), writes: false }],
+        is_connected: ['=f', { re: 'Boolean', writes: false }],
+        get_root_node: ['=f', { re: ['&', ':Node'], writes: false }],
+        contains: ['=f',
+          { args: ['&', ':Node'], re: 'Boolean', writes: false },
+          { args: { other: ['&', ':Node'] }, re: 'Boolean', writes: false },
         ],
-        compare_document_position: [
-          { args: [':Node'], re: ['Integer'], writes: false },
-          { args: [{ other: ':Node' }], re: ['Integer'], writes: false },
+        compare_document_position: ['=f',
+          { args: ['&', ':Node'], re: 'Integer', writes: false },
+          { args: { other: ['&', ':Node'] }, re: 'Integer', writes: false },
         ],
-        clone_node: [
-          { re: [':Node'], writes: false },
-          { args: ['Boolean'], re: [':Node'], writes: false },
-          { args: [{ deep: 'Boolean' }], re: [':Node'], writes: false },
+        clone_node: ['=f',
+          { re: ['&', ':Node'], writes: false },
+          { args: 'Boolean', re: ['&', ':Node'], writes: false },
+          { args: { deep: 'Boolean' }, re: ['&', ':Node'], writes: false },
         ],
-        is_equal_node: [
-          { args: [':Node'], re: ['Boolean'], writes: false },
-          { args: [{ other: ':Node' }], re: ['Boolean'], writes: false },
+        is_equal_node: ['=f',
+          { args: ['&', ':Node'], re: 'Boolean', writes: false },
+          { args: { other: ['&', ':Node'] }, re: 'Boolean', writes: false },
         ],
-        is_same_node: [
-          { args: [':Node'], re: ['Boolean'], writes: false },
-          { args: [{ other: ':Node' }], re: ['Boolean'], writes: false },
+        is_same_node: ['=f',
+          { args: ['&', ':Node'], re: 'Boolean', writes: false },
+          { args: { other: ['&', ':Node'] }, re: 'Boolean', writes: false },
         ],
-        'normalize!': [{ re: [':*'], writes: true }],
+        'normalize!': ['=f', { re: ':*', writes: true }],
       },
     },
   },
-  ':Text': { extends: [':Node'], public: { $new: [{ re: ['Text'], writes: false }] }, instance: {} },
-  ':Comment': { extends: [':Node'], public: { $new: [{ re: [':Comment'], writes: false }] }, instance: {} },
+  ':Text': { extends: [':Node'], public: { $new: ['=f', { re: 'Text', writes: false }] }, instance: {} },
+  ':Comment': { extends: [':Node'], public: { $new: ['=f', { re: ['&', ':Comment'], writes: false }] }, instance: {} },
   ':Document': {
     extends: [':Node'],
-    public: { $new: [{ re: [':Document'], writes: false }] },
+    public: { $new: ['=f', { re: ['&', ':Document'], writes: false }] },
     instance: {
       public: {
-        title: [{ re: ['Text'], writes: false }],
-        first: [{ args: [{ selector: 'Text' }], re: [':Element'], writes: false }],
-        body: [{ re: [':body'], writes: false }],
-        query_selector: [
-          { args: ['Text'], re: [unionOf([':Element', null])], writes: false },
-          { args: [{ selector: 'Text' }], re: [unionOf([':Element', null])], writes: false },
+        title: ['=f', { re: 'Text', writes: false }],
+        first: ['=f', { args: { selector: 'Text' }, re: ['&', ':Element'], writes: false }],
+        body: ['=f', { re: ['&', ':body'], writes: false }],
+        query_selector: ['=f',
+          { args: 'Text', re: unionOf([['&', ':Element'], null]), writes: false },
+          { args: { selector: 'Text' }, re: unionOf([['&', ':Element'], null]), writes: false },
         ],
-        query_selector_all: [
-          { args: ['Text'], re: [genericOf('List', ['Elements'])], writes: false },
-          { args: [{ selector: 'Text' }], re: [genericOf('List', ['Elements'])], writes: false },
+        query_selector_all: ['=f',
+          { args: 'Text', re: ['List', 'Elements'], writes: false },
+          { args: { selector: 'Text' }, re: ['List', 'Elements'], writes: false },
         ],
-        get_elements_by_tag_name: [
-          { args: ['Text'], re: [genericOf('List', ['Elements'])], writes: false },
-          { args: [{ name: 'Text' }], re: [genericOf('List', ['Elements'])], writes: false },
+        get_elements_by_tag_name: ['=f',
+          { args: 'Text', re: ['List', 'Elements'], writes: false },
+          { args: { name: 'Text' }, re: ['List', 'Elements'], writes: false },
         ],
-        get_elements_by_class_name: [
-          { args: ['Text'], re: [genericOf('List', ['Elements'])], writes: false },
-          { args: [{ names: 'Text' }], re: [genericOf('List', ['Elements'])], writes: false },
+        get_elements_by_class_name: ['=f',
+          { args: 'Text', re: ['List', 'Elements'], writes: false },
+          { args: { names: 'Text' }, re: ['List', 'Elements'], writes: false },
         ],
       },
     },
   },
   ':Element': {
     extends: [':Node'],
-    public: { $new: [{ args: [{ ...ELEMENT_ARGS }], re: [':Element'], writes: false }] },
+    public: { $new: ['=f', { args: { ...ELEMENT_ARGS }, re: ['&', ':Element'], writes: false }] },
     instance: {
-      ':scroll_top': { public: { $set: [{ args: ['Decimal'], writes: true }] } },
-      ':scroll_left': { public: { $set: [{ args: ['Decimal'], writes: true }] } },
+      ':scroll_top': { public: { $set: ['=f', { args: 'Decimal', writes: true }] } },
+      ':scroll_left': { public: { $set: ['=f', { args: 'Decimal', writes: true }] } },
       public: {
-        inner_html: [{ re: ['Text'], writes: false }],
-        text_content: [{ re: ['Text'], writes: false }],
-        inner_text: [{ re: ['Text'], writes: false }],
-        id: [{ re: [unionOf(['Text', null])], writes: false }],
-        class: [{ re: [unionOf(['Text', null])], writes: false }],
-        style: [{ re: [unionOf(['Text', null])], writes: false }],
-        title: [{ re: [unionOf(['Text', null])], writes: false }],
-        lang: [{ re: [unionOf(['Text', null])], writes: false }],
-        dir: [{ re: [unionOf(['Text', null])], writes: false }],
-        translate: [{ re: [unionOf(['Text', null])], writes: false }],
-        hidden: [{ re: [unionOf(['Boolean', null])], writes: false }],
-        tabindex: [{ re: [unionOf(['Integer', null])], writes: false }],
-        accesskey: [{ re: [unionOf(['Text', null])], writes: false }],
-        draggable: [{ re: [unionOf(['Boolean', null])], writes: false }],
-        contenteditable: [{ re: [unionOf(['Text', null])], writes: false }],
-        spellcheck: [{ re: [unionOf(['Boolean', null])], writes: false }],
-        inert: [{ re: [unionOf(['Boolean', null])], writes: false }],
-        autofocus: [{ re: [unionOf(['Boolean', null])], writes: false }],
-        autocapitalize: [{ re: [unionOf(['Text', null])], writes: false }],
-        autocorrect: [{ re: [unionOf(['Text', null])], writes: false }],
-        inputmode: [{ re: [unionOf(['Text', null])], writes: false }],
-        enterkeyhint: [{ re: [unionOf(['Text', null])], writes: false }],
-        is: [{ re: [unionOf(['Text', null])], writes: false }],
-        nonce: [{ re: [unionOf(['Text', null])], writes: false }],
-        popover: [{ re: [unionOf(['Text', null])], writes: false }],
-        slot: [{ re: [unionOf(['Text', null])], writes: false }],
-        part: [{ re: [unionOf(['Text', null])], writes: false }],
-        exportparts: [{ re: [unionOf(['Text', null])], writes: false }],
-        itemid: [{ re: [unionOf(['Text', null])], writes: false }],
-        itemprop: [{ re: [unionOf(['Text', null])], writes: false }],
-        itemref: [{ re: [unionOf(['Text', null])], writes: false }],
-        itemscope: [{ re: [unionOf(['Boolean', null])], writes: false }],
-        itemtype: [{ re: [unionOf(['Text', null])], writes: false }],
-        writingsuggestions: [{ re: [unionOf(['Text', null])], writes: false }],
-        virtualkeyboardpolicy: [{ re: [unionOf(['Text', null])], writes: false }],
-        aria: [{ re: [unionOf([':Aria', null])], writes: false }],
-        class_list: [{ re: [':ClassList'], writes: false }],
-        dataset: [{ re: [':Dataset'], writes: false }],
-        outer_html: [{ re: ['Text'], writes: false }],
-        outer_text: [{ re: ['Text'], writes: false }],
-        tag_name: [{ re: ['Text'], writes: false }],
-        local_name: [{ re: ['Text'], writes: false }],
-        namespace_uri: [{ re: [unionOf(['Text', null])], writes: false }],
-        prefix: [{ re: [unionOf(['Text', null])], writes: false }],
-        children: [{ re: [genericOf('List', ['Elements'])], writes: false }],
-        first_element_child: [{ re: [unionOf([':Element', null])], writes: false }],
-        last_element_child: [{ re: [unionOf([':Element', null])], writes: false }],
-        next_element_sibling: [{ re: [unionOf([':Element', null])], writes: false }],
-        previous_element_sibling: [{ re: [unionOf([':Element', null])], writes: false }],
-        child_element_count: [{ re: ['Integer'], writes: false }],
-        has_attributes: [{ re: ['Boolean'], writes: false }],
-        get_attribute_names: [{ re: [genericOf('List', ['Text'])], writes: false }],
-        get_attribute: [
-          { args: ['Text'], re: [unionOf(['Text', null])], writes: false },
-          { args: [{ name: 'Text' }], re: [unionOf(['Text', null])], writes: false },
+        inner_html: ['=f', { re: 'Text', writes: false }],
+        text_content: ['=f', { re: 'Text', writes: false }],
+        inner_text: ['=f', { re: 'Text', writes: false }],
+        id: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        class: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        style: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        title: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        lang: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        dir: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        translate: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        hidden: ['=f', { re: unionOf(['Boolean', null]), writes: false }],
+        tabindex: ['=f', { re: unionOf(['Integer', null]), writes: false }],
+        accesskey: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        draggable: ['=f', { re: unionOf(['Boolean', null]), writes: false }],
+        contenteditable: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        spellcheck: ['=f', { re: unionOf(['Boolean', null]), writes: false }],
+        inert: ['=f', { re: unionOf(['Boolean', null]), writes: false }],
+        autofocus: ['=f', { re: unionOf(['Boolean', null]), writes: false }],
+        autocapitalize: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        autocorrect: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        inputmode: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        enterkeyhint: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        is: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        nonce: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        popover: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        slot: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        part: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        exportparts: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        itemid: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        itemprop: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        itemref: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        itemscope: ['=f', { re: unionOf(['Boolean', null]), writes: false }],
+        itemtype: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        writingsuggestions: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        virtualkeyboardpolicy: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        aria: ['=f', { re: unionOf([['&', ':Aria'], null]), writes: false }],
+        class_list: ['=f', { re: ['&', ':ClassList'], writes: false }],
+        dataset: ['=f', { re: ['&', ':Dataset'], writes: false }],
+        outer_html: ['=f', { re: 'Text', writes: false }],
+        outer_text: ['=f', { re: 'Text', writes: false }],
+        tag_name: ['=f', { re: 'Text', writes: false }],
+        local_name: ['=f', { re: 'Text', writes: false }],
+        namespace_uri: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        prefix: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        children: ['=f', { re: ['List', 'Elements'], writes: false }],
+        first_element_child: ['=f', { re: unionOf([['&', ':Element'], null]), writes: false }],
+        last_element_child: ['=f', { re: unionOf([['&', ':Element'], null]), writes: false }],
+        next_element_sibling: ['=f', { re: unionOf([['&', ':Element'], null]), writes: false }],
+        previous_element_sibling: ['=f', { re: unionOf([['&', ':Element'], null]), writes: false }],
+        child_element_count: ['=f', { re: 'Integer', writes: false }],
+        has_attributes: ['=f', { re: 'Boolean', writes: false }],
+        get_attribute_names: ['=f', { re: ['List', 'Text'], writes: false }],
+        get_attribute: ['=f',
+          { args: 'Text', re: unionOf(['Text', null]), writes: false },
+          { args: { name: 'Text' }, re: unionOf(['Text', null]), writes: false },
         ],
-        has_attribute: [
-          { args: ['Text'], re: ['Boolean'], writes: false },
-          { args: [{ name: 'Text' }], re: ['Boolean'], writes: false },
+        has_attribute: ['=f',
+          { args: 'Text', re: 'Boolean', writes: false },
+          { args: { name: 'Text' }, re: 'Boolean', writes: false },
         ],
-        'set_attribute!': [
-          { args: ['Text', 'Text'], re: [':*'], writes: true },
-          { args: [{ name: 'Text', value: 'Text' }], re: [':*'], writes: true },
+        'set_attribute!': ['=f',
+          { args: ['=', 'Text', 'Text'], re: ':*', writes: true },
+          { args: { name: 'Text', value: 'Text' }, re: ':*', writes: true },
         ],
-        'remove_attribute!': [
-          { args: ['Text'], re: [':*'], writes: true },
-          { args: [{ name: 'Text' }], re: [':*'], writes: true },
+        'remove_attribute!': ['=f',
+          { args: 'Text', re: ':*', writes: true },
+          { args: { name: 'Text' }, re: ':*', writes: true },
         ],
-        'toggle_attribute!': [
-          { args: ['Text'], re: [':*'], writes: true },
-          { args: ['Text', 'Boolean'], re: [':*'], writes: true },
+        'toggle_attribute!': ['=f',
+          { args: 'Text', re: ':*', writes: true },
+          { args: ['=', 'Text', 'Boolean'], re: ':*', writes: true },
           {
-            args: [{ name: 'Text', force: optionalOf('Boolean') }],
-            re: [':*'],
+            args: { name: 'Text', force: optionalOf('Boolean') },
+            re: ':*',
             writes: true,
           },
         ],
-        query_selector: [
-          { args: ['Text'], re: [unionOf([':Element', null])], writes: false },
-          { args: [{ selector: 'Text' }], re: [unionOf([':Element', null])], writes: false },
+        query_selector: ['=f',
+          { args: 'Text', re: unionOf([['&', ':Element'], null]), writes: false },
+          { args: { selector: 'Text' }, re: unionOf([['&', ':Element'], null]), writes: false },
         ],
-        query_selector_all: [
-          { args: ['Text'], re: [genericOf('List', ['Elements'])], writes: false },
-          { args: [{ selector: 'Text' }], re: [genericOf('List', ['Elements'])], writes: false },
+        query_selector_all: ['=f',
+          { args: 'Text', re: ['List', 'Elements'], writes: false },
+          { args: { selector: 'Text' }, re: ['List', 'Elements'], writes: false },
         ],
-        closest: [
-          { args: ['Text'], re: [unionOf([':Element', null])], writes: false },
-          { args: [{ selector: 'Text' }], re: [unionOf([':Element', null])], writes: false },
+        closest: ['=f',
+          { args: 'Text', re: unionOf([['&', ':Element'], null]), writes: false },
+          { args: { selector: 'Text' }, re: unionOf([['&', ':Element'], null]), writes: false },
         ],
-        matches: [
-          { args: ['Text'], re: ['Boolean'], writes: false },
-          { args: [{ selector: 'Text' }], re: ['Boolean'], writes: false },
+        matches: ['=f',
+          { args: 'Text', re: 'Boolean', writes: false },
+          { args: { selector: 'Text' }, re: 'Boolean', writes: false },
         ],
-        get_elements_by_tag_name: [
-          { args: ['Text'], re: [genericOf('List', ['Elements'])], writes: false },
-          { args: [{ name: 'Text' }], re: [genericOf('List', ['Elements'])], writes: false },
+        get_elements_by_tag_name: ['=f',
+          { args: 'Text', re: ['List', 'Elements'], writes: false },
+          { args: { name: 'Text' }, re: ['List', 'Elements'], writes: false },
         ],
-        get_elements_by_class_name: [
-          { args: ['Text'], re: [genericOf('List', ['Elements'])], writes: false },
-          { args: [{ names: 'Text' }], re: [genericOf('List', ['Elements'])], writes: false },
+        get_elements_by_class_name: ['=f',
+          { args: 'Text', re: ['List', 'Elements'], writes: false },
+          { args: { names: 'Text' }, re: ['List', 'Elements'], writes: false },
         ],
-        client_width: [{ re: ['Integer'], writes: false }],
-        client_height: [{ re: ['Integer'], writes: false }],
-        client_top: [{ re: ['Integer'], writes: false }],
-        client_left: [{ re: ['Integer'], writes: false }],
-        offset_width: [{ re: ['Integer'], writes: false }],
-        offset_height: [{ re: ['Integer'], writes: false }],
-        offset_top: [{ re: ['Integer'], writes: false }],
-        offset_left: [{ re: ['Integer'], writes: false }],
-        offset_parent: [{ re: [unionOf([':Element', null])], writes: false }],
-        scroll_width: [{ re: ['Integer'], writes: false }],
-        scroll_height: [{ re: ['Integer'], writes: false }],
-        scroll_top: [{ re: ['Decimal'], writes: false }],
-        scroll_left: [{ re: ['Decimal'], writes: false }],
-        bounding_client_rect: [{ re: [{ x: 'Float', y: 'Float', width: 'Float', height: 'Float', top: 'Float', right: 'Float', bottom: 'Float', left: 'Float' }], writes: false }],
-        client_rects: [{ re: [genericOf('List', ['Objects'])], writes: false }],
-        'focus!': [
-          { re: [':*'], writes: true },
+        client_width: ['=f', { re: 'Integer', writes: false }],
+        client_height: ['=f', { re: 'Integer', writes: false }],
+        client_top: ['=f', { re: 'Integer', writes: false }],
+        client_left: ['=f', { re: 'Integer', writes: false }],
+        offset_width: ['=f', { re: 'Integer', writes: false }],
+        offset_height: ['=f', { re: 'Integer', writes: false }],
+        offset_top: ['=f', { re: 'Integer', writes: false }],
+        offset_left: ['=f', { re: 'Integer', writes: false }],
+        offset_parent: ['=f', { re: unionOf([['&', ':Element'], null]), writes: false }],
+        scroll_width: ['=f', { re: 'Integer', writes: false }],
+        scroll_height: ['=f', { re: 'Integer', writes: false }],
+        scroll_top: ['=f', { re: 'Decimal', writes: false }],
+        scroll_left: ['=f', { re: 'Decimal', writes: false }],
+        bounding_client_rect: ['=f', { re: { x: 'Float', y: 'Float', width: 'Float', height: 'Float', top: 'Float', right: 'Float', bottom: 'Float', left: 'Float' }, writes: false }],
+        client_rects: ['=f', { re: ['List', 'Objects'], writes: false }],
+        'focus!': ['=f',
+          { re: ':*', writes: true },
           {
-            args: [{ prevent_scroll: optionalOf('Boolean') }],
-            re: [':*'],
+            args: { prevent_scroll: optionalOf('Boolean') },
+            re: ':*',
             writes: true,
           },
         ],
-        'blur!': [{ re: [':*'], writes: true }],
-        'click!': [{ re: [':*'], writes: true }],
-        'scroll!': [
-          { args: ['Decimal', 'Decimal'], re: [':*'], writes: true },
+        'blur!': ['=f', { re: ':*', writes: true }],
+        'click!': ['=f', { re: ':*', writes: true }],
+        'scroll!': ['=f',
+          { args: ['=', 'Decimal', 'Decimal'], re: ':*', writes: true },
           {
-            args: [
-              {
+            args: {
                 left: optionalOf('Decimal'),
                 top: optionalOf('Decimal'),
                 behavior: optionalOf('Text'),
               },
-            ],
-            re: [':*'],
+            re: ':*',
             writes: true,
           },
         ],
-        'scroll_to!': [
-          { args: ['Decimal', 'Decimal'], re: [':*'], writes: true },
+        'scroll_to!': ['=f',
+          { args: ['=', 'Decimal', 'Decimal'], re: ':*', writes: true },
           {
-            args: [
-              {
+            args: {
                 left: optionalOf('Decimal'),
                 top: optionalOf('Decimal'),
                 behavior: optionalOf('Text'),
               },
-            ],
-            re: [':*'],
+            re: ':*',
             writes: true,
           },
         ],
-        'scroll_by!': [
-          { args: ['Decimal', 'Decimal'], re: [':*'], writes: true },
+        'scroll_by!': ['=f',
+          { args: ['=', 'Decimal', 'Decimal'], re: ':*', writes: true },
           {
-            args: [
-              {
+            args: {
                 left: optionalOf('Decimal'),
                 top: optionalOf('Decimal'),
                 behavior: optionalOf('Text'),
               },
-            ],
-            re: [':*'],
+            re: ':*',
             writes: true,
           },
         ],
-        'scroll_into_view!': [
-          { re: [':*'], writes: true },
-          { args: ['Boolean'], re: [':*'], writes: true },
+        'scroll_into_view!': ['=f',
+          { re: ':*', writes: true },
+          { args: 'Boolean', re: ':*', writes: true },
           {
-            args: [
-              {
+            args: {
                 behavior: optionalOf('Text'),
                 block: optionalOf('Text'),
                 inline: optionalOf('Text'),
               },
-            ],
-            re: [':*'],
+            re: ':*',
             writes: true,
           },
         ],
-        'before!': [
-          { args: [genericOf('List', ['Anything'])], re: [':*'], writes: true },
+        'before!': ['=f',
+          { args: ['List', 'Anything'], re: ':*', writes: true },
           {
-            args: [{ items: genericOf('List', ['Anything']) }],
-            re: [':*'],
+            args: { items: ['List', 'Anything'] },
+            re: ':*',
             writes: true,
           },
         ],
-        'after!': [
-          { args: [genericOf('List', ['Anything'])], re: [':*'], writes: true },
+        'after!': ['=f',
+          { args: ['List', 'Anything'], re: ':*', writes: true },
           {
-            args: [{ items: genericOf('List', ['Anything']) }],
-            re: [':*'],
+            args: { items: ['List', 'Anything'] },
+            re: ':*',
             writes: true,
           },
         ],
-        'replace_with!': [
-          { args: [genericOf('List', ['Anything'])], re: [':*'], writes: true },
+        'replace_with!': ['=f',
+          { args: ['List', 'Anything'], re: ':*', writes: true },
           {
-            args: [{ items: genericOf('List', ['Anything']) }],
-            re: [':*'],
+            args: { items: ['List', 'Anything'] },
+            re: ':*',
             writes: true,
           },
         ],
-        'remove!': [{ re: [':*'], writes: true }],
-        'insert_adjacent_element!': [
+        'remove!': ['=f', { re: ':*', writes: true }],
+        'insert_adjacent_element!': ['=f',
           {
-            args: [{ position: 'Text', element: ':Element' }],
-            re: [':*'],
+            args: { position: 'Text', element: ['&', ':Element'] },
+            re: ':*',
             writes: true,
           },
         ],
-        'insert_adjacent_text!': [{ args: [{ position: 'Text', text: 'Text' }], re: [':*'], writes: true }],
-        'insert_adjacent_html!': [{ args: [{ position: 'Text', html: 'Text' }], re: [':*'], writes: true }],
+        'insert_adjacent_text!': ['=f', { args: { position: 'Text', text: 'Text' }, re: ':*', writes: true }],
+        'insert_adjacent_html!': ['=f', { args: { position: 'Text', html: 'Text' }, re: ':*', writes: true }],
       },
     },
   },
   ':Aria': {
     public: {
-      $new: [
+      $new: ['=f',
         {
-          args: [
-            {
+          args: {
               role: optionalOf('Text'),
               label: optionalOf('Text'),
               labelledby: optionalOf('Text'),
@@ -571,278 +560,277 @@ export const domDocument = expandInheritance({
               posinset: optionalOf('Integer'),
               setsize: optionalOf('Integer'),
             },
-          ],
-          re: [':Aria'],
+          re: ['&', ':Aria'],
           writes: false,
         },
       ],
     },
     instance: {
       public: {
-        role: [{ re: [unionOf(['Text', null])], writes: false }],
-        label: [{ re: [unionOf(['Text', null])], writes: false }],
-        labelledby: [{ re: [unionOf(['Text', null])], writes: false }],
-        describedby: [{ re: [unionOf(['Text', null])], writes: false }],
-        description: [{ re: [unionOf(['Text', null])], writes: false }],
-        details: [{ re: [unionOf(['Text', null])], writes: false }],
-        hidden: [{ re: [unionOf(['Boolean', null])], writes: false }],
-        disabled: [{ re: [unionOf(['Boolean', null])], writes: false }],
-        readonly: [{ re: [unionOf(['Boolean', null])], writes: false }],
-        required: [{ re: [unionOf(['Boolean', null])], writes: false }],
-        invalid: [{ re: [unionOf(['Text', null])], writes: false }],
-        errormessage: [{ re: [unionOf(['Text', null])], writes: false }],
-        checked: [{ re: [unionOf(['Text', null])], writes: false }],
-        pressed: [{ re: [unionOf(['Text', null])], writes: false }],
-        selected: [{ re: [unionOf(['Boolean', null])], writes: false }],
-        expanded: [{ re: [unionOf(['Boolean', null])], writes: false }],
-        busy: [{ re: [unionOf(['Boolean', null])], writes: false }],
-        live: [{ re: [unionOf(['Text', null])], writes: false }],
-        atomic: [{ re: [unionOf(['Boolean', null])], writes: false }],
-        relevant: [{ re: [unionOf(['Text', null])], writes: false }],
-        current: [{ re: [unionOf(['Text', null])], writes: false }],
-        haspopup: [{ re: [unionOf(['Text', null])], writes: false }],
-        level: [{ re: [unionOf(['Integer', null])], writes: false }],
-        modal: [{ re: [unionOf(['Boolean', null])], writes: false }],
-        multiline: [{ re: [unionOf(['Boolean', null])], writes: false }],
-        multiselectable: [{ re: [unionOf(['Boolean', null])], writes: false }],
-        orientation: [{ re: [unionOf(['Text', null])], writes: false }],
-        placeholder: [{ re: [unionOf(['Text', null])], writes: false }],
-        sort: [{ re: [unionOf(['Text', null])], writes: false }],
-        valuemax: [{ re: [unionOf(['Decimal', null])], writes: false }],
-        valuemin: [{ re: [unionOf(['Decimal', null])], writes: false }],
-        valuenow: [{ re: [unionOf(['Decimal', null])], writes: false }],
-        valuetext: [{ re: [unionOf(['Text', null])], writes: false }],
-        autocomplete: [{ re: [unionOf(['Text', null])], writes: false }],
-        keyshortcuts: [{ re: [unionOf(['Text', null])], writes: false }],
-        roledescription: [{ re: [unionOf(['Text', null])], writes: false }],
-        activedescendant: [{ re: [unionOf(['Text', null])], writes: false }],
-        controls: [{ re: [unionOf(['Text', null])], writes: false }],
-        flowto: [{ re: [unionOf(['Text', null])], writes: false }],
-        owns: [{ re: [unionOf(['Text', null])], writes: false }],
-        colcount: [{ re: [unionOf(['Integer', null])], writes: false }],
-        colindex: [{ re: [unionOf(['Integer', null])], writes: false }],
-        colspan: [{ re: [unionOf(['Integer', null])], writes: false }],
-        rowcount: [{ re: [unionOf(['Integer', null])], writes: false }],
-        rowindex: [{ re: [unionOf(['Integer', null])], writes: false }],
-        rowspan: [{ re: [unionOf(['Integer', null])], writes: false }],
-        posinset: [{ re: [unionOf(['Integer', null])], writes: false }],
-        setsize: [{ re: [unionOf(['Integer', null])], writes: false }],
+        role: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        label: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        labelledby: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        describedby: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        description: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        details: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        hidden: ['=f', { re: unionOf(['Boolean', null]), writes: false }],
+        disabled: ['=f', { re: unionOf(['Boolean', null]), writes: false }],
+        readonly: ['=f', { re: unionOf(['Boolean', null]), writes: false }],
+        required: ['=f', { re: unionOf(['Boolean', null]), writes: false }],
+        invalid: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        errormessage: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        checked: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        pressed: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        selected: ['=f', { re: unionOf(['Boolean', null]), writes: false }],
+        expanded: ['=f', { re: unionOf(['Boolean', null]), writes: false }],
+        busy: ['=f', { re: unionOf(['Boolean', null]), writes: false }],
+        live: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        atomic: ['=f', { re: unionOf(['Boolean', null]), writes: false }],
+        relevant: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        current: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        haspopup: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        level: ['=f', { re: unionOf(['Integer', null]), writes: false }],
+        modal: ['=f', { re: unionOf(['Boolean', null]), writes: false }],
+        multiline: ['=f', { re: unionOf(['Boolean', null]), writes: false }],
+        multiselectable: ['=f', { re: unionOf(['Boolean', null]), writes: false }],
+        orientation: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        placeholder: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        sort: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        valuemax: ['=f', { re: unionOf(['Decimal', null]), writes: false }],
+        valuemin: ['=f', { re: unionOf(['Decimal', null]), writes: false }],
+        valuenow: ['=f', { re: unionOf(['Decimal', null]), writes: false }],
+        valuetext: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        autocomplete: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        keyshortcuts: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        roledescription: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        activedescendant: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        controls: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        flowto: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        owns: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        colcount: ['=f', { re: unionOf(['Integer', null]), writes: false }],
+        colindex: ['=f', { re: unionOf(['Integer', null]), writes: false }],
+        colspan: ['=f', { re: unionOf(['Integer', null]), writes: false }],
+        rowcount: ['=f', { re: unionOf(['Integer', null]), writes: false }],
+        rowindex: ['=f', { re: unionOf(['Integer', null]), writes: false }],
+        rowspan: ['=f', { re: unionOf(['Integer', null]), writes: false }],
+        posinset: ['=f', { re: unionOf(['Integer', null]), writes: false }],
+        setsize: ['=f', { re: unionOf(['Integer', null]), writes: false }],
       },
     },
   },
   ':ClassList': {
-    public: { $new: [{ re: [':ClassList'], writes: false }] },
+    public: { $new: ['=f', { re: ['&', ':ClassList'], writes: false }] },
     instance: {
-      ':value': { public: { $set: [{ args: ['Text'], writes: true }] } },
+      ':value': { public: { $set: ['=f', { args: 'Text', writes: true }] } },
       public: {
-        length: [{ re: ['Integer'], writes: false }],
-        value: [{ re: ['Text'], writes: false }],
-        item: [
-          { args: ['Integer'], re: [unionOf(['Text', null])], writes: false },
-          { args: [{ index: 'Integer' }], re: [unionOf(['Text', null])], writes: false },
+        length: ['=f', { re: 'Integer', writes: false }],
+        value: ['=f', { re: 'Text', writes: false }],
+        item: ['=f',
+          { args: 'Integer', re: unionOf(['Text', null]), writes: false },
+          { args: { index: 'Integer' }, re: unionOf(['Text', null]), writes: false },
         ],
-        contains: [
-          { args: ['Text'], re: ['Boolean'], writes: false },
-          { args: [{ token: 'Text' }], re: ['Boolean'], writes: false },
+        contains: ['=f',
+          { args: 'Text', re: 'Boolean', writes: false },
+          { args: { token: 'Text' }, re: 'Boolean', writes: false },
         ],
-        'add!': [
-          { args: ['Text'], re: [':*'], writes: true },
-          { args: [genericOf('List', ['Text'])], re: [':*'], writes: true },
+        'add!': ['=f',
+          { args: 'Text', re: ':*', writes: true },
+          { args: ['List', 'Text'], re: ':*', writes: true },
           {
-            args: [{ tokens: genericOf('List', ['Text']) }],
-            re: [':*'],
+            args: { tokens: ['List', 'Text'] },
+            re: ':*',
             writes: true,
           },
         ],
-        'remove!': [
-          { args: ['Text'], re: [':*'], writes: true },
-          { args: [genericOf('List', ['Text'])], re: [':*'], writes: true },
+        'remove!': ['=f',
+          { args: 'Text', re: ':*', writes: true },
+          { args: ['List', 'Text'], re: ':*', writes: true },
           {
-            args: [{ tokens: genericOf('List', ['Text']) }],
-            re: [':*'],
+            args: { tokens: ['List', 'Text'] },
+            re: ':*',
             writes: true,
           },
         ],
-        'toggle!': [
-          { args: ['Text'], re: ['Boolean'], writes: true },
-          { args: ['Text', 'Boolean'], re: ['Boolean'], writes: true },
+        'toggle!': ['=f',
+          { args: 'Text', re: 'Boolean', writes: true },
+          { args: ['=', 'Text', 'Boolean'], re: 'Boolean', writes: true },
           {
-            args: [{ token: 'Text', force: optionalOf('Boolean') }],
-            re: ['Boolean'],
+            args: { token: 'Text', force: optionalOf('Boolean') },
+            re: 'Boolean',
             writes: true,
           },
         ],
-        'replace!': [
-          { args: ['Text', 'Text'], re: ['Boolean'], writes: true },
-          { args: [{ old_token: 'Text', new_token: 'Text' }], re: ['Boolean'], writes: true },
+        'replace!': ['=f',
+          { args: ['=', 'Text', 'Text'], re: 'Boolean', writes: true },
+          { args: { old_token: 'Text', new_token: 'Text' }, re: 'Boolean', writes: true },
         ],
       },
     },
   },
   ':Dataset': {
-    public: { $new: [{ re: [':Dataset'], writes: false }] },
+    public: { $new: ['=f', { re: ['&', ':Dataset'], writes: false }] },
     instance: {
       public: {
-        size: [{ re: ['Integer'], writes: false }],
-        has: [
-          { args: ['Text'], re: ['Boolean'], writes: false },
-          { args: [{ key: 'Text' }], re: ['Boolean'], writes: false },
+        size: ['=f', { re: 'Integer', writes: false }],
+        has: ['=f',
+          { args: 'Text', re: 'Boolean', writes: false },
+          { args: { key: 'Text' }, re: 'Boolean', writes: false },
         ],
-        get: [
-          { args: ['Text'], re: [unionOf(['Text', null])], writes: false },
-          { args: [{ key: 'Text' }], re: [unionOf(['Text', null])], writes: false },
+        get: ['=f',
+          { args: 'Text', re: unionOf(['Text', null]), writes: false },
+          { args: { key: 'Text' }, re: unionOf(['Text', null]), writes: false },
         ],
-        'put!': [
-          { args: ['Text', 'Text'], re: [':*'], writes: true },
-          { args: [{ key: 'Text', value: 'Text' }], re: [':*'], writes: true },
+        'put!': ['=f',
+          { args: ['=', 'Text', 'Text'], re: ':*', writes: true },
+          { args: { key: 'Text', value: 'Text' }, re: ':*', writes: true },
         ],
-        'remove!': [
-          { args: ['Text'], re: [':*'], writes: true },
-          { args: [{ key: 'Text' }], re: [':*'], writes: true },
+        'remove!': ['=f',
+          { args: 'Text', re: ':*', writes: true },
+          { args: { key: 'Text' }, re: ':*', writes: true },
         ],
-        keys: [{ re: [genericOf('List', ['Text'])], writes: false }],
-        values: [{ re: [genericOf('List', ['Text'])], writes: false }],
-        entries: [{ re: [genericOf('List', ['Objects'])], writes: false }],
+        keys: ['=f', { re: ['List', 'Text'], writes: false }],
+        values: ['=f', { re: ['List', 'Text'], writes: false }],
+        entries: ['=f', { re: ['List', 'Objects'], writes: false }],
       },
     },
   },
   ':TextElement': {
     extends: [':Element'],
     public: {
-      $new: [
+      $new: ['=f',
         {
-          args: [{ ...ELEMENT_ARGS, children: optionalOf('Text') }],
-          re: [':TextElement'],
+          args: { ...ELEMENT_ARGS, children: optionalOf('Text') },
+          re: ['&', ':TextElement'],
           writes: false,
         },
       ],
     },
     instance: {
-      ':inner_html': { public: { $set: [{ args: ['Text'], writes: true }] } },
-      ':text_content': { public: { $set: [{ args: ['Text'], writes: true }] } },
-      ':inner_text': { public: { $set: [{ args: ['Text'], writes: true }] } },
+      ':inner_html': { public: { $set: ['=f', { args: 'Text', writes: true }] } },
+      ':text_content': { public: { $set: ['=f', { args: 'Text', writes: true }] } },
+      ':inner_text': { public: { $set: ['=f', { args: 'Text', writes: true }] } },
       public: {
-        'append!': [
-          { args: ['Text'], re: [':*'], writes: true },
-          { args: [genericOf('List', ['Text'])], re: [':*'], writes: true },
+        'append!': ['=f',
+          { args: 'Text', re: ':*', writes: true },
+          { args: ['List', 'Text'], re: ':*', writes: true },
           {
-            args: [{ items: genericOf('List', ['Text']) }],
-            re: [':*'],
+            args: { items: ['List', 'Text'] },
+            re: ':*',
             writes: true,
           },
         ],
-        'prepend!': [
-          { args: ['Text'], re: [':*'], writes: true },
-          { args: [genericOf('List', ['Text'])], re: [':*'], writes: true },
+        'prepend!': ['=f',
+          { args: 'Text', re: ':*', writes: true },
+          { args: ['List', 'Text'], re: ':*', writes: true },
           {
-            args: [{ items: genericOf('List', ['Text']) }],
-            re: [':*'],
+            args: { items: ['List', 'Text'] },
+            re: ':*',
             writes: true,
           },
         ],
-        'replace_children!': [
-          { args: ['Text'], re: [':*'], writes: true },
-          { args: [genericOf('List', ['Text'])], re: [':*'], writes: true },
+        'replace_children!': ['=f',
+          { args: 'Text', re: ':*', writes: true },
+          { args: ['List', 'Text'], re: ':*', writes: true },
           {
-            args: [{ items: genericOf('List', ['Text']) }],
-            re: [':*'],
+            args: { items: ['List', 'Text'] },
+            re: ':*',
             writes: true,
           },
         ],
-        'insert_adjacent_text!': [{ args: [{ position: 'Text', text: 'Text' }], re: [':*'], writes: true }],
-        'insert_adjacent_html!': [{ args: [{ position: 'Text', html: 'Text' }], re: [':*'], writes: true }],
+        'insert_adjacent_text!': ['=f', { args: { position: 'Text', text: 'Text' }, re: ':*', writes: true }],
+        'insert_adjacent_html!': ['=f', { args: { position: 'Text', html: 'Text' }, re: ':*', writes: true }],
       },
     },
   },
   ':ParentElement': {
     extends: [':Element'],
     public: {
-      $new: [
+      $new: ['=f',
         {
-          args: [{ ...ELEMENT_ARGS, children: optionalOf(NODES) }],
-          re: [':ParentElement'],
+          args: { ...ELEMENT_ARGS, children: optionalOf(NODES) },
+          re: ['&', ':ParentElement'],
           writes: false,
         },
       ],
     },
     instance: {
-      ':inner_html': { public: { $set: [{ args: ['Text'], writes: true }] } },
-      ':text_content': { public: { $set: [{ args: ['Text'], writes: true }] } },
-      ':inner_text': { public: { $set: [{ args: ['Text'], writes: true }] } },
+      ':inner_html': { public: { $set: ['=f', { args: 'Text', writes: true }] } },
+      ':text_content': { public: { $set: ['=f', { args: 'Text', writes: true }] } },
+      ':inner_text': { public: { $set: ['=f', { args: 'Text', writes: true }] } },
       public: {
-        'append_child!': [
-          { args: [':Element'], re: [':*'], writes: true },
-          { args: [{ child: ':Element' }], re: [':*'], writes: true },
+        'append_child!': ['=f',
+          { args: ['&', ':Element'], re: ':*', writes: true },
+          { args: { child: ['&', ':Element'] }, re: ':*', writes: true },
         ],
-        'insert_before!': [
-          { args: [':Element', optionalOf(':Element')], re: [':*'], writes: true },
+        'insert_before!': ['=f',
+          { args: ['=', ['&', ':Element'], optionalOf(['&', ':Element'])], re: ':*', writes: true },
           {
-            args: [{ new_child: ':Element', ref_child: optionalOf(':Element') }],
-            re: [':*'],
+            args: { new_child: ['&', ':Element'], ref_child: optionalOf(['&', ':Element']) },
+            re: ':*',
             writes: true,
           },
         ],
-        'remove_child!': [
-          { args: [':Element'], re: [':*'], writes: true },
-          { args: [{ child: ':Element' }], re: [':*'], writes: true },
+        'remove_child!': ['=f',
+          { args: ['&', ':Element'], re: ':*', writes: true },
+          { args: { child: ['&', ':Element'] }, re: ':*', writes: true },
         ],
-        'replace_child!': [
-          { args: [':Element', ':Element'], re: [':*'], writes: true },
+        'replace_child!': ['=f',
+          { args: ['=', ['&', ':Element'], ['&', ':Element']], re: ':*', writes: true },
           {
-            args: [{ new_child: ':Element', old_child: ':Element' }],
-            re: [':*'],
+            args: { new_child: ['&', ':Element'], old_child: ['&', ':Element'] },
+            re: ':*',
             writes: true,
           },
         ],
-        'append!': [
-          { args: [':Element'], re: [':*'], writes: true },
-          { args: ['Text'], re: [':*'], writes: true },
-          { args: [genericOf('List', ['Anything'])], re: [':*'], writes: true },
+        'append!': ['=f',
+          { args: ['&', ':Element'], re: ':*', writes: true },
+          { args: 'Text', re: ':*', writes: true },
+          { args: ['List', 'Anything'], re: ':*', writes: true },
           {
-            args: [{ items: genericOf('List', ['Anything']) }],
-            re: [':*'],
+            args: { items: ['List', 'Anything'] },
+            re: ':*',
             writes: true,
           },
         ],
-        'prepend!': [
-          { args: [':Element'], re: [':*'], writes: true },
-          { args: ['Text'], re: [':*'], writes: true },
-          { args: [genericOf('List', ['Anything'])], re: [':*'], writes: true },
+        'prepend!': ['=f',
+          { args: ['&', ':Element'], re: ':*', writes: true },
+          { args: 'Text', re: ':*', writes: true },
+          { args: ['List', 'Anything'], re: ':*', writes: true },
           {
-            args: [{ items: genericOf('List', ['Anything']) }],
-            re: [':*'],
+            args: { items: ['List', 'Anything'] },
+            re: ':*',
             writes: true,
           },
         ],
-        'replace_children!': [
-          { args: [':Element'], re: [':*'], writes: true },
-          { args: ['Text'], re: [':*'], writes: true },
-          { args: [genericOf('List', ['Anything'])], re: [':*'], writes: true },
+        'replace_children!': ['=f',
+          { args: ['&', ':Element'], re: ':*', writes: true },
+          { args: 'Text', re: ':*', writes: true },
+          { args: ['List', 'Anything'], re: ':*', writes: true },
           {
-            args: [{ items: genericOf('List', ['Anything']) }],
-            re: [':*'],
+            args: { items: ['List', 'Anything'] },
+            re: ':*',
             writes: true,
           },
         ],
-        'insert_adjacent_element!': [
+        'insert_adjacent_element!': ['=f',
           {
-            args: [{ position: 'Text', element: ':Element' }],
-            re: [':*'],
+            args: { position: 'Text', element: ['&', ':Element'] },
+            re: ':*',
             writes: true,
           },
         ],
-        'insert_adjacent_text!': [{ args: [{ position: 'Text', text: 'Text' }], re: [':*'], writes: true }],
-        'insert_adjacent_html!': [{ args: [{ position: 'Text', html: 'Text' }], re: [':*'], writes: true }],
+        'insert_adjacent_text!': ['=f', { args: { position: 'Text', text: 'Text' }, re: ':*', writes: true }],
+        'insert_adjacent_html!': ['=f', { args: { position: 'Text', html: 'Text' }, re: ':*', writes: true }],
       },
     },
   },
   ':html': {
     extends: [':ParentElement'],
     public: {
-      $new: [
+      $new: ['=f',
         {
-          args: [{ ...ELEMENT_ARGS, children: optionalOf(NODES) }],
-          re: [':html'],
+          args: { ...ELEMENT_ARGS, children: optionalOf(NODES) },
+          re: ['&', ':html'],
           writes: false,
         },
       ],
@@ -852,10 +840,10 @@ export const domDocument = expandInheritance({
   ':head': {
     extends: [':ParentElement'],
     public: {
-      $new: [
+      $new: ['=f',
         {
-          args: [{ ...ELEMENT_ARGS, children: optionalOf(NODES) }],
-          re: [':head'],
+          args: { ...ELEMENT_ARGS, children: optionalOf(NODES) },
+          re: ['&', ':head'],
           writes: false,
         },
       ],
@@ -865,29 +853,27 @@ export const domDocument = expandInheritance({
   ':style': {
     extends: [':TextElement'],
     public: {
-      $new: [
+      $new: ['=f',
         {
-          args: [
-            {
+          args: {
               ...ELEMENT_ARGS,
               children: optionalOf('Text'),
               media: optionalOf('Text'),
             },
-          ],
-          re: [':style'],
+          re: ['&', ':style'],
           writes: false,
         },
       ],
     },
-    instance: { public: { media: [{ re: [unionOf(['Text', null])], writes: false }] } },
+    instance: { public: { media: ['=f', { re: unionOf(['Text', null]), writes: false }] } },
   },
   ':body': {
     extends: [':ParentElement'],
     public: {
-      $new: [
+      $new: ['=f',
         {
-          args: [{ ...ELEMENT_ARGS, children: optionalOf(NODES) }],
-          re: [':body'],
+          args: { ...ELEMENT_ARGS, children: optionalOf(NODES) },
+          re: ['&', ':body'],
           writes: false,
         },
       ],
@@ -897,10 +883,10 @@ export const domDocument = expandInheritance({
   ':header': {
     extends: [':ParentElement'],
     public: {
-      $new: [
+      $new: ['=f',
         {
-          args: [{ ...ELEMENT_ARGS, children: optionalOf(NODES) }],
-          re: [':header'],
+          args: { ...ELEMENT_ARGS, children: optionalOf(NODES) },
+          re: ['&', ':header'],
           writes: false,
         },
       ],
@@ -910,10 +896,10 @@ export const domDocument = expandInheritance({
   ':footer': {
     extends: [':ParentElement'],
     public: {
-      $new: [
+      $new: ['=f',
         {
-          args: [{ ...ELEMENT_ARGS, children: optionalOf(NODES) }],
-          re: [':footer'],
+          args: { ...ELEMENT_ARGS, children: optionalOf(NODES) },
+          re: ['&', ':footer'],
           writes: false,
         },
       ],
@@ -923,10 +909,10 @@ export const domDocument = expandInheritance({
   ':main': {
     extends: [':ParentElement'],
     public: {
-      $new: [
+      $new: ['=f',
         {
-          args: [{ ...ELEMENT_ARGS, children: optionalOf(NODES) }],
-          re: [':main'],
+          args: { ...ELEMENT_ARGS, children: optionalOf(NODES) },
+          re: ['&', ':main'],
           writes: false,
         },
       ],
@@ -936,10 +922,10 @@ export const domDocument = expandInheritance({
   ':nav': {
     extends: [':ParentElement'],
     public: {
-      $new: [
+      $new: ['=f',
         {
-          args: [{ ...ELEMENT_ARGS, children: optionalOf(NODES) }],
-          re: [':nav'],
+          args: { ...ELEMENT_ARGS, children: optionalOf(NODES) },
+          re: ['&', ':nav'],
           writes: false,
         },
       ],
@@ -949,10 +935,10 @@ export const domDocument = expandInheritance({
   ':section': {
     extends: [':ParentElement'],
     public: {
-      $new: [
+      $new: ['=f',
         {
-          args: [{ ...ELEMENT_ARGS, children: optionalOf(NODES) }],
-          re: [':section'],
+          args: { ...ELEMENT_ARGS, children: optionalOf(NODES) },
+          re: ['&', ':section'],
           writes: false,
         },
       ],
@@ -962,10 +948,10 @@ export const domDocument = expandInheritance({
   ':article': {
     extends: [':ParentElement'],
     public: {
-      $new: [
+      $new: ['=f',
         {
-          args: [{ ...ELEMENT_ARGS, children: optionalOf(NODES) }],
-          re: [':article'],
+          args: { ...ELEMENT_ARGS, children: optionalOf(NODES) },
+          re: ['&', ':article'],
           writes: false,
         },
       ],
@@ -975,10 +961,10 @@ export const domDocument = expandInheritance({
   ':aside': {
     extends: [':ParentElement'],
     public: {
-      $new: [
+      $new: ['=f',
         {
-          args: [{ ...ELEMENT_ARGS, children: optionalOf(NODES) }],
-          re: [':aside'],
+          args: { ...ELEMENT_ARGS, children: optionalOf(NODES) },
+          re: ['&', ':aside'],
           writes: false,
         },
       ],
@@ -988,10 +974,10 @@ export const domDocument = expandInheritance({
   ':h1': {
     extends: [':ParentElement'],
     public: {
-      $new: [
+      $new: ['=f',
         {
-          args: [{ ...ELEMENT_ARGS, children: optionalOf(NODES) }],
-          re: [':h1'],
+          args: { ...ELEMENT_ARGS, children: optionalOf(NODES) },
+          re: ['&', ':h1'],
           writes: false,
         },
       ],
@@ -1001,10 +987,10 @@ export const domDocument = expandInheritance({
   ':h2': {
     extends: [':ParentElement'],
     public: {
-      $new: [
+      $new: ['=f',
         {
-          args: [{ ...ELEMENT_ARGS, children: optionalOf(NODES) }],
-          re: [':h2'],
+          args: { ...ELEMENT_ARGS, children: optionalOf(NODES) },
+          re: ['&', ':h2'],
           writes: false,
         },
       ],
@@ -1014,10 +1000,10 @@ export const domDocument = expandInheritance({
   ':h3': {
     extends: [':ParentElement'],
     public: {
-      $new: [
+      $new: ['=f',
         {
-          args: [{ ...ELEMENT_ARGS, children: optionalOf(NODES) }],
-          re: [':h3'],
+          args: { ...ELEMENT_ARGS, children: optionalOf(NODES) },
+          re: ['&', ':h3'],
           writes: false,
         },
       ],
@@ -1027,10 +1013,10 @@ export const domDocument = expandInheritance({
   ':h4': {
     extends: [':ParentElement'],
     public: {
-      $new: [
+      $new: ['=f',
         {
-          args: [{ ...ELEMENT_ARGS, children: optionalOf(NODES) }],
-          re: [':h4'],
+          args: { ...ELEMENT_ARGS, children: optionalOf(NODES) },
+          re: ['&', ':h4'],
           writes: false,
         },
       ],
@@ -1040,10 +1026,10 @@ export const domDocument = expandInheritance({
   ':h5': {
     extends: [':ParentElement'],
     public: {
-      $new: [
+      $new: ['=f',
         {
-          args: [{ ...ELEMENT_ARGS, children: optionalOf(NODES) }],
-          re: [':h5'],
+          args: { ...ELEMENT_ARGS, children: optionalOf(NODES) },
+          re: ['&', ':h5'],
           writes: false,
         },
       ],
@@ -1053,10 +1039,10 @@ export const domDocument = expandInheritance({
   ':h6': {
     extends: [':ParentElement'],
     public: {
-      $new: [
+      $new: ['=f',
         {
-          args: [{ ...ELEMENT_ARGS, children: optionalOf(NODES) }],
-          re: [':h6'],
+          args: { ...ELEMENT_ARGS, children: optionalOf(NODES) },
+          re: ['&', ':h6'],
           writes: false,
         },
       ],
@@ -1066,10 +1052,10 @@ export const domDocument = expandInheritance({
   ':div': {
     extends: [':ParentElement'],
     public: {
-      $new: [
+      $new: ['=f',
         {
-          args: [{ ...ELEMENT_ARGS, children: optionalOf(NODES) }],
-          re: [':div'],
+          args: { ...ELEMENT_ARGS, children: optionalOf(NODES) },
+          re: ['&', ':div'],
           writes: false,
         },
       ],
@@ -1079,10 +1065,10 @@ export const domDocument = expandInheritance({
   ':p': {
     extends: [':ParentElement'],
     public: {
-      $new: [
+      $new: ['=f',
         {
-          args: [{ ...ELEMENT_ARGS, children: optionalOf(NODES) }],
-          re: [':p'],
+          args: { ...ELEMENT_ARGS, children: optionalOf(NODES) },
+          re: ['&', ':p'],
           writes: false,
         },
       ],
@@ -1092,10 +1078,10 @@ export const domDocument = expandInheritance({
   ':span': {
     extends: [':ParentElement'],
     public: {
-      $new: [
+      $new: ['=f',
         {
-          args: [{ ...ELEMENT_ARGS, children: optionalOf(NODES) }],
-          re: [':span'],
+          args: { ...ELEMENT_ARGS, children: optionalOf(NODES) },
+          re: ['&', ':span'],
           writes: false,
         },
       ],
@@ -1105,10 +1091,10 @@ export const domDocument = expandInheritance({
   ':pre': {
     extends: [':ParentElement'],
     public: {
-      $new: [
+      $new: ['=f',
         {
-          args: [{ ...ELEMENT_ARGS, children: optionalOf(NODES) }],
-          re: [':pre'],
+          args: { ...ELEMENT_ARGS, children: optionalOf(NODES) },
+          re: ['&', ':pre'],
           writes: false,
         },
       ],
@@ -1117,40 +1103,37 @@ export const domDocument = expandInheritance({
   },
   ':hr': {
     extends: [':Element'],
-    public: { $new: [{ args: [{ ...ELEMENT_ARGS }], re: [':hr'], writes: false }] },
+    public: { $new: ['=f', { args: { ...ELEMENT_ARGS }, re: ['&', ':hr'], writes: false }] },
     instance: {},
   },
   ':br': {
     extends: [':Element'],
-    public: { $new: [{ args: [{ ...ELEMENT_ARGS }], re: [':br'], writes: false }] },
+    public: { $new: ['=f', { args: { ...ELEMENT_ARGS }, re: ['&', ':br'], writes: false }] },
     instance: {},
   },
   ':blockquote': {
     extends: [':ParentElement'],
     public: {
-      $new: [
+      $new: ['=f',
         {
-          args: [
-            {
+          args: {
               ...ELEMENT_ARGS,
               children: optionalOf(NODES),
               cite: optionalOf('Text'),
             },
-          ],
-          re: [':blockquote'],
+          re: ['&', ':blockquote'],
           writes: false,
         },
       ],
     },
-    instance: { public: { cite: [{ re: [unionOf(['Text', null])], writes: false }] } },
+    instance: { public: { cite: ['=f', { re: unionOf(['Text', null]), writes: false }] } },
   },
   ':a': {
     extends: [':ParentElement'],
     public: {
-      $new: [
+      $new: ['=f',
         {
-          args: [
-            {
+          args: {
               ...ELEMENT_ARGS,
               children: optionalOf(NODES),
               href: optionalOf('Text'),
@@ -1162,32 +1145,31 @@ export const domDocument = expandInheritance({
               ping: optionalOf('Text'),
               referrerpolicy: optionalOf('Text'),
             },
-          ],
-          re: [':a'],
+          re: ['&', ':a'],
           writes: false,
         },
       ],
     },
     instance: {
       public: {
-        href: [{ re: [unionOf(['Text', null])], writes: false }],
-        target: [{ re: [unionOf(['Text', null])], writes: false }],
-        rel: [{ re: [unionOf(['Text', null])], writes: false }],
-        download: [{ re: [unionOf(['Text', null])], writes: false }],
-        type: [{ re: [unionOf(['Text', null])], writes: false }],
-        hreflang: [{ re: [unionOf(['Text', null])], writes: false }],
-        ping: [{ re: [unionOf(['Text', null])], writes: false }],
-        referrerpolicy: [{ re: [unionOf(['Text', null])], writes: false }],
+        href: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        target: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        rel: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        download: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        type: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        hreflang: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        ping: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        referrerpolicy: ['=f', { re: unionOf(['Text', null]), writes: false }],
       },
     },
   },
   ':em': {
     extends: [':ParentElement'],
     public: {
-      $new: [
+      $new: ['=f',
         {
-          args: [{ ...ELEMENT_ARGS, children: optionalOf(NODES) }],
-          re: [':em'],
+          args: { ...ELEMENT_ARGS, children: optionalOf(NODES) },
+          re: ['&', ':em'],
           writes: false,
         },
       ],
@@ -1197,10 +1179,10 @@ export const domDocument = expandInheritance({
   ':strong': {
     extends: [':ParentElement'],
     public: {
-      $new: [
+      $new: ['=f',
         {
-          args: [{ ...ELEMENT_ARGS, children: optionalOf(NODES) }],
-          re: [':strong'],
+          args: { ...ELEMENT_ARGS, children: optionalOf(NODES) },
+          re: ['&', ':strong'],
           writes: false,
         },
       ],
@@ -1210,10 +1192,10 @@ export const domDocument = expandInheritance({
   ':code': {
     extends: [':ParentElement'],
     public: {
-      $new: [
+      $new: ['=f',
         {
-          args: [{ ...ELEMENT_ARGS, children: optionalOf(NODES) }],
-          re: [':code'],
+          args: { ...ELEMENT_ARGS, children: optionalOf(NODES) },
+          re: ['&', ':code'],
           writes: false,
         },
       ],
@@ -1223,10 +1205,10 @@ export const domDocument = expandInheritance({
   ':mark': {
     extends: [':ParentElement'],
     public: {
-      $new: [
+      $new: ['=f',
         {
-          args: [{ ...ELEMENT_ARGS, children: optionalOf(NODES) }],
-          re: [':mark'],
+          args: { ...ELEMENT_ARGS, children: optionalOf(NODES) },
+          re: ['&', ':mark'],
           writes: false,
         },
       ],
@@ -1236,10 +1218,10 @@ export const domDocument = expandInheritance({
   ':small': {
     extends: [':ParentElement'],
     public: {
-      $new: [
+      $new: ['=f',
         {
-          args: [{ ...ELEMENT_ARGS, children: optionalOf(NODES) }],
-          re: [':small'],
+          args: { ...ELEMENT_ARGS, children: optionalOf(NODES) },
+          re: ['&', ':small'],
           writes: false,
         },
       ],
@@ -1249,10 +1231,10 @@ export const domDocument = expandInheritance({
   ':ul': {
     extends: [':ParentElement'],
     public: {
-      $new: [
+      $new: ['=f',
         {
-          args: [{ ...ELEMENT_ARGS, children: optionalOf(NODES) }],
-          re: [':ul'],
+          args: { ...ELEMENT_ARGS, children: optionalOf(NODES) },
+          re: ['&', ':ul'],
           writes: false,
         },
       ],
@@ -1262,56 +1244,52 @@ export const domDocument = expandInheritance({
   ':ol': {
     extends: [':ParentElement'],
     public: {
-      $new: [
+      $new: ['=f',
         {
-          args: [
-            {
+          args: {
               ...ELEMENT_ARGS,
               children: optionalOf(NODES),
               type: optionalOf('Text'),
               start: optionalOf('Integer'),
               reversed: optionalOf('Boolean'),
             },
-          ],
-          re: [':ol'],
+          re: ['&', ':ol'],
           writes: false,
         },
       ],
     },
     instance: {
       public: {
-        type: [{ re: [unionOf(['Text', null])], writes: false }],
-        start: [{ re: [unionOf(['Integer', null])], writes: false }],
-        reversed: [{ re: [unionOf(['Boolean', null])], writes: false }],
+        type: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        start: ['=f', { re: unionOf(['Integer', null]), writes: false }],
+        reversed: ['=f', { re: unionOf(['Boolean', null]), writes: false }],
       },
     },
   },
   ':li': {
     extends: [':ParentElement'],
     public: {
-      $new: [
+      $new: ['=f',
         {
-          args: [
-            {
+          args: {
               ...ELEMENT_ARGS,
               children: optionalOf(NODES),
               value: optionalOf('Integer'),
             },
-          ],
-          re: [':li'],
+          re: ['&', ':li'],
           writes: false,
         },
       ],
     },
-    instance: { public: { value: [{ re: [unionOf(['Integer', null])], writes: false }] } },
+    instance: { public: { value: ['=f', { re: unionOf(['Integer', null]), writes: false }] } },
   },
   ':dl': {
     extends: [':ParentElement'],
     public: {
-      $new: [
+      $new: ['=f',
         {
-          args: [{ ...ELEMENT_ARGS, children: optionalOf(NODES) }],
-          re: [':dl'],
+          args: { ...ELEMENT_ARGS, children: optionalOf(NODES) },
+          re: ['&', ':dl'],
           writes: false,
         },
       ],
@@ -1321,10 +1299,10 @@ export const domDocument = expandInheritance({
   ':dt': {
     extends: [':ParentElement'],
     public: {
-      $new: [
+      $new: ['=f',
         {
-          args: [{ ...ELEMENT_ARGS, children: optionalOf(NODES) }],
-          re: [':dt'],
+          args: { ...ELEMENT_ARGS, children: optionalOf(NODES) },
+          re: ['&', ':dt'],
           writes: false,
         },
       ],
@@ -1334,10 +1312,10 @@ export const domDocument = expandInheritance({
   ':dd': {
     extends: [':ParentElement'],
     public: {
-      $new: [
+      $new: ['=f',
         {
-          args: [{ ...ELEMENT_ARGS, children: optionalOf(NODES) }],
-          re: [':dd'],
+          args: { ...ELEMENT_ARGS, children: optionalOf(NODES) },
+          re: ['&', ':dd'],
           writes: false,
         },
       ],
@@ -1347,10 +1325,10 @@ export const domDocument = expandInheritance({
   ':table': {
     extends: [':ParentElement'],
     public: {
-      $new: [
+      $new: ['=f',
         {
-          args: [{ ...ELEMENT_ARGS, children: optionalOf(NODES) }],
-          re: [':table'],
+          args: { ...ELEMENT_ARGS, children: optionalOf(NODES) },
+          re: ['&', ':table'],
           writes: false,
         },
       ],
@@ -1360,10 +1338,10 @@ export const domDocument = expandInheritance({
   ':thead': {
     extends: [':ParentElement'],
     public: {
-      $new: [
+      $new: ['=f',
         {
-          args: [{ ...ELEMENT_ARGS, children: optionalOf(NODES) }],
-          re: [':thead'],
+          args: { ...ELEMENT_ARGS, children: optionalOf(NODES) },
+          re: ['&', ':thead'],
           writes: false,
         },
       ],
@@ -1373,10 +1351,10 @@ export const domDocument = expandInheritance({
   ':tbody': {
     extends: [':ParentElement'],
     public: {
-      $new: [
+      $new: ['=f',
         {
-          args: [{ ...ELEMENT_ARGS, children: optionalOf(NODES) }],
-          re: [':tbody'],
+          args: { ...ELEMENT_ARGS, children: optionalOf(NODES) },
+          re: ['&', ':tbody'],
           writes: false,
         },
       ],
@@ -1386,10 +1364,10 @@ export const domDocument = expandInheritance({
   ':tr': {
     extends: [':ParentElement'],
     public: {
-      $new: [
+      $new: ['=f',
         {
-          args: [{ ...ELEMENT_ARGS, children: optionalOf(NODES) }],
-          re: [':tr'],
+          args: { ...ELEMENT_ARGS, children: optionalOf(NODES) },
+          re: ['&', ':tr'],
           writes: false,
         },
       ],
@@ -1399,37 +1377,34 @@ export const domDocument = expandInheritance({
   ':td': {
     extends: [':ParentElement'],
     public: {
-      $new: [
+      $new: ['=f',
         {
-          args: [
-            {
+          args: {
               ...ELEMENT_ARGS,
               children: optionalOf(NODES),
               colspan: optionalOf('Integer'),
               rowspan: optionalOf('Integer'),
               headers: optionalOf('Text'),
             },
-          ],
-          re: [':td'],
+          re: ['&', ':td'],
           writes: false,
         },
       ],
     },
     instance: {
       public: {
-        colspan: [{ re: [unionOf(['Integer', null])], writes: false }],
-        rowspan: [{ re: [unionOf(['Integer', null])], writes: false }],
-        headers: [{ re: [unionOf(['Text', null])], writes: false }],
+        colspan: ['=f', { re: unionOf(['Integer', null]), writes: false }],
+        rowspan: ['=f', { re: unionOf(['Integer', null]), writes: false }],
+        headers: ['=f', { re: unionOf(['Text', null]), writes: false }],
       },
     },
   },
   ':th': {
     extends: [':ParentElement'],
     public: {
-      $new: [
+      $new: ['=f',
         {
-          args: [
-            {
+          args: {
               ...ELEMENT_ARGS,
               children: optionalOf(NODES),
               colspan: optionalOf('Integer'),
@@ -1438,29 +1413,28 @@ export const domDocument = expandInheritance({
               scope: optionalOf('Text'),
               abbr: optionalOf('Text'),
             },
-          ],
-          re: [':th'],
+          re: ['&', ':th'],
           writes: false,
         },
       ],
     },
     instance: {
       public: {
-        colspan: [{ re: [unionOf(['Integer', null])], writes: false }],
-        rowspan: [{ re: [unionOf(['Integer', null])], writes: false }],
-        headers: [{ re: [unionOf(['Text', null])], writes: false }],
-        scope: [{ re: [unionOf(['Text', null])], writes: false }],
-        abbr: [{ re: [unionOf(['Text', null])], writes: false }],
+        colspan: ['=f', { re: unionOf(['Integer', null]), writes: false }],
+        rowspan: ['=f', { re: unionOf(['Integer', null]), writes: false }],
+        headers: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        scope: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        abbr: ['=f', { re: unionOf(['Text', null]), writes: false }],
       },
     },
   },
   ':caption': {
     extends: [':ParentElement'],
     public: {
-      $new: [
+      $new: ['=f',
         {
-          args: [{ ...ELEMENT_ARGS, children: optionalOf(NODES) }],
-          re: [':caption'],
+          args: { ...ELEMENT_ARGS, children: optionalOf(NODES) },
+          re: ['&', ':caption'],
           writes: false,
         },
       ],
@@ -1470,10 +1444,9 @@ export const domDocument = expandInheritance({
   ':form': {
     extends: [':ParentElement'],
     public: {
-      $new: [
+      $new: ['=f',
         {
-          args: [
-            {
+          args: {
               ...ELEMENT_ARGS,
               children: optionalOf(NODES),
               action: optionalOf('Text'),
@@ -1484,31 +1457,29 @@ export const domDocument = expandInheritance({
               novalidate: optionalOf('Boolean'),
               name: optionalOf('Text'),
             },
-          ],
-          re: [':form'],
+          re: ['&', ':form'],
           writes: false,
         },
       ],
     },
     instance: {
       public: {
-        action: [{ re: [unionOf(['Text', null])], writes: false }],
-        method: [{ re: [unionOf(['Text', null])], writes: false }],
-        target: [{ re: [unionOf(['Text', null])], writes: false }],
-        enctype: [{ re: [unionOf(['Text', null])], writes: false }],
-        autocomplete: [{ re: [unionOf(['Text', null])], writes: false }],
-        novalidate: [{ re: [unionOf(['Boolean', null])], writes: false }],
-        name: [{ re: [unionOf(['Text', null])], writes: false }],
+        action: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        method: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        target: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        enctype: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        autocomplete: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        novalidate: ['=f', { re: unionOf(['Boolean', null]), writes: false }],
+        name: ['=f', { re: unionOf(['Text', null]), writes: false }],
       },
     },
   },
   ':input': {
     extends: [':Element'],
     public: {
-      $new: [
+      $new: ['=f',
         {
-          args: [
-            {
+          args: {
               ...ELEMENT_ARGS,
               type: optionalOf('Text'),
               name: optionalOf('Text'),
@@ -1535,48 +1506,46 @@ export const domDocument = expandInheritance({
               width: optionalOf(unionOf(['Integer', 'Text'])),
               size: optionalOf('Integer'),
             },
-          ],
-          re: [':input'],
+          re: ['&', ':input'],
           writes: false,
         },
       ],
     },
     instance: {
       public: {
-        type: [{ re: [unionOf(['Text', null])], writes: false }],
-        name: [{ re: [unionOf(['Text', null])], writes: false }],
-        value: [{ re: [unionOf(['Text', null])], writes: false }],
-        placeholder: [{ re: [unionOf(['Text', null])], writes: false }],
-        required: [{ re: [unionOf(['Boolean', null])], writes: false }],
-        disabled: [{ re: [unionOf(['Boolean', null])], writes: false }],
-        readonly: [{ re: [unionOf(['Boolean', null])], writes: false }],
-        min: [{ re: [unionOf(['Text', null])], writes: false }],
-        max: [{ re: [unionOf(['Text', null])], writes: false }],
-        step: [{ re: [unionOf(['Text', null])], writes: false }],
-        minlength: [{ re: [unionOf(['Integer', null])], writes: false }],
-        maxlength: [{ re: [unionOf(['Integer', null])], writes: false }],
-        pattern: [{ re: [unionOf(['Text', null])], writes: false }],
-        accept: [{ re: [unionOf(['Text', null])], writes: false }],
-        multiple: [{ re: [unionOf(['Boolean', null])], writes: false }],
-        checked: [{ re: [unionOf(['Boolean', null])], writes: false }],
-        autocomplete: [{ re: [unionOf(['Text', null])], writes: false }],
-        list: [{ re: [unionOf(['Text', null])], writes: false }],
-        src: [{ re: [unionOf(['Text', null])], writes: false }],
-        alt: [{ re: [unionOf(['Text', null])], writes: false }],
-        form: [{ re: [unionOf(['Text', null])], writes: false }],
-        height: [{ re: [unionOf(['Text', null])], writes: false }],
-        width: [{ re: [unionOf(['Text', null])], writes: false }],
-        size: [{ re: [unionOf(['Integer', null])], writes: false }],
+        type: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        name: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        value: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        placeholder: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        required: ['=f', { re: unionOf(['Boolean', null]), writes: false }],
+        disabled: ['=f', { re: unionOf(['Boolean', null]), writes: false }],
+        readonly: ['=f', { re: unionOf(['Boolean', null]), writes: false }],
+        min: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        max: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        step: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        minlength: ['=f', { re: unionOf(['Integer', null]), writes: false }],
+        maxlength: ['=f', { re: unionOf(['Integer', null]), writes: false }],
+        pattern: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        accept: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        multiple: ['=f', { re: unionOf(['Boolean', null]), writes: false }],
+        checked: ['=f', { re: unionOf(['Boolean', null]), writes: false }],
+        autocomplete: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        list: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        src: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        alt: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        form: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        height: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        width: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        size: ['=f', { re: unionOf(['Integer', null]), writes: false }],
       },
     },
   },
   ':button': {
     extends: [':ParentElement'],
     public: {
-      $new: [
+      $new: ['=f',
         {
-          args: [
-            {
+          args: {
               ...ELEMENT_ARGS,
               children: optionalOf(NODES),
               type: optionalOf('Text'),
@@ -1589,33 +1558,31 @@ export const domDocument = expandInheritance({
               formnovalidate: optionalOf('Boolean'),
               formtarget: optionalOf('Text'),
             },
-          ],
-          re: [':button'],
+          re: ['&', ':button'],
           writes: false,
         },
       ],
     },
     instance: {
       public: {
-        type: [{ re: [unionOf(['Text', null])], writes: false }],
-        name: [{ re: [unionOf(['Text', null])], writes: false }],
-        value: [{ re: [unionOf(['Text', null])], writes: false }],
-        disabled: [{ re: [unionOf(['Boolean', null])], writes: false }],
-        form: [{ re: [unionOf(['Text', null])], writes: false }],
-        formaction: [{ re: [unionOf(['Text', null])], writes: false }],
-        formmethod: [{ re: [unionOf(['Text', null])], writes: false }],
-        formnovalidate: [{ re: [unionOf(['Boolean', null])], writes: false }],
-        formtarget: [{ re: [unionOf(['Text', null])], writes: false }],
+        type: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        name: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        value: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        disabled: ['=f', { re: unionOf(['Boolean', null]), writes: false }],
+        form: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        formaction: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        formmethod: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        formnovalidate: ['=f', { re: unionOf(['Boolean', null]), writes: false }],
+        formtarget: ['=f', { re: unionOf(['Text', null]), writes: false }],
       },
     },
   },
   ':select': {
     extends: [':ParentElement'],
     public: {
-      $new: [
+      $new: ['=f',
         {
-          args: [
-            {
+          args: {
               ...ELEMENT_ARGS,
               children: optionalOf(NODES),
               name: optionalOf('Text'),
@@ -1626,31 +1593,29 @@ export const domDocument = expandInheritance({
               autocomplete: optionalOf('Text'),
               form: optionalOf('Text'),
             },
-          ],
-          re: [':select'],
+          re: ['&', ':select'],
           writes: false,
         },
       ],
     },
     instance: {
       public: {
-        name: [{ re: [unionOf(['Text', null])], writes: false }],
-        multiple: [{ re: [unionOf(['Boolean', null])], writes: false }],
-        required: [{ re: [unionOf(['Boolean', null])], writes: false }],
-        disabled: [{ re: [unionOf(['Boolean', null])], writes: false }],
-        size: [{ re: [unionOf(['Integer', null])], writes: false }],
-        autocomplete: [{ re: [unionOf(['Text', null])], writes: false }],
-        form: [{ re: [unionOf(['Text', null])], writes: false }],
+        name: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        multiple: ['=f', { re: unionOf(['Boolean', null]), writes: false }],
+        required: ['=f', { re: unionOf(['Boolean', null]), writes: false }],
+        disabled: ['=f', { re: unionOf(['Boolean', null]), writes: false }],
+        size: ['=f', { re: unionOf(['Integer', null]), writes: false }],
+        autocomplete: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        form: ['=f', { re: unionOf(['Text', null]), writes: false }],
       },
     },
   },
   ':option': {
     extends: [':ParentElement'],
     public: {
-      $new: [
+      $new: ['=f',
         {
-          args: [
-            {
+          args: {
               ...ELEMENT_ARGS,
               children: optionalOf(NODES),
               value: optionalOf(unionOf(['Text', 'Integer', 'Decimal'])),
@@ -1658,28 +1623,26 @@ export const domDocument = expandInheritance({
               disabled: optionalOf('Boolean'),
               label: optionalOf('Text'),
             },
-          ],
-          re: [':option'],
+          re: ['&', ':option'],
           writes: false,
         },
       ],
     },
     instance: {
       public: {
-        value: [{ re: [unionOf(['Text', null])], writes: false }],
-        selected: [{ re: [unionOf(['Boolean', null])], writes: false }],
-        disabled: [{ re: [unionOf(['Boolean', null])], writes: false }],
-        label: [{ re: [unionOf(['Text', null])], writes: false }],
+        value: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        selected: ['=f', { re: unionOf(['Boolean', null]), writes: false }],
+        disabled: ['=f', { re: unionOf(['Boolean', null]), writes: false }],
+        label: ['=f', { re: unionOf(['Text', null]), writes: false }],
       },
     },
   },
   ':textarea': {
     extends: [':TextElement'],
     public: {
-      $new: [
+      $new: ['=f',
         {
-          args: [
-            {
+          args: {
               ...ELEMENT_ARGS,
               children: optionalOf('Text'),
               name: optionalOf('Text'),
@@ -1695,61 +1658,57 @@ export const domDocument = expandInheritance({
               autocomplete: optionalOf('Text'),
               form: optionalOf('Text'),
             },
-          ],
-          re: [':textarea'],
+          re: ['&', ':textarea'],
           writes: false,
         },
       ],
     },
     instance: {
       public: {
-        name: [{ re: [unionOf(['Text', null])], writes: false }],
-        rows: [{ re: [unionOf(['Integer', null])], writes: false }],
-        cols: [{ re: [unionOf(['Integer', null])], writes: false }],
-        placeholder: [{ re: [unionOf(['Text', null])], writes: false }],
-        required: [{ re: [unionOf(['Boolean', null])], writes: false }],
-        disabled: [{ re: [unionOf(['Boolean', null])], writes: false }],
-        readonly: [{ re: [unionOf(['Boolean', null])], writes: false }],
-        minlength: [{ re: [unionOf(['Integer', null])], writes: false }],
-        maxlength: [{ re: [unionOf(['Integer', null])], writes: false }],
-        wrap: [{ re: [unionOf(['Text', null])], writes: false }],
-        autocomplete: [{ re: [unionOf(['Text', null])], writes: false }],
-        form: [{ re: [unionOf(['Text', null])], writes: false }],
+        name: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        rows: ['=f', { re: unionOf(['Integer', null]), writes: false }],
+        cols: ['=f', { re: unionOf(['Integer', null]), writes: false }],
+        placeholder: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        required: ['=f', { re: unionOf(['Boolean', null]), writes: false }],
+        disabled: ['=f', { re: unionOf(['Boolean', null]), writes: false }],
+        readonly: ['=f', { re: unionOf(['Boolean', null]), writes: false }],
+        minlength: ['=f', { re: unionOf(['Integer', null]), writes: false }],
+        maxlength: ['=f', { re: unionOf(['Integer', null]), writes: false }],
+        wrap: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        autocomplete: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        form: ['=f', { re: unionOf(['Text', null]), writes: false }],
       },
     },
   },
   ':label': {
     extends: [':ParentElement'],
     public: {
-      $new: [
+      $new: ['=f',
         {
-          args: [
-            {
+          args: {
               ...ELEMENT_ARGS,
               children: optionalOf(NODES),
               for: optionalOf('Text'),
               form: optionalOf('Text'),
             },
-          ],
-          re: [':label'],
+          re: ['&', ':label'],
           writes: false,
         },
       ],
     },
     instance: {
       public: {
-        for: [{ re: [unionOf(['Text', null])], writes: false }],
-        form: [{ re: [unionOf(['Text', null])], writes: false }],
+        for: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        form: ['=f', { re: unionOf(['Text', null]), writes: false }],
       },
     },
   },
   ':img': {
     extends: [':Element'],
     public: {
-      $new: [
+      $new: ['=f',
         {
-          args: [
-            {
+          args: {
               ...ELEMENT_ARGS,
               src: optionalOf('Text'),
               srcset: optionalOf('Text'),
@@ -1765,62 +1724,58 @@ export const domDocument = expandInheritance({
               usemap: optionalOf('Text'),
               ismap: optionalOf('Boolean'),
             },
-          ],
-          re: [':img'],
+          re: ['&', ':img'],
           writes: false,
         },
       ],
     },
     instance: {
       public: {
-        src: [{ re: [unionOf(['Text', null])], writes: false }],
-        srcset: [{ re: [unionOf(['Text', null])], writes: false }],
-        alt: [{ re: [unionOf(['Text', null])], writes: false }],
-        width: [{ re: [unionOf(['Text', null])], writes: false }],
-        height: [{ re: [unionOf(['Text', null])], writes: false }],
-        sizes: [{ re: [unionOf(['Text', null])], writes: false }],
-        loading: [{ re: [unionOf(['Text', null])], writes: false }],
-        decoding: [{ re: [unionOf(['Text', null])], writes: false }],
-        fetchpriority: [{ re: [unionOf(['Text', null])], writes: false }],
-        crossorigin: [{ re: [unionOf(['Text', null])], writes: false }],
-        referrerpolicy: [{ re: [unionOf(['Text', null])], writes: false }],
-        usemap: [{ re: [unionOf(['Text', null])], writes: false }],
-        ismap: [{ re: [unionOf(['Boolean', null])], writes: false }],
+        src: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        srcset: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        alt: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        width: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        height: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        sizes: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        loading: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        decoding: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        fetchpriority: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        crossorigin: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        referrerpolicy: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        usemap: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        ismap: ['=f', { re: unionOf(['Boolean', null]), writes: false }],
       },
     },
   },
   ':canvas': {
     extends: [':ParentElement'],
     public: {
-      $new: [
+      $new: ['=f',
         {
-          args: [
-            {
+          args: {
               ...ELEMENT_ARGS,
               children: optionalOf(NODES),
               width: optionalOf(unionOf(['Integer', 'Text'])),
               height: optionalOf(unionOf(['Integer', 'Text'])),
             },
-          ],
-          re: [':canvas'],
+          re: ['&', ':canvas'],
           writes: false,
         },
       ],
     },
     instance: {
       public: {
-        width: [{ re: [unionOf(['Text', null])], writes: false }],
-        height: [{ re: [unionOf(['Text', null])], writes: false }],
+        width: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        height: ['=f', { re: unionOf(['Text', null]), writes: false }],
       },
     },
   },
   ':iframe': {
     extends: [':ParentElement'],
     public: {
-      $new: [
+      $new: ['=f',
         {
-          args: [
-            {
+          args: {
               ...ELEMENT_ARGS,
               children: optionalOf(NODES),
               src: optionalOf('Text'),
@@ -1834,34 +1789,33 @@ export const domDocument = expandInheritance({
               width: optionalOf(unionOf(['Integer', 'Text'])),
               height: optionalOf(unionOf(['Integer', 'Text'])),
             },
-          ],
-          re: [':iframe'],
+          re: ['&', ':iframe'],
           writes: false,
         },
       ],
     },
     instance: {
       public: {
-        src: [{ re: [unionOf(['Text', null])], writes: false }],
-        srcdoc: [{ re: [unionOf(['Text', null])], writes: false }],
-        name: [{ re: [unionOf(['Text', null])], writes: false }],
-        sandbox: [{ re: [unionOf(['Text', null])], writes: false }],
-        allow: [{ re: [unionOf(['Text', null])], writes: false }],
-        allowfullscreen: [{ re: [unionOf(['Boolean', null])], writes: false }],
-        loading: [{ re: [unionOf(['Text', null])], writes: false }],
-        referrerpolicy: [{ re: [unionOf(['Text', null])], writes: false }],
-        width: [{ re: [unionOf(['Text', null])], writes: false }],
-        height: [{ re: [unionOf(['Text', null])], writes: false }],
+        src: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        srcdoc: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        name: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        sandbox: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        allow: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        allowfullscreen: ['=f', { re: unionOf(['Boolean', null]), writes: false }],
+        loading: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        referrerpolicy: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        width: ['=f', { re: unionOf(['Text', null]), writes: false }],
+        height: ['=f', { re: unionOf(['Text', null]), writes: false }],
       },
     },
   },
   ':figure': {
     extends: [':ParentElement'],
     public: {
-      $new: [
+      $new: ['=f',
         {
-          args: [{ ...ELEMENT_ARGS, children: optionalOf(NODES) }],
-          re: [':figure'],
+          args: { ...ELEMENT_ARGS, children: optionalOf(NODES) },
+          re: ['&', ':figure'],
           writes: false,
         },
       ],
@@ -1871,10 +1825,10 @@ export const domDocument = expandInheritance({
   ':figcaption': {
     extends: [':ParentElement'],
     public: {
-      $new: [
+      $new: ['=f',
         {
-          args: [{ ...ELEMENT_ARGS, children: optionalOf(NODES) }],
-          re: [':figcaption'],
+          args: { ...ELEMENT_ARGS, children: optionalOf(NODES) },
+          re: ['&', ':figcaption'],
           writes: false,
         },
       ],
@@ -1884,35 +1838,33 @@ export const domDocument = expandInheritance({
   ':details': {
     extends: [':ParentElement'],
     public: {
-      $new: [
+      $new: ['=f',
         {
-          args: [
-            {
+          args: {
               ...ELEMENT_ARGS,
               children: optionalOf(NODES),
               open: optionalOf('Boolean'),
               name: optionalOf('Text'),
             },
-          ],
-          re: [':details'],
+          re: ['&', ':details'],
           writes: false,
         },
       ],
     },
     instance: {
       public: {
-        open: [{ re: [unionOf(['Boolean', null])], writes: false }],
-        name: [{ re: [unionOf(['Text', null])], writes: false }],
+        open: ['=f', { re: unionOf(['Boolean', null]), writes: false }],
+        name: ['=f', { re: unionOf(['Text', null]), writes: false }],
       },
     },
   },
   ':summary': {
     extends: [':ParentElement'],
     public: {
-      $new: [
+      $new: ['=f',
         {
-          args: [{ ...ELEMENT_ARGS, children: optionalOf(NODES) }],
-          re: [':summary'],
+          args: { ...ELEMENT_ARGS, children: optionalOf(NODES) },
+          re: ['&', ':summary'],
           writes: false,
         },
       ],
@@ -1922,20 +1874,18 @@ export const domDocument = expandInheritance({
   ':dialog': {
     extends: [':ParentElement'],
     public: {
-      $new: [
+      $new: ['=f',
         {
-          args: [
-            {
+          args: {
               ...ELEMENT_ARGS,
               children: optionalOf(NODES),
               open: optionalOf('Boolean'),
             },
-          ],
-          re: [':dialog'],
+          re: ['&', ':dialog'],
           writes: false,
         },
       ],
     },
-    instance: { public: { open: [{ re: [unionOf(['Boolean', null])], writes: false }] } },
+    instance: { public: { open: ['=f', { re: unionOf(['Boolean', null]), writes: false }] } },
   },
 });

@@ -3,7 +3,7 @@
 // nested element the host's class it was made as. `children` is typed per position, one
 // type per child (notes/untyped-messages-are-suspect-2026-11-27.md):
 //
-//   { children: ['Text', ['%f', { re: ['Text'], writes: false }], 'HTML:span'], class: 'Text' }
+//   { children: ['Text', ['=f', { re: ['Text'], writes: false }], 'HTML:span'], class: 'Text' }
 //
 // The runs here are the ones each target's codegen builds its children from.
 

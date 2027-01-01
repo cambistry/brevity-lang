@@ -267,13 +267,13 @@ describe('as clauses', () => {
       { input: { id: '4', op: 'returnedDirect', fr: 'c' } },
       { output: { id: '4', re: 'one', ty: 'Text', to: 'c' } },
       { input: { id: '5', op: 'returnedInMap', fr: 'c' } },
-      { output: { id: '5', re: 'one', ty: ['%t', 'List', 'Text'], to: 'c' } },
+      { output: { id: '5', re: 'one', ty: ['=t', 'List', 'Text'], to: 'c' } },
       { input: { id: '6', op: 'ownTypeInMap', fr: 'c' } },
-      { output: { id: '6', re: 'one', ty: ['%t', 'List', 'Text'], to: 'c' } },
+      { output: { id: '6', re: 'one', ty: ['=t', 'List', 'Text'], to: 'c' } },
       { input: { id: '7', op: 'returnedInFilter', fr: 'c' } },
-      { output: { id: '7', re: [1, 2], ty: ['%t', 'List', ['Integer', 'Integer']], to: 'c' } },
+      { output: { id: '7', re: [1, 2], ty: ['=t', 'List', ['Integer', 'Integer']], to: 'c' } },
       { input: { id: '8', op: 'returnedInClassMap', fr: 'c' } },
-      { output: { id: '8', re: 'one', ty: ['%t', 'List', 'Text'], to: 'c' } },
+      { output: { id: '8', re: 'one', ty: ['=t', 'List', 'Text'], to: 'c' } },
     );
   });
 
@@ -284,7 +284,7 @@ describe('as clauses', () => {
       { input: { id: '2', op: 'valueNamed', fr: 'c' } },
       { output: { id: '2', re: { t: 'one' }, ty: { t: 'Text' }, to: 'c' } },
       { input: { id: '3', op: 'valueInMap', fr: 'c' } },
-      { output: { id: '3', re: 'one', ty: ['%t', 'List', 'Text'], to: 'c' } },
+      { output: { id: '3', re: 'one', ty: ['=t', 'List', 'Text'], to: 'c' } },
     );
   });
 

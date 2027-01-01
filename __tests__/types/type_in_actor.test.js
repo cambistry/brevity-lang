@@ -153,17 +153,17 @@ describe('types of one name in different actors', () => {
 // One script for the two describes of other files' types.
 const remotes = [
   { path: './svc', service: {
-    public: { origin: [{ re: [':Point'], writes: false }] },
-    types: { ':Point': ['Integer', 'Integer'] },
+    public: { origin: ['=f', { re: ':Point', writes: false }] },
+    types: { ':Point': ['=', 'Integer', 'Integer'] },
     ':W': {
-      public: { $new: [{ re: [':W'], writes: false }] },
-      types: { ':X': ['Integer'] },
-      instance: { public: { get: [{ re: [':W:X'], writes: false }] } },
+      public: { $new: ['=f', { re: ['&', ':W'], writes: false }] },
+      types: { ':X': 'Integer' },
+      instance: { public: { get: ['=f', { re: ':W:X', writes: false }] } },
     },
   } },
   { path: './geo', service: {
-    public: { origin: [{ re: [':Point'], writes: false }] },
-    types: { ':Point': ['Integer', 'Integer', 'Integer'] },
+    public: { origin: ['=f', { re: ':Point', writes: false }] },
+    types: { ':Point': ['=', 'Integer', 'Integer', 'Integer'] },
   } },
 ];
 const services = String.raw`

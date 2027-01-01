@@ -123,7 +123,7 @@ describe('arithmetic on untyped call results', () => {
     it('as an arg', async () => {
       await expectBehavior(script,
         { input: { id: '1', op: 'arg', fr: 'c' } },
-        { output: { id: '1', re: [20, [1, 10], 10], ty: ['Integer', ['%t', 'List', ['Integer', 'Integer']], 'Integer'], to: 'c' } },
+        { output: { id: '1', re: [20, [1, 10], 10], ty: ['Integer', ['=t', 'List', ['Integer', 'Integer']], 'Integer'], to: 'c' } },
       );
     });
 

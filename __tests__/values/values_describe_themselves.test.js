@@ -173,26 +173,26 @@ describe('a value through `Anything` keeps its kind', () => {
       { input: { id: '2', op: 'blob', fr: 'c' } },
       { output: { id: '2', re: 'aGVs', ty: 'Blob', to: 'c' } },
       { input: { id: '3', op: 'fn', fr: 'c' } },
-      { output: { id: '3', re: '#<:~g>', ty: ['%f', { args: ['Integer'], re: ['Integer'], writes: false }], to: 'c' } },
+      { output: { id: '3', re: '#<:~g>', ty: ['=f', { args: 'Integer', re: 'Integer', writes: false }], to: 'c' } },
     );
   });
 
   it('a function value written there: to a positional, a named, an instance\'s, from a class to the file\'s; called back', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'lam', fr: 'c' } },
-      { output: { id: '1', re: '#<:lam:@0>', ty: ['%f', { args: ['Integer'], re: ['Integer'], writes: false }], to: 'c' } },
+      { output: { id: '1', re: '#<:lam:@0>', ty: ['=f', { args: 'Integer', re: 'Integer', writes: false }], to: 'c' } },
       { input: { id: '2', op: 'lamN', fr: 'c' } },
-      { output: { id: '2', re: '#<:lamN:@0>', ty: ['%f', { args: ['Text'], re: ['Text'], writes: false }], to: 'c' } },
+      { output: { id: '2', re: '#<:lamN:@0>', ty: ['=f', { args: 'Text', re: 'Text', writes: false }], to: 'c' } },
       { input: { id: '3', op: 'kLam', fr: 'c' } },
-      { output: { id: '3', re: '#<:kLam:@0>', ty: ['%f', { args: ['Integer'], re: ['Integer'], writes: false }], to: 'c' } },
+      { output: { id: '3', re: '#<:kLam:@0>', ty: ['=f', { args: 'Integer', re: 'Integer', writes: false }], to: 'c' } },
       { input: { id: '4', op: 'kNamedLam', fr: 'c' } },
-      { output: { id: '4', re: '#<:kNamedLam:@0>', ty: ['%f', { args: ['Integer'], re: ['Integer'], writes: false }], to: 'c' } },
+      { output: { id: '4', re: '#<:kNamedLam:@0>', ty: ['=f', { args: 'Integer', re: 'Integer', writes: false }], to: 'c' } },
       { input: { id: '5', op: { capCall: 5 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '5', re: 7, ty: 'Integer', to: 'c' } },
       { input: { id: '6', op: 'outLam', fr: 'c' } },
-      { output: { id: '6', re: '#<:~Out:1:lam:@0>', ty: ['%f', { args: ['Integer'], re: ['Integer'], writes: false }], to: 'c' } },
+      { output: { id: '6', re: '#<:~Out:1:lam:@0>', ty: ['=f', { args: 'Integer', re: 'Integer', writes: false }], to: 'c' } },
       { input: { id: '7', op: 'outLamN', fr: 'c' } },
-      { output: { id: '7', re: '#<:~Out:2:lamN:@0>', ty: ['%f', { args: ['Text'], re: ['Text'], writes: false }], to: 'c' } },
+      { output: { id: '7', re: '#<:~Out:2:lamN:@0>', ty: ['=f', { args: 'Text', re: 'Text', writes: false }], to: 'c' } },
       { input: { id: '8', op: { outBlob: 'aGk=' }, ty: 'Blob', fr: 'c' } },
       { output: { id: '8', re: 'aGk=', ty: 'Blob', to: 'c' } },
     );
@@ -201,19 +201,19 @@ describe('a value through `Anything` keeps its kind', () => {
   it("a function given to an inherited function, its own or a lambda, a level up or two; a local's reference, called back", async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'sub', fr: 'c' } },
-      { output: { id: '1', re: '#<:~g>', ty: ['%f', { args: ['Integer'], re: ['Integer'], writes: false }], to: 'c' } },
+      { output: { id: '1', re: '#<:~g>', ty: ['=f', { args: 'Integer', re: 'Integer', writes: false }], to: 'c' } },
       { input: { id: '2', op: 'subK', fr: 'c' } },
-      { output: { id: '2', re: '#<:~g>', ty: ['%f', { args: ['Integer'], re: ['Integer'], writes: false }], to: 'c' } },
+      { output: { id: '2', re: '#<:~g>', ty: ['=f', { args: 'Integer', re: 'Integer', writes: false }], to: 'c' } },
       { input: { id: '3', op: 'sub2', fr: 'c' } },
-      { output: { id: '3', re: '#<:~g>', ty: ['%f', { args: ['Integer'], re: ['Integer'], writes: false }], to: 'c' } },
+      { output: { id: '3', re: '#<:~g>', ty: ['=f', { args: 'Integer', re: 'Integer', writes: false }], to: 'c' } },
       { input: { id: '4', op: 'subLam', fr: 'c' } },
-      { output: { id: '4', re: '#<:subLam:@0>', ty: ['%f', { args: ['Integer'], re: ['Integer'], writes: false }], to: 'c' } },
+      { output: { id: '4', re: '#<:subLam:@0>', ty: ['=f', { args: 'Integer', re: 'Integer', writes: false }], to: 'c' } },
       { input: { id: '5', op: 'subIn', fr: 'c' } },
-      { output: { id: '5', re: '#<:~Sub3:4:~dbl>', ty: ['%f', { args: ['Integer'], re: ['Integer'], writes: false }], to: 'c' } },
+      { output: { id: '5', re: '#<:~Sub3:4:~dbl>', ty: ['=f', { args: 'Integer', re: 'Integer', writes: false }], to: 'c' } },
       { input: { id: '6', op: 'subInLam', fr: 'c' } },
-      { output: { id: '6', re: '#<:~Sub3:5:innerLam:@0>', ty: ['%f', { args: ['Integer'], re: ['Integer'], writes: false }], to: 'c' } },
+      { output: { id: '6', re: '#<:~Sub3:5:innerLam:@0>', ty: ['=f', { args: 'Integer', re: 'Integer', writes: false }], to: 'c' } },
       { input: { id: '7', op: 'localRef', fr: 'c' } },
-      { output: { id: '7', re: '#<:localRef:f>', ty: ['%f', { args: ['Integer'], re: ['Integer'], writes: false }], to: 'c' } },
+      { output: { id: '7', re: '#<:localRef:f>', ty: ['=f', { args: 'Integer', re: 'Integer', writes: false }], to: 'c' } },
       { input: { id: '8', op: 'localCall', fr: 'c' } },
       { output: { id: '8', re: 5, ty: 'Integer', to: 'c' } },
     );
@@ -222,7 +222,7 @@ describe('a value through `Anything` keeps its kind', () => {
   it("a function param's reference given on: an own function's, and a lambda's, called back", async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'viaParam', fr: 'c' } },
-      { output: { id: '1', re: '#<:~g>', ty: ['%f', { args: ['Integer'], re: ['Integer'], writes: false }], to: 'c' } },
+      { output: { id: '1', re: '#<:~g>', ty: ['=f', { args: 'Integer', re: 'Integer', writes: false }], to: 'c' } },
       { input: { id: '2', op: 'callParam', fr: 'c' } },
       { output: { id: '2', re: 5, ty: 'Integer', to: 'c' } },
     );
@@ -240,7 +240,7 @@ describe('a value through `Anything` keeps its kind', () => {
   it('an actor held by its address in a typed slot: in a List, equal by its address', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: { held: '#<abc>' }, ty: '*', fr: 'c' } },
-      { output: { id: '1', re: ['#<abc>', '#<abc>'], ty: ['%t', 'List', ['*', '*']], to: 'c' } },
+      { output: { id: '1', re: ['#<abc>', '#<abc>'], ty: ['=t', 'List', ['*', '*']], to: 'c' } },
       { input: { id: '2', op: { sameActor: ['#<abc>', '#<abc>'] }, ty: ['*', '*'], fr: 'c' } },
       { output: { id: '2', re: true, ty: 'Boolean', to: 'c' } },
       { input: { id: '3', op: { sameActor: ['#<abc>', '#<x>'] }, ty: ['*', '*'], fr: 'c' } },
@@ -273,16 +273,16 @@ describe('a value through `Anything` keeps its kind', () => {
   it("a function value given to an instance's Anything param: launched, called, bound; replied back", async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'dFn', fr: 'c' } },
-      { output: { id: '1', re: '#<:~g>', ty: ['%f', { args: ['Integer'], re: ['Integer'], writes: false }], to: 'c' } },
+      { output: { id: '1', re: '#<:~g>', ty: ['=f', { args: 'Integer', re: 'Integer', writes: false }], to: 'c' } },
       { input: { id: '3', op: 'kFn', fr: 'c' } },
-      { output: { id: '3', re: '#<:~g>', ty: ['%f', { args: ['Integer'], re: ['Integer'], writes: false }], to: 'c' } },
+      { output: { id: '3', re: '#<:~g>', ty: ['=f', { args: 'Integer', re: 'Integer', writes: false }], to: 'c' } },
     );
   });
 
   it("a named arg to an instance's Anything param: a function value", async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'kNamedFn', fr: 'c' } },
-      { output: { id: '1', re: '#<:~g>', ty: ['%f', { args: ['Integer'], re: ['Integer'], writes: false }], to: 'c' } },
+      { output: { id: '1', re: '#<:~g>', ty: ['=f', { args: 'Integer', re: 'Integer', writes: false }], to: 'c' } },
     );
   });
 
@@ -290,7 +290,7 @@ describe('a value through `Anything` keeps its kind', () => {
     await expectBehavior(script,
       { input: { id: '1', op: { asList: null }, ty: 'null', fr: 'c' } },
       { output: { id: '1', ex: { asList: 'as List[Integer]: got null' }, to: 'c' } },
-      { input: { id: '2', op: { asList: [] }, ty: ['%t', 'List'], fr: 'c' } },
+      { input: { id: '2', op: { asList: [] }, ty: ['=t', 'List'], fr: 'c' } },
       { output: { id: '2', re: 0, ty: 'Integer', to: 'c' } },
     );
   });

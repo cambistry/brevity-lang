@@ -17,8 +17,8 @@ describe('a term built of a local named m', () => {
 
   it('its field reads the local', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: { dated: ['2026-12-05', '2026-12-06'] }, ty: ['%t', 'List', ['Text', 'Text']], fr: 'c' } },
-      { output: { id: '1', re: ['a 2026-12-05', 'a 2026-12-06'], ty: ['%t', 'List', ['Text', 'Text']], to: 'c' } },
+      { input: { id: '1', op: { dated: ['2026-12-05', '2026-12-06'] }, ty: ['=t', 'List', ['Text', 'Text']], fr: 'c' } },
+      { output: { id: '1', re: ['a 2026-12-05', 'a 2026-12-06'], ty: ['=t', 'List', ['Text', 'Text']], to: 'c' } },
     );
   });
 });

@@ -97,7 +97,7 @@ describe('an actor a function returns, bound to Text', () => {
         { input: { id: '5', re: '#<File:3>', ty: 'File', fr: 'File' } },
         { output: { id: '6', op: { $as: 'Text' }, ty: 'Type', to: 'File:3', fr: ':lambda:@0' } },
         { input: { id: '6', re: 'one', ty: 'Text' } },
-        { output: { id: 'a', re: 'one', ty: ['%t', 'List', 'Text'], to: 'c' } },
+        { output: { id: 'a', re: 'one', ty: ['=t', 'List', 'Text'], to: 'c' } },
         { input: { id: 'p', op: 'param', fr: 'c' } },
         { output: { id: '7', op: { $new: './one.txt' }, ty: 'Text', to: 'File', fr: ':~open' } },
         { input: { id: '7', re: '#<File:4>', ty: 'File', fr: 'File' } },
@@ -115,7 +115,7 @@ describe('an actor a function returns, bound to Text', () => {
         { input: { id: '11', re: '#<File:6>', ty: 'File', fr: 'File' } },
         { output: { id: '12', op: { $as: 'Text' }, ty: 'Type', to: 'File:6', fr: ':directInLambda:@0' } },
         { input: { id: '12', re: 'one', ty: 'Text' } },
-        { output: { id: 'l', re: 'one', ty: ['%t', 'List', 'Text'], to: 'c' } },
+        { output: { id: 'l', re: 'one', ty: ['=t', 'List', 'Text'], to: 'c' } },
         { input: { id: 'g', op: 'asFile', fr: 'c' } },
         { output: { id: '13', op: { $new: './one.txt' }, ty: 'Text', to: 'File', fr: ':~open' } },
         { input: { id: '13', re: '#<File:7>', ty: 'File', fr: 'File' } },
@@ -127,7 +127,7 @@ describe('an actor a function returns, bound to Text', () => {
         { input: { id: '15', re: '#<File:8>', ty: 'File', fr: 'File' } },
         { output: { id: '16', op: { $as: 'Text' }, ty: 'Type', to: 'File:8', fr: ':asFileInLambda:@0' } },
         { input: { id: '16', re: 'one', ty: 'Text' } },
-        { output: { id: 'h', re: 'one', ty: ['%t', 'List', 'Text'], to: 'c' } },
+        { output: { id: 'h', re: 'one', ty: ['=t', 'List', 'Text'], to: 'c' } },
       ],
     });
     // An instance numbers its own sends: its reply names the id it gave.

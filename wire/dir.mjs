@@ -26,14 +26,16 @@ import { genericOf } from '../src/type_enc.js';
 import { _bv_reply_of } from '../src/codegen/javascript/runtime/wire.js';
 
 // The listing's type, and its tag on the wire.
+// A List of Text: its tag, `ty`'s, and its type as the document writes it.
 const TEXTS = genericOf('List', ['Text']);
+const TEXTS_TYPE = ['List', 'Text'];
 
 export const document = {
-  public: { $new: [{ args: ['Text'], re: [':', { path: 'Text' }], writes: false }] },
+  public: { $new: ['=f', { args: 'Text', re: ['=', ['&', ':'], { path: 'Text' }], writes: false }] },
   instance: {
     public: {
-      names: [{ re: [TEXTS], writes: false }],
-      path: [{ re: ['Text'], writes: false }],
+      names: ['=f', { re: TEXTS_TYPE, writes: false }],
+      path: ['=f', { re: 'Text', writes: false }],
     },
     // Every entry, `:[key]`: a File.
     ':[*]': FILE.instance,

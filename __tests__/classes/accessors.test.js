@@ -27,12 +27,12 @@ describe('published params — service document', () => {
       @test = () -> 1
     `);
     expect(iface.service[':T']).toEqual({
-      public: { $new: [{ args: ['Integer', { label: 'Text', quiet: 'Text' }], re: [':T'], writes: false }] },
+      public: { $new: ['=f', { args: ['=', 'Integer', { label: 'Text', quiet: 'Text' }], re: ['&', ':T'], writes: false }] },
       instance: {
         public: {
-          a: [{ re: ['Integer'], writes: false }],
-          label: [{ re: ['Text'], writes: false }],
-          x: [{ re: ['Integer'], writes: false }],
+          a: ['=f', { re: 'Integer', writes: false }],
+          label: ['=f', { re: 'Text', writes: false }],
+          x: ['=f', { re: 'Integer', writes: false }],
         },
       },
     });
@@ -49,9 +49,9 @@ describe('published params — service document', () => {
     `);
     expect(iface.service).toEqual({
       public: {
-        count: [{ re: ['Integer'], writes: false }],
-        tag: [{ re: ['Text'], writes: false }],
-        test: [{ re: ['Integer'], writes: false }],
+        count: ['=f', { re: 'Integer', writes: false }],
+        tag: ['=f', { re: 'Text', writes: false }],
+        test: ['=f', { re: 'Integer', writes: false }],
       },
     });
   });

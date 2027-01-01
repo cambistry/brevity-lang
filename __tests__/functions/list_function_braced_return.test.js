@@ -45,15 +45,15 @@ describe('a List function\'s braced function, a bind before its value', () => {
   it('a map, a filter, a reduce, a sort by a key and by a comparator', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'mapped', fr: 'c' } },
-      { output: { id: '1', re: ['p', 'q'], ty: ['%t', 'List', ['Text', 'Text']], to: 'c' } },
+      { output: { id: '1', re: ['p', 'q'], ty: ['=t', 'List', ['Text', 'Text']], to: 'c' } },
       { input: { id: '2', op: 'kept', fr: 'c' } },
-      { output: { id: '2', re: ['a', 'b'], ty: ['%t', 'List', ['Text', 'Text']], to: 'c' } },
+      { output: { id: '2', re: ['a', 'b'], ty: ['=t', 'List', ['Text', 'Text']], to: 'c' } },
       { input: { id: '3', op: 'summed', fr: 'c' } },
       { output: { id: '3', re: 6, ty: 'Integer', to: 'c' } },
       { input: { id: '4', op: 'byKey', fr: 'c' } },
-      { output: { id: '4', re: [3, 2, 1], ty: ['%t', 'List', ['Integer', 'Integer', 'Integer']], to: 'c' } },
+      { output: { id: '4', re: [3, 2, 1], ty: ['=t', 'List', ['Integer', 'Integer', 'Integer']], to: 'c' } },
       { input: { id: '5', op: 'byComparator', fr: 'c' } },
-      { output: { id: '5', re: [1, 2, 3], ty: ['%t', 'List', ['Integer', 'Integer', 'Integer']], to: 'c' } },
+      { output: { id: '5', re: [1, 2, 3], ty: ['=t', 'List', ['Integer', 'Integer', 'Integer']], to: 'c' } },
     );
   });
 });

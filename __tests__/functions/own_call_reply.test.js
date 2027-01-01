@@ -30,7 +30,7 @@ describe('a reply of an own function\'s call', () => {
   it('a List', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'list', fr: 'c' } },
-      { output: { id: '1', re: ['a', 'b'], ty: ['%t', 'List', ['Text', 'Text']], to: 'c' } },
+      { output: { id: '1', re: ['a', 'b'], ty: ['=t', 'List', ['Text', 'Text']], to: 'c' } },
     );
   });
 
@@ -63,7 +63,7 @@ describe('an own function\'s List of a type, read by its caller', () => {
   it('made by appending, and by mapping', async () => {
     await expectBehavior(lists,
       { input: { id: '1', op: { 'add!': 'b' }, ty: 'Text', fr: 'c' } },
-      { output: { id: '1', re: ['a', 'b'], ty: ['%t', 'List', ['Text', 'Text']], to: 'c' } },
+      { output: { id: '1', re: ['a', 'b'], ty: ['=t', 'List', ['Text', 'Text']], to: 'c' } },
     );
   });
 });

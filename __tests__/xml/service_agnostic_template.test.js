@@ -26,13 +26,13 @@ import { compileActor, expectActorBehavior } from '../helpers.js';
 // A fictional host service exporting one element factory, `node`. The signature
 // is a placeholder — element construction uses the generic `$new` op, not this
 // method — it exists only so the `use :node = "Scene"` destructure resolves.
-const HOST = { public: { node: [{ args: ['Anything'], re: ['Anything'], writes: false }] } };
+const HOST = { public: { node: ['=f', { args: 'Anything', re: 'Anything', writes: false }] } };
 
 // Scene exports two factories, for the nested-element case.
 const SCENE = {
   public: {
-    node: [{ args: ['Anything'], re: ['Anything'], writes: false }],
-    leaf: [{ args: ['Anything'], re: ['Anything'], writes: false }],
+    node: ['=f', { args: 'Anything', re: 'Anything', writes: false }],
+    leaf: ['=f', { args: 'Anything', re: 'Anything', writes: false }],
   },
 };
 

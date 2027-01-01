@@ -6,9 +6,9 @@ import { createActor } from '../helpers.js';
 
 const PANE = {
   public: {
-    size: [{ re: [{ columns: 'Integer', rows: 'Integer' }], writes: false }],
-    pair: [{ re: ['Text', 'Text'], writes: false }],
-    ping: [{ args: ['Text'], re: ['Text'], writes: false }],
+    size: ['=f', { re: { columns: 'Integer', rows: 'Integer' }, writes: false }],
+    pair: ['=f', { re: ['=', 'Text', 'Text'], writes: false }],
+    ping: ['=f', { args: 'Text', re: 'Text', writes: false }],
   },
 };
 
@@ -94,7 +94,7 @@ describe('subscribe — a param named as a cell', () => {
         { output: { id: '1', op: '$sub', to: 'Pane:size', fr: ':watch.' } },
         { input: { id: '1', re: { columns: 80, rows: 24 }, ty: { columns: 'Integer', rows: 'Integer' } } },
         { input: { id: 'b', op: 'seen', fr: 'c' } },
-        { output: { id: 'b', re: [80, ['a', 'b']], ty: ['Integer', ['%t', 'List', ['Text', 'Text']]], to: 'c' } },
+        { output: { id: 'b', re: [80, ['a', 'b']], ty: ['Integer', ['=t', 'List', ['Text', 'Text']]], to: 'c' } },
         { input: { id: 'n', op: { named: 4 }, ty: 'Integer', fr: 'c' } },
         { output: { id: 'n', re: 5, ty: 'Integer', to: 'c' } },
         { input: { id: 'l', op: 'lambda!', fr: 'c' } },
@@ -161,8 +161,8 @@ const typed = `
   @seen = () -> heading, List.size(got), List.join(got, "+")
 `;
 const STORE = {
-  public: { face: [{ re: [':Face'], writes: false }] },
-  types: { ':Face': [{ title: 'Text', badges: ['%t', 'List', ['Text']] }] },
+  public: { face: ['=f', { re: ':Face', writes: false }] },
+  types: { ':Face': { title: 'Text', badges: ['List', 'Text'] } },
 };
 
 describe("subscribe — a param of the source's own type", () => {

@@ -43,7 +43,7 @@ function tagOf(ctx, t) {
   const plain = (u) => (isDynamicTy(u) ? { kind: 'value', members: tyMembers(u, tag, ctx.typeDecls) } : { kind: 'static', tag: tag(u) });
   if (t === 'Function') return { kind: 'static', tag: 'Function' };
   // A one-slot shape is its slot (\`(Integer | Text)\`).
-  if (Array.isArray(t) && t.length === 1 && !isNamedEntries(t[0]) && !(typeof t[0] === 'string' && t[0].startsWith('%'))) return tagOf(ctx, t[0]);
+  if (Array.isArray(t) && t.length === 1 && !isNamedEntries(t[0]) && !(typeof t[0] === 'string' && t[0].startsWith('='))) return tagOf(ctx, t[0]);
   if (isFn(t)) return isDynamicTy(t) ? { kind: 'fn', tag: tag(t), members: tyMembers(t, tag, ctx.typeDecls) } : { kind: 'static', tag: tag(t) };
   // An overload's tuple of functions is a function's value, and the empty tuple is none: each is
   // tagged by its type.

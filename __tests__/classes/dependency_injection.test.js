@@ -188,26 +188,26 @@ const BODY_FORM = `
 
 const MATH_MANIFEST = {
   public: {
-    double: [{ args: [{ n: 'Integer' }], re: [{ result: 'Integer' }], writes: false }],
-    inc: [{ args: [{ n: 'Integer' }], re: [{ result: 'Integer' }], writes: false }],
-    dec: [{ args: [{ n: 'Integer' }], re: [{ result: 'Integer' }], writes: false }],
+    double: ['=f', { args: { n: 'Integer' }, re: { result: 'Integer' }, writes: false }],
+    inc: ['=f', { args: { n: 'Integer' }, re: { result: 'Integer' }, writes: false }],
+    dec: ['=f', { args: { n: 'Integer' }, re: { result: 'Integer' }, writes: false }],
   },
 };
 const compileOptions = {
   remotes: [
-    { path: 'Doubler', service: { public: { double: [{ args: ['Integer'], re: ['Integer'], writes: false }] } } },
+    { path: 'Doubler', service: { public: { double: ['=f', { args: 'Integer', re: 'Integer', writes: false }] } } },
     { path: './unclaimed', service: {
-      public: { $new: [{ args: [{ a: 'Integer' }], re: [':'], writes: false }] },
+      public: { $new: ['=f', { args: { a: 'Integer' }, re: ['&', ':'], writes: false }] },
       instance: {
-        public: { 'ping.': [{ writes: true }], get: [{ re: [{ value: 'Integer' }], writes: false }] },
+        public: { 'ping.': ['=f', { writes: true }], get: ['=f', { re: { value: 'Integer' }, writes: false }] },
       },
     } },
     { path: 'Math', service: MATH_MANIFEST },
     // Its `double` is aliased; `...` brings `square`, which nothing else here binds.
     { path: 'Math2', service: {
       public: {
-        double: [{ args: [{ n: 'Integer' }], re: [{ result: 'Integer' }], writes: false }],
-        square: [{ args: [{ n: 'Integer' }], re: [{ result: 'Integer' }], writes: false }],
+        double: ['=f', { args: { n: 'Integer' }, re: { result: 'Integer' }, writes: false }],
+        square: ['=f', { args: { n: 'Integer' }, re: { result: 'Integer' }, writes: false }],
       },
     } },
   ],
@@ -371,7 +371,7 @@ describe('explicit form — class arg validation', () => {
 // ─── Phase 2a: an unclaimed dependency ──────────────────────────────────────
 
 describe('constructor block — calls are checked as in a handler body', () => {
-  const GREETER_MANIFEST = { public: { greet: [{ args: [{ name: 'Text' }], re: ['Text'], writes: false }] } };
+  const GREETER_MANIFEST = { public: { greet: ['=f', { args: { name: 'Text' }, re: 'Text', writes: false }] } };
   const remotes = [{ path: './greeter', service: GREETER_MANIFEST }];
 
   it('a call the manifest declares → compiles', () => {
@@ -384,9 +384,9 @@ describe('constructor block — calls are checked as in a handler body', () => {
 
 describe('an unclaimed dependency — document from options.remotes', () => {
   const ctorManifest = {
-    public: { $new: [{ args: [{ a: 'Integer' }], re: [':'], writes: false }] },
+    public: { $new: ['=f', { args: { a: 'Integer' }, re: ['&', ':'], writes: false }] },
     instance: {
-      public: { 'ping.': [{ writes: true }], get: [{ re: [{ value: 'Integer' }], writes: false }] },
+      public: { 'ping.': ['=f', { writes: true }], get: ['=f', { re: { value: 'Integer' }, writes: false }] },
     },
   };
 
@@ -464,8 +464,8 @@ describe('coercion to typed class — runtime', () => {
 describe('destructure entries — must be exported by the manifest', () => {
   const MATH_MANIFEST = {
     public: {
-      double: [{ args: [{ n: 'Integer' }], re: [{ result: 'Integer' }], writes: false }],
-      inc: [{ args: [{ n: 'Integer' }], re: [{ result: 'Integer' }], writes: false }],
+      double: ['=f', { args: { n: 'Integer' }, re: { result: 'Integer' }, writes: false }],
+      inc: ['=f', { args: { n: 'Integer' }, re: { result: 'Integer' }, writes: false }],
     },
   };
   const remotes = [{ path: 'Math', service: MATH_MANIFEST }];
@@ -484,9 +484,9 @@ describe('destructure entries — must be exported by the manifest', () => {
 describe('spread `(...)` — compilation', () => {
   const MATH_MANIFEST = {
     public: {
-      double: [{ args: [{ n: 'Integer' }], re: [{ result: 'Integer' }], writes: false }],
-      inc: [{ args: [{ n: 'Integer' }], re: [{ result: 'Integer' }], writes: false }],
-      dec: [{ args: [{ n: 'Integer' }], re: [{ result: 'Integer' }], writes: false }],
+      double: ['=f', { args: { n: 'Integer' }, re: { result: 'Integer' }, writes: false }],
+      inc: ['=f', { args: { n: 'Integer' }, re: { result: 'Integer' }, writes: false }],
+      dec: ['=f', { args: { n: 'Integer' }, re: { result: 'Integer' }, writes: false }],
     },
   };
 
@@ -545,8 +545,8 @@ describe('spread `(...)` — compilation', () => {
   it('aliasing on one side resolves a spread-vs-spread collision', () => {
     const OTHER = {
       public: {
-        double: [{ args: [{ n: 'Integer' }], re: [{ result: 'Integer' }], writes: false }],
-        square: [{ args: [{ n: 'Integer' }], re: [{ result: 'Integer' }], writes: false }],
+        double: ['=f', { args: { n: 'Integer' }, re: { result: 'Integer' }, writes: false }],
+        square: ['=f', { args: { n: 'Integer' }, re: { result: 'Integer' }, writes: false }],
       },
     };
     expect(() => compileSource(`
@@ -567,8 +567,8 @@ describe('spread `(...)` — compilation', () => {
   it('discard on one side resolves a spread-vs-spread collision', () => {
     const OTHER = {
       public: {
-        double: [{ args: [{ n: 'Integer' }], re: [{ result: 'Integer' }], writes: false }],
-        square: [{ args: [{ n: 'Integer' }], re: [{ result: 'Integer' }], writes: false }],
+        double: ['=f', { args: { n: 'Integer' }, re: { result: 'Integer' }, writes: false }],
+        square: ['=f', { args: { n: 'Integer' }, re: { result: 'Integer' }, writes: false }],
       },
     };
     expect(() => compileSource(`
@@ -622,9 +622,9 @@ describe('spread `(...)` — runtime routing', () => {
 describe('body-form DI destructure — <:Name> + (...) = Name', () => {
   const MATH_MANIFEST = {
     public: {
-      double: [{ args: [{ n: 'Integer' }], re: [{ result: 'Integer' }], writes: false }],
-      inc: [{ args: [{ n: 'Integer' }], re: [{ result: 'Integer' }], writes: false }],
-      dec: [{ args: [{ n: 'Integer' }], re: [{ result: 'Integer' }], writes: false }],
+      double: ['=f', { args: { n: 'Integer' }, re: { result: 'Integer' }, writes: false }],
+      inc: ['=f', { args: { n: 'Integer' }, re: { result: 'Integer' }, writes: false }],
+      dec: ['=f', { args: { n: 'Integer' }, re: { result: 'Integer' }, writes: false }],
     },
   };
 

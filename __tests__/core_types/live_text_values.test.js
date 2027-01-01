@@ -6,7 +6,7 @@ import { createActor } from '../helpers.js';
 // tagged by position (`Text`, `&Text`), which a caller can subscribe to; in its own actor a
 // call of it is read once where it's read as `Text`. Text joined with live text is live.
 
-const remotes = [{ path: 'Scene', service: { public: { node: [{ args: ['Anything'], re: [':node'], writes: false }] } } }];
+const remotes = [{ path: 'Scene', service: { public: { node: ['=f', { args: 'Anything', re: ':node', writes: false }] } } }];
 
 describe('live text as a value', () => {
   const script = `
@@ -73,7 +73,7 @@ describe('live text as a value', () => {
       compileOptions: { remotes },
       expects: [
         { input: { id: '1', op: 'template', fr: 'c' } },
-        { output: { id: '1', re: ['intro ', '#<:template:@0>'], ty: ['%t', 'List', ['Text', '&Text']], to: 'c' } },
+        { output: { id: '1', re: ['intro ', '#<:template:@0>'], ty: ['=t', 'List', ['Text', '&Text']], to: 'c' } },
         { input: { id: 's', op: '$sub', to: ':template:@0', fr: 'c' } },
         { output: { id: 's', re: '0', ty: 'Text', to: 'c', fr: ':template:@0' } },
         { input: { id: '2', op: 'bump.', fr: 'c' } },
@@ -87,7 +87,7 @@ describe('live text as a value', () => {
       compileOptions: { remotes },
       expects: [
         { input: { id: '1', op: { greet: 'ada' }, ty: 'Text', fr: 'c' } },
-        { output: { id: '1', re: ['hi ada, n ', '#<:greet:@0>'], ty: ['%t', 'List', ['Text', '&Text']], to: 'c' } },
+        { output: { id: '1', re: ['hi ada, n ', '#<:greet:@0>'], ty: ['=t', 'List', ['Text', '&Text']], to: 'c' } },
       ],
     });
   });
@@ -107,7 +107,7 @@ describe('live text as a value', () => {
       compileOptions: { remotes },
       expects: [
         { input: { id: '1', op: 'content', fr: 'c' } },
-        { output: { id: '1', op: { $new: { children: ['intro ', '#<:template:@0>'] } }, ty: { children: ['Text', ['%f', { re: ['Text'], writes: false }]] }, to: 'Scene:node', fr: ':content' } },
+        { output: { id: '1', op: { $new: { children: ['intro ', '#<:template:@0>'] } }, ty: { children: ['Text', ['=f', { re: 'Text', writes: false }]] }, to: 'Scene:node', fr: ':content' } },
       ],
     });
   });

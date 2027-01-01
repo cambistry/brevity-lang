@@ -40,7 +40,7 @@ describe('an actor\'s entries on the wire', () => {
       { input: { id: '1', op: { $set: 'v' }, ty: 'Text', to: ':[k]', fr: 'c' } },
       { output: { id: '1', re: '#<:[k]>', ty: '*Text', to: 'c', fr: ':[k]' } },
       { input: { id: '2', op: '$get', to: ':log', fr: 'c' } },
-      { output: { id: '2', re: 'k=v', ty: ['%t', 'List', 'Text'], to: 'c', fr: ':log' } },
+      { output: { id: '2', re: 'k=v', ty: ['=t', 'List', 'Text'], to: 'c', fr: ':log' } },
     );
   });
 
@@ -56,7 +56,7 @@ describe('an actor\'s entries on the wire', () => {
       { input: { id: '1', op: 'w!', fr: 'c' } },
       { output: { id: '1', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '2', op: '$get', to: ':log', fr: 'c' } },
-      { output: { id: '2', re: 'k=v', ty: ['%t', 'List', 'Text'], to: 'c', fr: ':log' } },
+      { output: { id: '2', re: 'k=v', ty: ['=t', 'List', 'Text'], to: 'c', fr: ':log' } },
     );
   });
 
@@ -203,7 +203,7 @@ describe('an actor\'s entries from the actor that made it', () => {
       { input: { id: '1', op: { 'write!': ['k', 'v'] }, ty: ['Text', 'Text'], fr: 'c' } },
       { output: { id: '1', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '2', op: 'written', fr: 'c' } },
-      { output: { id: '2', re: 'k=v', ty: ['%t', 'List', 'Text'], to: 'c' } },
+      { output: { id: '2', re: 'k=v', ty: ['=t', 'List', 'Text'], to: 'c' } },
     );
   });
 
@@ -213,7 +213,7 @@ describe('an actor\'s entries from the actor that made it', () => {
       { input: { id: '1', op: { 'grantWrite!': ['g', 'w'] }, ty: ['Text', 'Text'], fr: 'c' } },
       { output: { id: '1', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '2', op: 'written', fr: 'c' } },
-      { output: { id: '2', re: 'g=g!+w', ty: ['%t', 'List', 'Text'], to: 'c' } },
+      { output: { id: '2', re: 'g=g!+w', ty: ['=t', 'List', 'Text'], to: 'c' } },
     );
   });
 
@@ -236,7 +236,7 @@ describe('an actor\'s entry granted to a function', () => {
       { input: { id: '1', op: { 'toMethod!': 'm' }, ty: 'Text', fr: 'c' } },
       { output: { id: '1', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '2', op: 'written', fr: 'c' } },
-      { output: { id: '2', re: 'm=m!+m', ty: ['%t', 'List', 'Text'], to: 'c' } },
+      { output: { id: '2', re: 'm=m!+m', ty: ['=t', 'List', 'Text'], to: 'c' } },
     );
   });
 
@@ -252,7 +252,7 @@ describe('an actor\'s entry granted to a function', () => {
       { input: { id: '1', op: { 'passedOn!': 'p' }, ty: 'Text', fr: 'c' } },
       { output: { id: '1', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '2', op: 'written', fr: 'c' } },
-      { output: { id: '2', re: 'p=p!+p', ty: ['%t', 'List', 'Text'], to: 'c' } },
+      { output: { id: '2', re: 'p=p!+p', ty: ['=t', 'List', 'Text'], to: 'c' } },
     );
   });
 
@@ -261,7 +261,7 @@ describe('an actor\'s entry granted to a function', () => {
       { input: { id: '1', op: { 'recursive!': 'r' }, ty: 'Text', fr: 'c' } },
       { output: { id: '1', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '2', op: 'written', fr: 'c' } },
-      { output: { id: '2', re: ['r=.', 'r=.'], ty: ['%t', 'List', ['Text', 'Text']], to: 'c' } },
+      { output: { id: '2', re: ['r=.', 'r=.'], ty: ['=t', 'List', ['Text', 'Text']], to: 'c' } },
     );
   });
 
@@ -289,7 +289,7 @@ describe('an actor\'s entry granted to another file', () => {
       { input: { id: '1', re: [], fr: './svc' } },
       { output: { id: '1', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '2', op: 'written', fr: 'c' } },
-      { output: { id: '2', re: 'g=g!+v', ty: ['%t', 'List', 'Text'], to: 'c' } },
+      { output: { id: '2', re: 'g=g!+v', ty: ['=t', 'List', 'Text'], to: 'c' } },
     );
   });
 });

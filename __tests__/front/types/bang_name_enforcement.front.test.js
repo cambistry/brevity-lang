@@ -37,10 +37,10 @@ describe('bang enforcement — type reference fields', () => {
 describe('bang enforcement — interface methods (bidirectional)', () => {
   const WIDGET = {
     public: {
-      'watch.': [{ args: [{ on: ['%f', { args: [{ s: ':Signal' }], writes: true }] }], writes: true }],
-      'poke!': [{ re: [':*'], writes: true }],
+      'watch.': ['=f', { args: { on: ['=f', { args: { s: ':Signal' }, writes: true }] }, writes: true }],
+      'poke!': ['=f', { re: ':*', writes: true }],
     },
-    types: { ':Signal': [{ 'dismiss.': ['%f', { writes: true }], code: 'Integer' }] },
+    types: { ':Signal': { 'dismiss.': ['=f', { writes: true }], code: 'Integer' } },
   };
 
   const remotes = [{ path: 'Widget', service: WIDGET }];

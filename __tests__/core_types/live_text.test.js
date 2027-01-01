@@ -6,7 +6,7 @@ import { createActor } from '../helpers.js';
 // content or attribute, or named by an element's hole, the host subscribes to it; bound to a
 // name, a read of the name as `Text` reads it once (notes/live-text-holes-2026-12-05.md).
 
-const remotes = [{ path: 'Scene', service: { public: { node: [{ args: ['Anything'], re: [':node'], writes: false }] } } }];
+const remotes = [{ path: 'Scene', service: { public: { node: ['=f', { args: 'Anything', re: ':node', writes: false }] } } }];
 
 describe('live text', () => {
   const script = String.raw`
@@ -67,7 +67,7 @@ describe('live text', () => {
       compileOptions: { remotes },
       expects: [
         { input: { id: '1', op: 'content', fr: 'c' } },
-        { output: { id: '1', op: { $new: { children: ['#<:content:@0>'] } }, ty: { children: [['%f', { re: ['Text'], writes: false }]] }, to: 'Scene:node', fr: ':content' } },
+        { output: { id: '1', op: { $new: { children: ['#<:content:@0>'] } }, ty: { children: [['=f', { re: 'Text', writes: false }]] }, to: 'Scene:node', fr: ':content' } },
         { input: { id: 's', op: '$sub', to: ':content:@0', fr: 'Scene' } },
         { output: { id: 's', re: 'top 0', ty: 'Text', to: 'Scene', fr: ':content:@0' } },
         { input: { id: '2', op: 'bump.', fr: 'c' } },
@@ -81,7 +81,7 @@ describe('live text', () => {
       compileOptions: { remotes },
       expects: [
         { input: { id: '1', op: 'inline', fr: 'c' } },
-        { output: { id: '1', op: { $new: { children: ['n is ', '#<:inline:@0>'] } }, ty: { children: ['Text', ['%f', { re: ['Text'], writes: false }]] }, to: 'Scene:node', fr: ':inline' } },
+        { output: { id: '1', op: { $new: { children: ['n is ', '#<:inline:@0>'] } }, ty: { children: ['Text', ['=f', { re: 'Text', writes: false }]] }, to: 'Scene:node', fr: ':inline' } },
         { input: { id: 's', op: '$sub', to: ':inline:@0', fr: 'Scene' } },
         { output: { id: 's', re: '0', ty: 'Text', to: 'Scene', fr: ':inline:@0' } },
       ],

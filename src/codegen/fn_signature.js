@@ -1,6 +1,6 @@
 // A function as `test.get` reads it: its address, what it is as a value (as
 // replying `&f` gives), and its type, the service document's signature form
-// (notes/wire-tagged-forms-2026-11-24.md): `["%f", { args, re, writes }]`.
+// (notes/wire-tagged-forms-2026-11-24.md): `["=f", { args, re, writes }]`.
 import { wireLabel, selfAddress } from './wire_labels.js';
 import { forwardNames } from '../call_to.js';
 
@@ -13,7 +13,7 @@ export function inspectableFunctions(actor) {
     && !seen.has(f.name) && seen.add(f.name));
 }
 
-// A function's type as a value (\`['%f', …]\`, src/fn_forms.js), decided in the front end: of the
+// A function's type as a value (\`['=f', …]\`, src/fn_forms.js), decided in the front end: of the
 // one named \`name\` in \`fns\`, its family's (\`valueTy\`); an empty overload's (\`Function()\`) has no
 // clauses.
 export function fnValueTy(fns, name) {

@@ -91,13 +91,13 @@ describe('and, or, not', () => {
 
   it('an `as` in the right operand is read only when the right operand runs', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: { lastHasA: [] }, ty: ['%t', 'List'], fr: 'c' } },
+      { input: { id: '1', op: { lastHasA: [] }, ty: ['=t', 'List'], fr: 'c' } },
       { output: { id: '1', re: false, ty: 'Boolean', to: 'c' } },
-      { input: { id: '2', op: { lastHasA: 'xa' }, ty: ['%t', 'List', 'Text'], fr: 'c' } },
+      { input: { id: '2', op: { lastHasA: 'xa' }, ty: ['=t', 'List', 'Text'], fr: 'c' } },
       { output: { id: '2', re: true, ty: 'Boolean', to: 'c' } },
-      { input: { id: '3', op: { noneOrFirstHasA: [] }, ty: ['%t', 'List'], fr: 'c' } },
+      { input: { id: '3', op: { noneOrFirstHasA: [] }, ty: ['=t', 'List'], fr: 'c' } },
       { output: { id: '3', re: true, ty: 'Boolean', to: 'c' } },
-      { input: { id: '4', op: { noneOrFirstHasA: 'xb' }, ty: ['%t', 'List', 'Text'], fr: 'c' } },
+      { input: { id: '4', op: { noneOrFirstHasA: 'xb' }, ty: ['=t', 'List', 'Text'], fr: 'c' } },
       { output: { id: '4', re: false, ty: 'Boolean', to: 'c' } },
     );
   });

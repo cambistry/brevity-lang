@@ -36,7 +36,7 @@ describe('extract', () => {
       params: '()',
       service: {
         public: {
-          do_this: [{ args: ['Text', { b: 'Integer' }], re: [{ output: 'Boolean' }], writes: false }],
+          do_this: ['=f', { args: ['=', 'Text', { b: 'Integer' }], re: { output: 'Boolean' }, writes: false }],
         },
       },
     });
@@ -55,7 +55,7 @@ describe('extract', () => {
     expect(iface).toEqual({
       structures: [],
       params: '(\n  "/db": {\n    lookup (key: Text) -> (value: Text)\n  }\n  "limit": Integer\n)',
-      service: { public: { fetch: [{ args: [{ key: 'Text' }], re: [{ value: 'Text' }], writes: false }] } },
+      service: { public: { fetch: ['=f', { args: { key: 'Text' }, re: { value: 'Text' }, writes: false }] } },
     });
   });
 });

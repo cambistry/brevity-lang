@@ -2727,7 +2727,7 @@ bv_unwire_slot(<<"Blob">>, V) -> bv_blob_(V);
 %% under us (#<:…>, #<..…>) is ours, held as itself.
 bv_unwire_slot(_, <<"#<:", _/binary>> = V) -> V;
 bv_unwire_slot(_, <<"#<..", _/binary>> = V) -> V;
-bv_unwire_slot([<<"%f">> | _] = Tag, V) when is_binary(V) -> bv_dyn_(V, Tag);
+bv_unwire_slot([<<"=f">> | _] = Tag, V) when is_binary(V) -> bv_dyn_(V, Tag);
 bv_unwire_slot(Tag, V) when is_list(Tag); is_map(Tag) -> bv_unwire_reply(V, Tag);
 bv_unwire_slot(Tag, V) when is_binary(Tag) ->
     case bv_type_name(Tag) of
@@ -2742,7 +2742,7 @@ bv_unwire_slot(_, V) -> V.
 bv_unwire_reply(Re, Ty) when is_binary(Ty) -> bv_unwire_slot(Ty, Re);
 %% A Map, its pairs each key and value by its entry's tag, as the program holds it.
 bv_unwire_reply({bv_map, _} = Re, _) -> Re;
-bv_unwire_reply(Re, [<<"%t">>, <<"Map">> | _] = T) ->
+bv_unwire_reply(Re, [<<"=t">>, <<"Map">> | _] = T) ->
     case bv_map_pairs_(T, Re) of
         undefined -> Re;
         Ps_ ->
@@ -2753,7 +2753,7 @@ bv_unwire_reply(Re, [<<"%t">>, <<"Map">> | _] = T) ->
             end
     end;
 %% A List, its elements by their tag; another value's own form, as it is.
-bv_unwire_reply(Re, [<<"%t">>, <<"List">>, _] = T) when is_list(Re) ->
+bv_unwire_reply(Re, [<<"=t">>, <<"List">>, _] = T) when is_list(Re) ->
     case bv_list_el_(T) of
         undefined ->
             case bv_list_tags_(T, 0) of
@@ -2762,7 +2762,7 @@ bv_unwire_reply(Re, [<<"%t">>, <<"List">>, _] = T) when is_list(Re) ->
             end;
         El -> [bv_unwire_slot(El, X_) || X_ <- Re]
     end;
-bv_unwire_reply(Re, [<<"%", _/binary>> | _]) -> Re;
+bv_unwire_reply(Re, [<<"=", _/binary>> | _]) -> Re;
 bv_unwire_reply(Re, Ty) when is_list(Re), is_list(Ty), length(Re) =:= length(Ty) ->
     lists:zipwith(fun bv_unwire_slot/2, Ty, Re);
 bv_unwire_reply(Re, Ty) when is_map(Re), is_map(Ty) ->

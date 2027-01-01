@@ -96,15 +96,15 @@ describe('class interface — a class named with `!`', () => {
       use Svc
       S = Base ^ *{}
       @go = { return 1 }
-    `, { remotes: [{ path: 'Svc', service: { ':Base': { public: { $new: [{ re: [':Base'], writes: true }] }, instance: {} } } }] })).toThrow(/Class 'S' inherits from 'Base'/);
+    `, { remotes: [{ path: 'Svc', service: { ':Base': { public: { $new: ['=f', { re: ['&', ':Base'], writes: true }] }, instance: {} } } }] })).toThrow(/Class 'S' inherits from 'Base'/);
   });
 });
 
 describe('class interface — chaining on a mixed return', () => {
   const MIXED = { remotes: [{ path: 'Svc', service: {
     public: {
-      'go!': [{ re: ['%or', 'Integer', ':*'], writes: true }],
-      'next!': [{ re: [':*'], writes: true }],
+      'go!': ['=f', { re: ['=or', 'Integer', ':*'], writes: true }],
+      'next!': ['=f', { re: ':*', writes: true }],
     },
   } }] };
 

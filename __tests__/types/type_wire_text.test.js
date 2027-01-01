@@ -97,11 +97,11 @@ describe('Text on the wire, in a message and an own call', () => {
 describe('a typed value a dependency replies or publishes', () => {
   const remotes = [{ path: './svc', service: {
     public: {
-      note: [{ re: [':Note'], writes: false }],
-      notes: [{ re: [['%t', 'List', [':Note']]], writes: false }],
-      memos: [{ re: [['%t', 'List', [':Memo']]], writes: false }],
+      note: ['=f', { re: ':Note', writes: false }],
+      notes: ['=f', { re: ['List', ':Note'], writes: false }],
+      memos: ['=f', { re: ['List', ':Memo'], writes: false }],
     },
-    types: { ':Note': ['Text'], ':Memo': [{ title: 'Text' }] },
+    types: { ':Note': 'Text', ':Memo': { title: 'Text' } },
   } }];
   const script = `
     use Svc = "./svc"
@@ -183,7 +183,7 @@ describe('a typed value a dependency replies or publishes', () => {
     await expectActorBehavior(actor,
       { input: { id: 'a', op: 'asked', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', op: 'memos', to: './svc' }) },
-      { input: { id: '1', re: [{ title: 'a\\\\b \\#<c' }, { title: 'd' }], ty: ['%t', 'List', [':Memo', ':Memo']], to: ':asked', fr: './svc' } },
+      { input: { id: '1', re: [{ title: 'a\\\\b \\#<c' }, { title: 'd' }], ty: ['=t', 'List', [':Memo', ':Memo']], to: ':asked', fr: './svc' } },
       { output: { id: 'a', re: 7, ty: 'Integer', to: 'c' } },
     );
   });
@@ -204,7 +204,7 @@ describe('a typed value a dependency replies or publishes', () => {
     await expectActorBehavior(actor,
       { input: { id: 'w', op: 'many.', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', op: '$sub', to: './svc:notes' }) },
-      { input: { id: '1', re: 'a\\\\\\\\b', ty: ['%t', 'List', ':Note'], fr: './svc:notes' } },
+      { input: { id: '1', re: 'a\\\\\\\\b', ty: ['=t', 'List', ':Note'], fr: './svc:notes' } },
       { input: { id: 's', op: 'size', fr: 'c' } },
       { output: { id: 's', re: 4, ty: 'Integer', to: 'c' } },
     );

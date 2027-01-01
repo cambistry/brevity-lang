@@ -84,7 +84,7 @@ describe('a bare List holds null — runtime', () => {
       { input: { id: '1', op: 'put!', fr: 'c' } },
       { output: { id: '1', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '2', op: 'all', fr: 'c' } },
-      { output: { id: '2', re: [null, 1], ty: ['%t', 'List', ['null', 'Integer']], to: 'c' } },
+      { output: { id: '2', re: [null, 1], ty: ['=t', 'List', ['null', 'Integer']], to: 'c' } },
     );
   });
 });

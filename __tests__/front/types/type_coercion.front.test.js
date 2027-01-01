@@ -99,7 +99,7 @@ describe('type coercion — compile errors when the document lacks the as type',
         n Integer = Counter
         return n as Integer
       end @readInt
-    `, { remotes: [{ path: '/services/counter', service: { public: { get: [{ re: [{ count: 'Integer' }], writes: false }] } } }] })).toThrow();
+    `, { remotes: [{ path: '/services/counter', service: { public: { get: ['=f', { re: { count: 'Integer' }, writes: false }] } } }] })).toThrow();
   });
 
   it('class ref, through options.remotes', () => {
@@ -109,7 +109,7 @@ describe('type coercion — compile errors when the document lacks the as type',
         n Integer = Service()
         return n as Integer
       end @asInt
-    `, { remotes: [{ path: './service', params: '()', service: { public: { 'ping.': [{ writes: true }] } } }] })).toThrow();
+    `, { remotes: [{ path: './service', params: '()', service: { public: { 'ping.': ['=f', { writes: true }] } } }] })).toThrow();
   });
 });
 

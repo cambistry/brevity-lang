@@ -57,7 +57,7 @@ File params publish the same way:
 
 - Only `@` params get accessors; an accessor call on an unpublished param is a compile error (`'T' has no method 'a'`).
 - An accessor replies with the value positionally: bind it with `value Integer = box.value()`. `:value Integer = box.value()` is a compile error.
-- The service document lists published params as props (read-only fields; not addresses, so not subscribable) (`value: [{ re: ['Integer'], writes: false }]`), under the class entry's `instance.public` or at the top level for file params.
+- The service document lists published params as props (read-only fields; not addresses, so not subscribable) (`value: ['=f', { re: 'Integer', writes: false }]`), under the class entry's `instance.public` or at the top level for file params.
 - A published param and a handler of the same name is a compile error.
 - `@` on a function or handler param is a compile error.
 - A subclass may override an inherited accessor, keeping its type.

@@ -134,7 +134,7 @@ describe('a type namespace', () => {
     it('as a List, through its List presentation', async () => {
       await expectBehavior(script,
         { input: { id: '1', op: 'list', fr: 'c' } },
-        { output: { id: '1', re: { value: ['a', 'b'] }, ty: { value: ['%t', 'List', ['Text', 'Text']] }, to: 'c' } },
+        { output: { id: '1', re: { value: ['a', 'b'] }, ty: { value: ['=t', 'List', ['Text', 'Text']] }, to: 'c' } },
       );
     });
 

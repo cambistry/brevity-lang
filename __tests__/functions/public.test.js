@@ -169,7 +169,7 @@ describe('f, @f and #f are different functions', () => {
 
   it('the doc lists only @f, as f', () => {
     const { interface: doc } = compileSource(script);
-    expect(doc.service.public.f).toEqual([{ re: ['Text'], writes: false }]);
+    expect(doc.service.public.f).toEqual(['=f', { re: 'Text', writes: false }]);
     expect(Object.keys(doc.service.public).filter(k => /^[#~@]?f$/.test(k))).toEqual(['f']);
   });
 

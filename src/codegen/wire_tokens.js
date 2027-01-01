@@ -7,6 +7,8 @@
 //   - it contains a colon:                'bluster://n1'
 //   - it starts with `'`:                 '''tis'
 //   - it is empty:                        ''
+//   - it starts with `=`, which heads a type form
+//     (notes/wire-values-carry-their-heads-2027-01-01.md):  '=x'
 //
 // Inside quotes, `''` is one `'`. Outside quotes, `'` is an ordinary character
 // (`Chris's-Computer`). Quoting a token that doesn't need it is an error.
@@ -25,7 +27,7 @@
 
 // Does `token` have to be written in quotes?
 export function _addr_needs_quote(token) {
-  return token === '' || token.includes(':') || token.startsWith("'");
+  return token === '' || token.includes(':') || token.startsWith("'") || token.startsWith('=');
 }
 
 // One token as it is written in an address. `null` (self) is written as

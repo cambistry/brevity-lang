@@ -38,9 +38,9 @@ afterAll(() => {
 });
 
 // A List of Text's tag: its elements' types by position; a List of one is that element.
-const texts = (xs) => ['%t', 'List', ...(xs.length === 0 ? [] : [xs.length === 1 ? 'Text' : xs.map(() => 'Text')])];
+const texts = (xs) => ['=t', 'List', ...(xs.length === 0 ? [] : [xs.length === 1 ? 'Text' : xs.map(() => 'Text')])];
 const tickets_ = (id, slugs) => host.send(main, { id, op: { tickets: slugs.length === 1 ? slugs[0] : slugs }, ty: texts(slugs), to: './model/tickets', fr: 'c' });
-const unfiled = (id) => host.send(main, { id, op: { unfiled: [] }, ty: ['%t', 'List'], to: './model/tickets', fr: 'c' });
+const unfiled = (id) => host.send(main, { id, op: { unfiled: [] }, ty: ['=t', 'List'], to: './model/tickets', fr: 'c' });
 
 describe('the board\'s tickets', () => {
   it('reads the tickets asked for from their files: a title is its heading, the first line `# …`; a slug with no file has none', async () => {
@@ -51,14 +51,14 @@ describe('the board\'s tickets', () => {
         { slug: 'beta', title: 'Beta', created: '', rejected: false, commit: '', branch: '', blocked: '', after: '', assigned: '', parent: false, children: '' },
         { slug: 'nope', title: '', created: '', rejected: false, commit: '', branch: '', blocked: '', after: '', assigned: '', parent: false, children: '' },
       ],
-      ty: ['%t', 'List', [':Ticket', ':Ticket', ':Ticket']],
+      ty: ['=t', 'List', [':Ticket', ':Ticket', ':Ticket']],
       to: 'c',
     });
   });
 
   it('lists the tickets no list holds, newest first, those of one day by slug', async () => {
     await until(async () => (await unfiled('n')).re.length === 2);
-    expect(await unfiled('1')).toEqual({ id: '1', re: ['alpha', 'beta'], ty: ['%t', 'List', ['Text', 'Text']], to: 'c' });
+    expect(await unfiled('1')).toEqual({ id: '1', re: ['alpha', 'beta'], ty: ['=t', 'List', ['Text', 'Text']], to: 'c' });
   });
 
   // The columns are the board's (its arrange fills them, its view sets their windows); this
@@ -68,14 +68,14 @@ describe('the board\'s tickets', () => {
     // The board's own arrange first, which fills every column (no view paints here: its
     // terminal is no TTY, so no window is open).
     await until(async () => (await host.send(main, { id: 'w', op: 'columns', to: './model/board', fr: 'c' })).re.length > 0);
-    expect(await host.send(main, { id: '1', op: { 'fill!': ['t', ['alpha', 'beta']] }, ty: [['%t', 'List', 'Text'], ['%t', 'List', ['%t', 'List', ['Text', 'Text']]]], to: './model/tickets', fr: 'c' }))
+    expect(await host.send(main, { id: '1', op: { 'fill!': ['t', ['alpha', 'beta']] }, ty: [['=t', 'List', 'Text'], ['=t', 'List', ['=t', 'List', ['Text', 'Text']]]], to: './model/tickets', fr: 'c' }))
       .toEqual({ id: '1', re: '#<:>', ty: '*', to: 'c' });
     expect(await host.send(main, { id: '2', op: { 'window!': ['t', 1, 1] }, ty: ['Text', 'Integer', 'Integer'], to: './model/tickets', fr: 'c' }))
       .toEqual({ id: '2', re: '#<:>', ty: '*', to: 'c' });
     expect(await host.send(main, { id: 'S', op: '$sub', to: './model/tickets:shown', fr: 'c' })).toEqual({
       id: 'S',
       re: { slug: 'beta', title: 'Beta', created: '', rejected: false, commit: '', branch: '', blocked: '', after: '', assigned: '', parent: false, children: '' },
-      ty: ['%t', 'List', ':Ticket'],
+      ty: ['=t', 'List', ':Ticket'],
       to: 'c',
       fr: ':shown',
     });
@@ -87,7 +87,7 @@ describe('the board\'s tickets', () => {
     expect(pulled('S')).toEqual([{
       id: 'S',
       re: { slug: 'beta', title: 'Beta, seen', created: '', rejected: false, commit: '', branch: '', blocked: '', after: '', assigned: '', parent: false, children: '' },
-      ty: ['%t', 'List', ':Ticket'],
+      ty: ['=t', 'List', ':Ticket'],
       to: 'c',
       fr: ':shown',
     }]);
@@ -163,7 +163,7 @@ describe('the board\'s tickets', () => {
     await until(async () => (await unfiled('n')).re.includes('epsilon'));
     expect(await unfiled('2')).toEqual({ id: '2', re: ['epsilon', 'gamma', 'alpha', 'beta', 'delta'], ty: texts(['epsilon', 'gamma', 'alpha', 'beta', 'delta']), to: 'c' });
     expect(await tickets_('3', ['epsilon'])).toEqual({
-      id: '3', re: { slug: 'epsilon', title: 'Epsilon', created: '2026-12-04', rejected: false, commit: '', branch: '', blocked: '', after: '', assigned: '', parent: false, children: '' }, ty: ['%t', 'List', ':Ticket'], to: 'c',
+      id: '3', re: { slug: 'epsilon', title: 'Epsilon', created: '2026-12-04', rejected: false, commit: '', branch: '', blocked: '', after: '', assigned: '', parent: false, children: '' }, ty: ['=t', 'List', ':Ticket'], to: 'c',
     });
     rmSync(join(tickets, 'epsilon.md'));
     await until(async () => !(await unfiled('n')).re.includes('epsilon'));
@@ -198,14 +198,14 @@ describe('the board\'s tickets', () => {
     await send('3', { 'set_blocked!': ['kappa', 'paused'] }, ['Text', 'Text']);
     await until(() => text().includes('paused'));
     expect(text()).toBe('---\nother: x\ncreated: 2026-12-01\nchildren: a, b\nblocked: paused\nassigned: mini\n---\n# Kappa\n');
-    await send('4', { 'set_children!': ['kappa', ['b']] }, ['Text', ['%t', 'List', ['Text']]]);
+    await send('4', { 'set_children!': ['kappa', ['b']] }, ['Text', ['=t', 'List', ['Text']]]);
     await until(() => text().includes('children: b\n'));
     await send('5', { 'set_assigned!': ['kappa', ''] }, ['Text', 'Text']);
     await until(() => !text().includes('assigned:'));
     await send('6', { 'set_blocked!': ['kappa', ''] }, ['Text', 'Text']);
     await until(() => !text().includes('blocked:'));
     expect(text()).toBe('---\nother: x\ncreated: 2026-12-01\nchildren: b\n---\n# Kappa\n');
-    await send('7', { 'set_children!': ['kappa', []] }, ['Text', ['%t', 'List']]);
+    await send('7', { 'set_children!': ['kappa', []] }, ['Text', ['=t', 'List']]);
     await until(() => text().includes('children:\n'));
     // Emptied, it is a parent still, and stays one as another field is written.
     expect(text()).toBe('---\nother: x\ncreated: 2026-12-01\nchildren:\n---\n# Kappa\n');

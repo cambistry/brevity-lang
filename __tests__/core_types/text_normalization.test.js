@@ -44,7 +44,7 @@ describe('Text is NFC where it enters a program', () => {
   // As a folder's names and the process's args arrive from the host.
   it('Text in a list, composed as it arrives', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: { listed: 'e\u0301' }, ty: ['%t', 'List', 'Text'], fr: 'c' } },
+      { input: { id: '1', op: { listed: 'e\u0301' }, ty: ['=t', 'List', 'Text'], fr: 'c' } },
       { output: { id: '1', re: 1, ty: 'Integer', to: 'c' } },
     );
   });

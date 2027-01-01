@@ -249,7 +249,7 @@ describe('a read replied by a handler', () => {
   it('a map', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'mapRead', fr: 'c' } },
-      { output: { id: '1', re: [2, 3], ty: ['%t', 'List', ['Integer', 'Integer']], to: 'c' } },
+      { output: { id: '1', re: [2, 3], ty: ['=t', 'List', ['Integer', 'Integer']], to: 'c' } },
     );
   });
 
@@ -305,25 +305,25 @@ describe('a read replied by a handler', () => {
 
   it('a param of a List', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: { paramOfAList: [1, 2] }, ty: ['%t', 'List', ['Integer', 'Integer']], fr: 'c' } },
-      { output: { id: '1', re: [1, 2], ty: ['%t', 'List', ['Integer', 'Integer']], to: 'c' } },
+      { input: { id: '1', op: { paramOfAList: [1, 2] }, ty: ['=t', 'List', ['Integer', 'Integer']], fr: 'c' } },
+      { output: { id: '1', re: [1, 2], ty: ['=t', 'List', ['Integer', 'Integer']], to: 'c' } },
       { input: { id: '2', op: 'paramOfAListRun', fr: 'c' } },
-      { output: { id: '2', re: [1, 2], ty: ['%t', 'List', ['Integer', 'Integer']], to: 'c' } },
+      { output: { id: '2', re: [1, 2], ty: ['=t', 'List', ['Integer', 'Integer']], to: 'c' } },
     );
   });
 
   it('a param of a List of one: a List of one is its element, its tag the List\'s (notes/wire-op-args-bracketed-re-collapsed-2026-12-11.md)', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: { paramOfAListOfOne: 7 }, ty: ['%t', 'List', 'Integer'], fr: 'c' } },
-      { output: { id: '1', re: 7, ty: ['%t', 'List', 'Integer'], to: 'c' } },
+      { input: { id: '1', op: { paramOfAListOfOne: 7 }, ty: ['=t', 'List', 'Integer'], fr: 'c' } },
+      { output: { id: '1', re: 7, ty: ['=t', 'List', 'Integer'], to: 'c' } },
       { input: { id: '2', op: 'paramOfAListOfOneRun', fr: 'c' } },
-      { output: { id: '2', re: 7, ty: ['%t', 'List', 'Integer'], to: 'c' } },
+      { output: { id: '2', re: 7, ty: ['=t', 'List', 'Integer'], to: 'c' } },
     );
   });
 
   it('an element of a List param', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: { elementOfAListParam: [1, 2] }, ty: ['%t', 'List', ['Integer', 'Integer']], fr: 'c' } },
+      { input: { id: '1', op: { elementOfAListParam: [1, 2] }, ty: ['=t', 'List', ['Integer', 'Integer']], fr: 'c' } },
       { output: { id: '1', re: 1, ty: 'Integer', to: 'c' } },
       { input: { id: '2', op: 'elementOfAListParamRun', fr: 'c' } },
       { output: { id: '2', re: 1, ty: 'Integer', to: 'c' } },

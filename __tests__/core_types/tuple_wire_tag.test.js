@@ -86,7 +86,7 @@ describe('a tuple held whole as the reply', () => {
       { input: { id: '6', op: 'inst', fr: 'c' } },
       { output: { id: '6', re: [3, { k: 'b' }], ty: ['Integer', { k: 'Text' }], to: 'c' } },
       { input: { id: '7', op: 'over', fr: 'c' } },
-      { output: { id: '7', re: [1, ['#<:~g>', '#<:~p>']], ty: ['Integer', [['%f', { args: ['Integer'], re: ['Integer'], writes: false }], ['%f', { args: ['Text'], re: ['Text'], writes: false }]]], to: 'c' } },
+      { output: { id: '7', re: [1, ['#<:~g>', '#<:~p>']], ty: ['Integer', [['=f', { args: 'Integer', re: 'Integer', writes: false }], ['=f', { args: 'Text', re: 'Text', writes: false }]]], to: 'c' } },
       { input: { id: '8', op: 'empty', fr: 'c' } },
       { output: { id: '8', re: { result: [] }, ty: { result: [] }, to: 'c' } },
     );

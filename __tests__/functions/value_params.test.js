@@ -119,7 +119,7 @@ describe('a clause that matches a value — its document and errors', () => {
       @status = (state: "done") -> 1
       @status << (state: Text) -> 2
     `);
-    expect(iface.service.public.status).toEqual([{ args: [{ state: 'Text' }], re: ['Integer'], writes: false }]);
+    expect(iface.service.public.status).toEqual(['=f', { args: { state: 'Text' }, re: 'Integer', writes: false }]);
   });
 
   it('a default is written with =', () => {

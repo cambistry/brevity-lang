@@ -31,7 +31,7 @@ describe('a class\'s lambda given to its file\'s function', () => {
   it('called back there, with and without a capture, passed on to a List function, and named', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: { run: 3 }, ty: 'Integer', fr: 'c' } },
-      { output: { id: '1', re: [true, true, 4, true], ty: ['Boolean', 'Boolean', ['%t', 'List', 'Integer'], 'Boolean'], to: 'c' } },
+      { output: { id: '1', re: [true, true, 4, true], ty: ['Boolean', 'Boolean', ['=t', 'List', 'Integer'], 'Boolean'], to: 'c' } },
     );
   });
 

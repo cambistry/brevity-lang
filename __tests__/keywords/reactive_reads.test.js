@@ -10,9 +10,9 @@ import { createActor, expectActorBehavior } from '../helpers.js';
 const DOC = {
   ':s': {
     public: {
-      n: [{ re: ['Integer'], writes: false }],
-      get: [{ re: ['Integer'], writes: false }],
-      add: [{ args: ['Integer', { by: 'Integer' }], re: ['Integer'], writes: false }],
+      n: ['=f', { re: 'Integer', writes: false }],
+      get: ['=f', { re: 'Integer', writes: false }],
+      add: ['=f', { args: ['=', 'Integer', { by: 'Integer' }], re: 'Integer', writes: false }],
     },
   },
 };
@@ -127,11 +127,11 @@ describe('a read made answering a $sub', () => {
       { input: { id: '1', re: 11, ty: 'Integer', fr: './svc:s:add' } },
       { output: { id: '2', op: { $sub: [2, { by: 10 }] }, ty: ['Integer', { by: 'Integer' }], to: './svc:s:add', fr: ':many:@0' } },
       { input: { id: '2', re: 12, ty: 'Integer', fr: './svc:s:add' } },
-      { output: { id: 's', re: [11, 12], ty: ['%t', 'List', ['Integer', 'Integer']], to: 'c', fr: ':many' } },
-      { input: { op: { 'setKeys.': [2, 3] }, ty: ['%t', 'List', ['Integer', 'Integer']], fr: 'c' } },
+      { output: { id: 's', re: [11, 12], ty: ['=t', 'List', ['Integer', 'Integer']], to: 'c', fr: ':many' } },
+      { input: { op: { 'setKeys.': [2, 3] }, ty: ['=t', 'List', ['Integer', 'Integer']], fr: 'c' } },
       { output: { id: '4', op: { $sub: [3, { by: 10 }] }, ty: ['Integer', { by: 'Integer' }], to: './svc:s:add', fr: ':many:@0' } },
       { input: { id: '4', re: 13, ty: 'Integer', fr: './svc:s:add' } },
-      { output: { id: 's', re: [12, 13], ty: ['%t', 'List', ['Integer', 'Integer']], to: 'c', fr: ':many' } },
+      { output: { id: 's', re: [12, 13], ty: ['=t', 'List', ['Integer', 'Integer']], to: 'c', fr: ':many' } },
       { output: { id: '1', op: '$unsub', to: './svc:s:add', fr: ':many:@0' } },
     );
   });

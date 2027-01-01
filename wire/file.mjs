@@ -31,18 +31,18 @@ import { unionOf, optionalOf } from '../src/type_enc.js';
 const MAYBE = unionOf(['Text', null]);
 
 export const document = {
-  public: { $new: [{ args: ['Text'], re: [':'], writes: false }] },
+  public: { $new: ['=f', { args: 'Text', re: ['&', ':'], writes: false }] },
   instance: {
     public: {
-      read: [{ re: [MAYBE, MAYBE], writes: false }],
-      'write!': [{ args: ['Text', { if: optionalOf(MAYBE) }], re: ['Text'], writes: true }],
-      'delete!': [{ args: [{ if: optionalOf(MAYBE) }], re: ['Text'], writes: true }],
-      $set: [{ args: ['Text'], re: ['*Text'], writes: true }],
-      '$set.': [{ args: ['Text'], writes: true }],
-      $as: [{ re: [MAYBE], writes: false }],
-      created_at: [{ re: [MAYBE], writes: false }],
-      modified: [{ re: [MAYBE], writes: false }],
-      path: [{ re: [MAYBE], writes: false }],
+      read: ['=f', { re: ['=', MAYBE, MAYBE], writes: false }],
+      'write!': ['=f', { args: ['=', 'Text', { if: optionalOf(MAYBE) }], re: 'Text', writes: true }],
+      'delete!': ['=f', { args: { if: optionalOf(MAYBE) }, re: 'Text', writes: true }],
+      $set: ['=f', { args: 'Text', re: '*Text', writes: true }],
+      '$set.': ['=f', { args: 'Text', writes: true }],
+      $as: ['=f', { re: MAYBE, writes: false }],
+      created_at: ['=f', { re: MAYBE, writes: false }],
+      modified: ['=f', { re: MAYBE, writes: false }],
+      path: ['=f', { re: MAYBE, writes: false }],
     },
   },
 };

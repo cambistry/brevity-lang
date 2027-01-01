@@ -47,8 +47,8 @@ describe('a *Map cell written in place', () => {
 
   it('its declaration, and a local cell\'s; a cell never written in place is not', () => {
     expect(actor.stateVarDecls.map(printContract)).toEqual([
-      'held tagged ["%t","Map",["Text","Integer"]], written in place',
-      'plain tagged ["%t","Map",["Text","Integer"]]',
+      'held tagged ["=t","Map",["Text","Integer"]], written in place',
+      'plain tagged ["=t","Map",["Text","Integer"]]',
     ]);
     expect(nodes(functionIn(tree, '@local'), 'RefDecl').map(printContract)).toEqual(['own written in place']);
   });

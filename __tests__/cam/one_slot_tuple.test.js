@@ -43,7 +43,7 @@ describe('a one-slot tuple travels as its value', () => {
 
   it('a List of one, by its List tag, is a lone arg', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: { first: 5 }, ty: ['%t', 'List', 'Integer'], fr: 'c' } },
+      { input: { id: '1', op: { first: 5 }, ty: ['=t', 'List', 'Integer'], fr: 'c' } },
       { output: { id: '1', re: 5, ty: 'Integer', to: 'c' } },
     );
   });
@@ -64,8 +64,8 @@ describe('a one-slot tuple travels as its value', () => {
       { input: { id: '1', op: 'empty', fr: 'c' } },
       { output: { id: '1', re: [], ty: ':Bag', to: 'c' } },
       { input: { id: '2', op: 'none', fr: 'c' } },
-      { output: { id: '2', re: [], ty: ['%t', 'List'], to: 'c' } },
-      { input: { id: '3', op: { first: [] }, ty: ['%t', 'List'], fr: 'c' } },
+      { output: { id: '2', re: [], ty: ['=t', 'List'], to: 'c' } },
+      { input: { id: '3', op: { first: [] }, ty: ['=t', 'List'], fr: 'c' } },
       { output: { id: '3', re: null, ty: 'null', to: 'c' } },
     );
   });

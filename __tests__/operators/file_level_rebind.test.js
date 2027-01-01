@@ -69,7 +69,7 @@ describe('a value bound again at file level, read in its stretch', () => {
       { input: { id: '3', op: 'named', fr: 'c' } },
       { output: { id: '3', re: { g: 5 }, ty: { g: 'Integer' }, to: 'c' } },
       { input: { id: '4', op: 'list', fr: 'c' } },
-      { output: { id: '4', re: [2, 3], ty: ['%t', 'List', ['Integer', 'Integer']], to: 'c' } },
+      { output: { id: '4', re: [2, 3], ty: ['=t', 'List', ['Integer', 'Integer']], to: 'c' } },
       { input: { id: '5', op: 'arg', fr: 'c' } },
       { output: { id: '5', re: 105, ty: 'Integer', to: 'c' } },
     );

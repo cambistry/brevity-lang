@@ -116,14 +116,14 @@ describe('a caller\'s annotation', () => {
         x Integer | Text = Svc.f()
         return x
       }
-    `, { remotes: [{ path: './s', service: { public: { f: [{ re: ['%or', 'Integer', 'Text'], writes: false }] } } }] })).not.toThrow();
+    `, { remotes: [{ path: './s', service: { public: { f: ['=f', { re: ['=or', 'Integer', 'Text'], writes: false }] } } }] })).not.toThrow();
     expect(() => compileSource(`
       use Svc = "./s"
       @g = {
         x Integer = Svc.f()
         return x
       }
-    `, { remotes: [{ path: './s', service: { public: { f: [{ re: ['Anything'], writes: false }] } } }] })).not.toThrow();
+    `, { remotes: [{ path: './s', service: { public: { f: ['=f', { re: 'Anything', writes: false }] } } }] })).not.toThrow();
   });
 
   it('a destructured key has to be in every shape', () => {
@@ -247,9 +247,9 @@ describe('a caller\'s annotation on an overload', () => {
   it('checks a doc', () => {
     const docs = { remotes: [{ path: './s', service: {
       public: {
-        f: [
-          { args: ['Integer'], re: ['Text'], writes: false },
-          { args: ['Text'], re: ['Integer'], writes: false },
+        f: ['=f',
+          { args: 'Integer', re: 'Text', writes: false },
+          { args: 'Text', re: 'Integer', writes: false },
         ],
       },
     } }] };
@@ -502,8 +502,8 @@ describe('at runtime', () => {
 
   it('a typed bind waits for a service\'s reply', async () => {
     const actor = await createActor(remote, { compileOptions: { remotes: [
-      { path: './s', service: { public: { f: [{ re: ['Integer'], writes: false }] } } },
-      { path: './t', service: { public: { f: [{ re: ['%or', 'Integer', 'Text'], writes: false }] } } },
+      { path: './s', service: { public: { f: ['=f', { re: 'Integer', writes: false }] } } },
+      { path: './t', service: { public: { f: ['=f', { re: ['=or', 'Integer', 'Text'], writes: false }] } } },
     ] } });
     await expectActorBehavior(actor,
       { input: { id: 'x', op: 'go', fr: 'c' } },
@@ -515,8 +515,8 @@ describe('at runtime', () => {
 
   it('a remote\'s shapes reach the caller', async () => {
     const actor = await createActor(remote, { compileOptions: { remotes: [
-      { path: './s', service: { public: { f: [{ re: ['Integer'], writes: false }] } } },
-      { path: './t', service: { public: { f: [{ re: ['%or', 'Integer', 'Text'], writes: false }] } } },
+      { path: './s', service: { public: { f: ['=f', { re: 'Integer', writes: false }] } } },
+      { path: './t', service: { public: { f: ['=f', { re: ['=or', 'Integer', 'Text'], writes: false }] } } },
     ] } });
     await expectActorBehavior(actor,
       { input: { id: 'x', op: 'goUnion', fr: 'c' } },

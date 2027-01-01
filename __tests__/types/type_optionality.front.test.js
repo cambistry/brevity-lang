@@ -24,7 +24,7 @@ describe('types show their optional fields bracketed', () => {
     const { interface: iface } = extract(`
       term Btn(on: (Integer, [Text], k: Integer, [j: Boolean]) -> ())
     `);
-    expect(iface.service.types[':Btn']).toEqual([{ on: ['%f', { args: ['Integer', ['%opt', 'Text'], { k: 'Integer', j: ['%opt', 'Boolean'] }], re: [], writes: false }] }]);
+    expect(iface.service.types[':Btn']).toEqual({ on: ['=f', { args: ['=', 'Integer', ['=opt', 'Text'], { k: 'Integer', j: ['=opt', 'Boolean'] }], re: [], writes: false }] });
   });
 
   it('in the one shape: required, [optional] positional, then required, [optional] named', () => {
@@ -45,7 +45,7 @@ describe('type defaults — a named field typed by its default', () => {
     const { interface: iface } = extract(`
       term Prefs(Text = "plain", size: = 12, bold: = false)
     `);
-    expect(iface.service.types).toEqual({ ':Prefs': [['%opt', 'Text'], { size: ['%opt', 'Integer'], bold: ['%opt', 'Boolean'] }] });
+    expect(iface.service.types).toEqual({ ':Prefs': ['=', ['=opt', 'Text'], { size: ['=opt', 'Integer'], bold: ['=opt', 'Boolean'] }] });
   });
 
   it('a null default gives no type', () => {

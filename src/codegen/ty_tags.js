@@ -4,7 +4,7 @@
 // the members worked out here. See notes/session-2026-11-06-ty-from-value.md.
 // Types are encoded (src/type_enc.js); `typeDecls` keys each declared type by its
 // address.
-import { members, isUnion, isList } from '../type_enc.js';
+import { members, isUnion, isList, isFn, fnSignatures } from '../type_enc.js';
 
 const mentionsAnything = (t) => t === 'Anything' || (Array.isArray(t) ? t.some(mentionsAnything)
   : t && typeof t === 'object' ? Object.values(t).some(mentionsAnything) : false);
@@ -14,7 +14,7 @@ const ENC_KINDS = new Set(['Integer', 'Float', 'Decimal', 'Text', 'Boolean']);
 // function's type is by its replies: what its args take is its own (`else -> 0` takes
 // `Anything`), but a reply declared wider than the value's (`() -> (Anything)`) can't be its tag.
 export function isDynamicTy(t) {
-  if (Array.isArray(t) && t[0] === '%f') return t.slice(1).some((c) => c && typeof c === 'object' && isDynamicTy(c.re));
+  if (isFn(t)) return fnSignatures(t).some((c) => c && typeof c === 'object' && isDynamicTy(c.re));
   return t !== undefined && (mentionsAnything(t) || isUnion(t));
 }
 

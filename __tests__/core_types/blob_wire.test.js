@@ -51,7 +51,7 @@ describe('a Blob on the wire', () => {
       { input: { id: '1', op: 'empty', fr: 'c' } },
       { output: { id: '1', re: '', ty: 'Blob', to: 'c' } },
       { input: { id: '2', op: 'list', fr: 'c' } },
-      { output: { id: '2', re: ['/wA=', 'AQ=='], ty: ['%t', 'List', ['Blob', 'Blob']], to: 'c' } },
+      { output: { id: '2', re: ['/wA=', 'AQ=='], ty: ['=t', 'List', ['Blob', 'Blob']], to: 'c' } },
       { input: { id: '3', op: { through: '/+4=' }, ty: 'Blob', fr: 'c' } },
       { output: { id: '3', re: '/+4=', ty: 'Blob', to: 'c' } },
     );

@@ -87,19 +87,19 @@ describe('a loop\'s body, an if\'s block and an inlined lambda\'s', () => {
 
   it('a List function\'s lambda writes a cell of the body around it', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: { fresh: ['a', 'b', 'a'] }, ty: ['%t', 'List', ['Text', 'Text', 'Text']], fr: 'c' } },
-      { output: { id: '1', re: [true, true, false], ty: ['%t', 'List', ['Boolean', 'Boolean', 'Boolean']], to: 'c' } },
+      { input: { id: '1', op: { fresh: ['a', 'b', 'a'] }, ty: ['=t', 'List', ['Text', 'Text', 'Text']], fr: 'c' } },
+      { output: { id: '1', re: [true, true, false], ty: ['=t', 'List', ['Boolean', 'Boolean', 'Boolean']], to: 'c' } },
     );
   });
 
   it('a Tuple bound in a List function\'s lambda, its field the lambda\'s value', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: { created: ['2026-12-06', '2026-12-07'] }, ty: ['%t', 'List', ['Text', 'Text']], fr: 'c' } },
-      { output: { id: '1', re: ['2026-12-06', '2026-12-07'], ty: ['%t', 'List', ['Text', 'Text']], to: 'c' } },
-      { input: { id: '2', op: { lambdaTuple: ['a', 'b'] }, ty: ['%t', 'List', ['Text', 'Text']], fr: 'c' } },
-      { output: { id: '2', re: [2, 2], ty: ['%t', 'List', ['Integer', 'Integer']], to: 'c' } },
-      { input: { id: '3', op: { filtered: ['a', 'bb', 'cc'] }, ty: ['%t', 'List', ['Text', 'Text', 'Text']], fr: 'c' } },
-      { output: { id: '3', re: ['bb', 'cc'], ty: ['%t', 'List', ['Text', 'Text']], to: 'c' } },
+      { input: { id: '1', op: { created: ['2026-12-06', '2026-12-07'] }, ty: ['=t', 'List', ['Text', 'Text']], fr: 'c' } },
+      { output: { id: '1', re: ['2026-12-06', '2026-12-07'], ty: ['=t', 'List', ['Text', 'Text']], to: 'c' } },
+      { input: { id: '2', op: { lambdaTuple: ['a', 'b'] }, ty: ['=t', 'List', ['Text', 'Text']], fr: 'c' } },
+      { output: { id: '2', re: [2, 2], ty: ['=t', 'List', ['Integer', 'Integer']], to: 'c' } },
+      { input: { id: '3', op: { filtered: ['a', 'bb', 'cc'] }, ty: ['=t', 'List', ['Text', 'Text', 'Text']], fr: 'c' } },
+      { output: { id: '3', re: ['bb', 'cc'], ty: ['=t', 'List', ['Text', 'Text']], to: 'c' } },
     );
   });
 

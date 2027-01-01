@@ -62,25 +62,25 @@ describe("a lambda's writes claim, given to another actor", () => {
   `;
 
   it("an anonymous one's by its body, in the file's body and in a handler", async () => {
-    const actor = await createActor(script, { expects: [{ output: { id: '1', op: { f: '#<:@0>' }, ty: ['%f', { re: ['Integer'], writes: false }], to: './s' } }] });
+    const actor = await createActor(script, { expects: [{ output: { id: '1', op: { f: '#<:@0>' }, ty: ['=f', { re: 'Integer', writes: false }], to: './s' } }] });
     await expectActorBehavior(actor,
       { input: { id: '1', re: 6, ty: 'Integer', fr: './s' } },
       { input: { id: 'a', op: 'h', fr: 'c' } },
-      { output: { id: '2', op: { f: '#<:h:@0>' }, ty: ['%f', { re: ['Integer'], writes: false }], to: './s', fr: ':h' } },
+      { output: { id: '2', op: { f: '#<:h:@0>' }, ty: ['=f', { re: 'Integer', writes: false }], to: './s', fr: ':h' } },
       { input: { id: '2', re: 5, ty: 'Integer', to: ':h' } },
       { output: { id: 'a', re: 5, ty: 'Integer', to: 'c' } });
   });
 
   it("a local function's by its name", async () => {
-    const actor = await createActor(script, { expects: [{ output: { id: '1', op: { f: '#<:@0>' }, ty: ['%f', { re: ['Integer'], writes: false }], to: './s' } }] });
+    const actor = await createActor(script, { expects: [{ output: { id: '1', op: { f: '#<:@0>' }, ty: ['=f', { re: 'Integer', writes: false }], to: './s' } }] });
     await expectActorBehavior(actor,
       { input: { id: '1', re: 6, ty: 'Integer', fr: './s' } },
       { input: { id: 'a', op: 'local', fr: 'c' } },
-      { output: { id: '2', op: { f: '#<:local:g>' }, ty: ['%f', { re: ['Integer'], writes: false }], to: './s', fr: ':local' } });
+      { output: { id: '2', op: { f: '#<:local:g>' }, ty: ['=f', { re: 'Integer', writes: false }], to: './s', fr: ':local' } });
   });
 
   it('a local one written as an expression runs it', async () => {
-    const actor = await createActor(script, { expects: [{ output: { id: '1', op: { f: '#<:@0>' }, ty: ['%f', { re: ['Integer'], writes: false }], to: './s' } }] });
+    const actor = await createActor(script, { expects: [{ output: { id: '1', op: { f: '#<:@0>' }, ty: ['=f', { re: 'Integer', writes: false }], to: './s' } }] });
     await expectActorBehavior(actor,
       { input: { id: '1', re: 6, ty: 'Integer', fr: './s' } },
       { input: { id: 'a', op: 'runs!', fr: 'c' } },
@@ -88,7 +88,7 @@ describe("a lambda's writes claim, given to another actor", () => {
   });
 
   it('a quiet one written as an expression runs it', async () => {
-    const actor = await createActor(script, { expects: [{ output: { id: '1', op: { f: '#<:@0>' }, ty: ['%f', { re: ['Integer'], writes: false }], to: './s' } }] });
+    const actor = await createActor(script, { expects: [{ output: { id: '1', op: { f: '#<:@0>' }, ty: ['=f', { re: 'Integer', writes: false }], to: './s' } }] });
     await expectActorBehavior(actor,
       { input: { id: '1', re: 6, ty: 'Integer', fr: './s' } },
       { input: { id: 'a', op: 'quietRuns!', fr: 'c' } },
@@ -96,7 +96,7 @@ describe("a lambda's writes claim, given to another actor", () => {
   });
 
   it('one with a type returns its value, a final write the cell', async () => {
-    const actor = await createActor(script, { expects: [{ output: { id: '1', op: { f: '#<:@0>' }, ty: ['%f', { re: ['Integer'], writes: false }], to: './s' } }] });
+    const actor = await createActor(script, { expects: [{ output: { id: '1', op: { f: '#<:@0>' }, ty: ['=f', { re: 'Integer', writes: false }], to: './s' } }] });
     await expectActorBehavior(actor,
       { input: { id: '1', re: 6, ty: 'Integer', fr: './s' } },
       { input: { id: 'a', op: 'typed!', fr: 'c' } },
@@ -108,19 +108,19 @@ describe("a lambda's writes claim, given to another actor", () => {
   });
 
   it('one that writes says so', async () => {
-    const actor = await createActor(script, { expects: [{ output: { id: '1', op: { f: '#<:@0>' }, ty: ['%f', { re: ['Integer'], writes: false }], to: './s' } }] });
+    const actor = await createActor(script, { expects: [{ output: { id: '1', op: { f: '#<:@0>' }, ty: ['=f', { re: 'Integer', writes: false }], to: './s' } }] });
     await expectActorBehavior(actor,
       { input: { id: '1', re: 6, ty: 'Integer', fr: './s' } },
       { input: { id: 'a', op: 'writing!', fr: 'c' } },
-      { output: { id: '2', op: { w: '#<:writing!:@0>' }, ty: ['%f', { re: ['Integer'], writes: true }], to: './s', fr: ':writing!' } });
+      { output: { id: '2', op: { w: '#<:writing!:@0>' }, ty: ['=f', { re: 'Integer', writes: true }], to: './s', fr: ':writing!' } });
   });
 
   it("a local function that writes says so, by its name, and is called back at its address", async () => {
-    const actor = await createActor(script, { expects: [{ output: { id: '1', op: { f: '#<:@0>' }, ty: ['%f', { re: ['Integer'], writes: false }], to: './s' } }] });
+    const actor = await createActor(script, { expects: [{ output: { id: '1', op: { f: '#<:@0>' }, ty: ['=f', { re: 'Integer', writes: false }], to: './s' } }] });
     await expectActorBehavior(actor,
       { input: { id: '1', re: 6, ty: 'Integer', fr: './s' } },
       { input: { id: 'a', op: 'localWriting!', fr: 'c' } },
-      { output: { id: '2', op: { w: '#<:localWriting!:g!>' }, ty: ['%f', { re: ['Integer'], writes: true }], to: './s', fr: ':localWriting!' } },
+      { output: { id: '2', op: { w: '#<:localWriting!:g!>' }, ty: ['=f', { re: 'Integer', writes: true }], to: './s', fr: ':localWriting!' } },
       { input: { id: 'b', op: 'g!', to: ':localWriting!:g!', fr: './s' } },
       { output: { id: 'b', re: 4, ty: 'Integer', to: './s', fr: ':localWriting!:g!' } },
       { input: { id: '2', re: 4, ty: 'Integer', to: ':localWriting!' } },
@@ -128,19 +128,19 @@ describe("a lambda's writes claim, given to another actor", () => {
   });
 
   it("a quiet one says so, by its name", async () => {
-    const actor = await createActor(script, { expects: [{ output: { id: '1', op: { f: '#<:@0>' }, ty: ['%f', { re: ['Integer'], writes: false }], to: './s' } }] });
+    const actor = await createActor(script, { expects: [{ output: { id: '1', op: { f: '#<:@0>' }, ty: ['=f', { re: 'Integer', writes: false }], to: './s' } }] });
     await expectActorBehavior(actor,
       { input: { id: '1', re: 6, ty: 'Integer', fr: './s' } },
       { input: { id: 'a', op: 'localQuiet!', fr: 'c' } },
-      { output: { id: '2', op: { q: '#<:localQuiet!:g.>' }, ty: ['%f', { writes: true }], to: './s', fr: ':localQuiet!' } });
+      { output: { id: '2', op: { q: '#<:localQuiet!:g.>' }, ty: ['=f', { writes: true }], to: './s', fr: ':localQuiet!' } });
   });
 
   it("a local one written as an expression that writes says so, and is called back", async () => {
-    const actor = await createActor(script, { expects: [{ output: { id: '1', op: { f: '#<:@0>' }, ty: ['%f', { re: ['Integer'], writes: false }], to: './s' } }] });
+    const actor = await createActor(script, { expects: [{ output: { id: '1', op: { f: '#<:@0>' }, ty: ['=f', { re: 'Integer', writes: false }], to: './s' } }] });
     await expectActorBehavior(actor,
       { input: { id: '1', re: 6, ty: 'Integer', fr: './s' } },
       { input: { id: 'a', op: 'exprWriting!', fr: 'c' } },
-      { output: { id: '2', op: { w: '#<:exprWriting!:g!>' }, ty: ['%f', { re: ['Integer'], writes: true }], to: './s', fr: ':exprWriting!' } },
+      { output: { id: '2', op: { w: '#<:exprWriting!:g!>' }, ty: ['=f', { re: 'Integer', writes: true }], to: './s', fr: ':exprWriting!' } },
       { input: { id: 'b', op: 'g!', to: ':exprWriting!:g!', fr: './s' } },
       { output: { id: 'b', re: 3, ty: 'Integer', to: './s', fr: ':exprWriting!:g!' } },
       { input: { id: '2', re: 3, ty: 'Integer', to: ':exprWriting!' } },

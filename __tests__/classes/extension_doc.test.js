@@ -13,20 +13,20 @@ import { createActor, expectActorBehavior } from '../helpers.js';
 const DOC = {
   ':A': {
     public: {
-      $new: [{ re: [':A'], writes: false }],
-      total: [{ re: ['Integer'], writes: false }],
-      f: [{ re: ['Integer'], writes: false }],
+      $new: ['=f', { re: ['&', ':A'], writes: false }],
+      total: ['=f', { re: 'Integer', writes: false }],
+      f: ['=f', { re: 'Integer', writes: false }],
     },
     protected: {
-      '~count': [{ re: ['Integer'], writes: false }],
-      '~h': [{ args: ['Integer'], re: ['Integer'], writes: false }],
-      '~k': [{ re: ['Integer'], writes: false }],
+      '~count': ['=f', { re: 'Integer', writes: false }],
+      '~h': ['=f', { args: 'Integer', re: 'Integer', writes: false }],
+      '~k': ['=f', { re: 'Integer', writes: false }],
     },
     ':total': {
-      public: { $get: [{ re: ['Integer'], writes: false }], $set: [{ args: ['Integer'], writes: true }] },
+      public: { $get: ['=f', { re: 'Integer', writes: false }], $set: ['=f', { args: 'Integer', writes: true }] },
     },
     ':~count': {
-      public: { $get: [{ re: ['Integer'], writes: false }], $set: [{ args: ['Integer'], writes: true }] },
+      public: { $get: ['=f', { re: 'Integer', writes: false }], $set: ['=f', { args: 'Integer', writes: true }] },
     },
     instance: {},
   },
@@ -50,9 +50,9 @@ describe('the override table, as the child sends it', () => {
     await createActor(child, {
       compileOptions: { remotes: [{ path: 'svc', service: DOC }] },
       expects: [
-        { output: { id: '1', op: { $extend: { block: ['total', 'f', '~count', '~h'] } }, ty: { block: ['%t', 'List', ['Text', 'Text', 'Text', 'Text']] }, to: 'svc:A', fr: ':B' } },
+        { output: { id: '1', op: { $extend: { block: ['total', 'f', '~count', '~h'] } }, ty: { block: ['=t', 'List', ['Text', 'Text', 'Text', 'Text']] }, to: 'svc:A', fr: ':B' } },
         { input: { id: '1', re: [], to: ':B', fr: 'svc:A' } },
-        { output: { id: '2', op: { $extend: { block: ['total', 'f', '~count', '~h', '~k'] } }, ty: { block: ['%t', 'List', ['Text', 'Text', 'Text', 'Text', 'Text']] }, as: ':C', to: 'svc:A', fr: ':B' } },
+        { output: { id: '2', op: { $extend: { block: ['total', 'f', '~count', '~h', '~k'] } }, ty: { block: ['=t', 'List', ['Text', 'Text', 'Text', 'Text', 'Text']] }, as: ':C', to: 'svc:A', fr: ':B' } },
         { input: { id: '2', re: [], to: ':B', fr: 'svc:A' } },
       ],
     });
@@ -62,9 +62,9 @@ describe('the override table, as the child sends it', () => {
     const actor = await createActor(child, {
       compileOptions: { remotes: [{ path: 'svc', service: DOC }] },
       expects: [
-        { output: { id: '1', op: { $extend: { block: ['total', 'f', '~count', '~h'] } }, ty: { block: ['%t', 'List', ['Text', 'Text', 'Text', 'Text']] }, to: 'svc:A', fr: ':B' } },
+        { output: { id: '1', op: { $extend: { block: ['total', 'f', '~count', '~h'] } }, ty: { block: ['=t', 'List', ['Text', 'Text', 'Text', 'Text']] }, to: 'svc:A', fr: ':B' } },
         { input: { id: '1', re: [], to: ':B', fr: 'svc:A' } },
-        { output: { id: '2', op: { $extend: { block: ['total', 'f', '~count', '~h', '~k'] } }, ty: { block: ['%t', 'List', ['Text', 'Text', 'Text', 'Text', 'Text']] }, as: ':C', to: 'svc:A', fr: ':B' } },
+        { output: { id: '2', op: { $extend: { block: ['total', 'f', '~count', '~h', '~k'] } }, ty: { block: ['=t', 'List', ['Text', 'Text', 'Text', 'Text', 'Text']] }, as: ':C', to: 'svc:A', fr: ':B' } },
         { input: { id: '2', re: [], to: ':B', fr: 'svc:A' } },
       ],
     });

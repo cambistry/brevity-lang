@@ -16,12 +16,12 @@ describe('a type declared in a class', () => {
       }
     `);
     expect(iface.service).toEqual({
-      types: { ':P': ['Integer'] },
-      ':S': { types: { ':Widget': ['Text', 'Text'] } },
+      types: { ':P': 'Integer' },
+      ':S': { types: { ':Widget': ['=', 'Text', 'Text'] } },
       ':W': {
-        public: { $new: [{ re: [':W'], writes: false }] },
-        types: { ':X': ['Integer'] },
-        instance: { public: { get: [{ re: [':W:X'], writes: false }] } },
+        public: { $new: ['=f', { re: ['&', ':W'], writes: false }] },
+        types: { ':X': 'Integer' },
+        instance: { public: { get: ['=f', { re: ':W:X', writes: false }] } },
       },
     });
   });

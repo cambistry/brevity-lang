@@ -143,7 +143,7 @@ describe('a List of a term', () => {
 
   it('a List function whose function gives one builds it', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: { go: ['a', 'b'] }, ty: ['%t', 'List', ['Text', 'Text']], fr: 'c' } },
-      { output: { id: '1', re: [['a', { k: 2 }], ['b', { k: 2 }]], ty: ['%t', 'List', [':P', ':P']], to: 'c' } });
+      { input: { id: '1', op: { go: ['a', 'b'] }, ty: ['=t', 'List', ['Text', 'Text']], fr: 'c' } },
+      { output: { id: '1', re: [['a', { k: 2 }], ['b', { k: 2 }]], ty: ['=t', 'List', [':P', ':P']], to: 'c' } });
   });
 });

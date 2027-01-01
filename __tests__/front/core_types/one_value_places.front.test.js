@@ -200,6 +200,6 @@ describe('a call that may reply none, as the reply, or that replies one', () => 
 
   it('stands', () => {
     expect(printContract(functionIn(tree, '@element'))).toMatch(/^@element replies \["List\[Integer\]"\]/);
-    for (const name of ['@reply', '@forward', '@declared']) expect(printContract(functionIn(tree, name))).toContain('(Boolean) -> (Integer | ())');
+    for (const name of ['@reply', '@forward', '@declared']) expect(printContract(functionIn(tree, name))).toContain('(Boolean) -> (Integer) | ()');
   });
 });

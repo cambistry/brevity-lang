@@ -75,7 +75,7 @@ describe("a spread's call runs where it's written — runtime", () => {
       { input: { id: '3', op: 'reset!', fr: 'c' } },
       { output: { id: '3', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '4', op: 'listed!', fr: 'c' } },
-      { output: { id: '4', re: [0, 1, 1], ty: ['%t', 'List', ['Integer', 'Integer', 'Integer']], to: 'c' } },
+      { output: { id: '4', re: [0, 1, 1], ty: ['=t', 'List', ['Integer', 'Integer', 'Integer']], to: 'c' } },
       { input: { id: '5', op: 'reset!', fr: 'c' } },
       { output: { id: '5', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '6', op: 'replied!', fr: 'c' } },

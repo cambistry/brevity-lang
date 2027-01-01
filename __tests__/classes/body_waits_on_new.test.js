@@ -13,7 +13,7 @@ const script = `
   @poke. = { pokes <- pokes + 1 }
   @seen = { last + pokes * 10 }
 `;
-const remotes = [{ path: '/service', params: '()', service: { public: { n: [{ re: ['Integer'], writes: false }] } } }];
+const remotes = [{ path: '/service', params: '()', service: { public: { n: ['=f', { re: 'Integer', writes: false }] } } }];
 
 describe('a body waiting on the actor it makes', () => {
   it('takes only the reply, though a request has its id', async () => {

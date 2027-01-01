@@ -111,13 +111,13 @@ describe("a call of this program's own", () => {
 
 describe("a call of another program's", () => {
   const DOC = {
-    public: { get: [{ re: ['Integer'], writes: false }] },
+    public: { get: ['=f', { re: 'Integer', writes: false }] },
     ':Counter': {
-      public: { $new: [{ args: ['Integer'], re: [':Counter'], writes: false }] },
-      instance: { public: { get: [{ re: ['Integer'], writes: false }] } },
+      public: { $new: ['=f', { args: 'Integer', re: ['&', ':Counter'], writes: false }] },
+      instance: { public: { get: ['=f', { re: 'Integer', writes: false }] } },
     },
   };
-  const RAW = { public: { get: [{ re: ['Integer'], writes: false }] } };
+  const RAW = { public: { get: ['=f', { re: 'Integer', writes: false }] } };
   const remotes = [{ path: './svc', service: DOC }, { path: './raw', service: RAW }];
   const tree = compileTree(`
     use Svc = "./svc"

@@ -51,16 +51,16 @@ describe('class members in the service document', () => {
     `).interface.service).toEqual({
       ':C': {
         public: {
-          $new: [{ args: ['Integer'], re: [':C'], writes: false }],
-          count: [{ re: ['Integer'], writes: false }],
+          $new: ['=f', { args: 'Integer', re: ['&', ':C'], writes: false }],
+          count: ['=f', { re: 'Integer', writes: false }],
         },
         ':count': {
           public: {
-            $get: [{ re: ['Integer'], writes: false }],
-            $set: [{ args: ['Integer'], writes: true }],
+            $get: ['=f', { re: 'Integer', writes: false }],
+            $set: ['=f', { args: 'Integer', writes: true }],
           },
         },
-        instance: { public: { n: [{ re: ['Integer'], writes: false }] } },
+        instance: { public: { n: ['=f', { re: 'Integer', writes: false }] } },
       },
     });
   });

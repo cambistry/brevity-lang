@@ -14,7 +14,7 @@ const script = `
 `;
 const remotes = [{ path: '/store', service: {
   public: {
-    label: [{ args: ['Text'], re: ['Text'], writes: false }],
+    label: ['=f', { args: 'Text', re: 'Text', writes: false }],
   },
 } }];
 
@@ -32,7 +32,7 @@ describe('a wait inside a wait', () => {
       { input: { id: first.id, re: 'X', ty: 'Text', fr: '/store', to: ':fetch.' } },
       { input: { id: second.id, re: 'Y', ty: 'Text', fr: '/store', to: ':fetch.' } },
       { input: { id: '3', op: 'got', fr: 'c' } },
-      { output: { id: '3', re: expect.arrayContaining(['X', 'Y']), ty: ['%t', 'List', ['Text', 'Text']], to: 'c' } },
+      { output: { id: '3', re: expect.arrayContaining(['X', 'Y']), ty: ['=t', 'List', ['Text', 'Text']], to: 'c' } },
     );
   });
 });

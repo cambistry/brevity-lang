@@ -20,7 +20,7 @@ import { expectBehavior } from '../helpers.js';
 // global `to`, with the caller's addresses translated on the way.
 // ═══════════════════════════════════════════════════════════════════════════════
 
-const fn = ['%f', { re: ['Integer'], writes: false }];
+const fn = ['=f', { re: 'Integer', writes: false }];
 
 const script = `
   use Svc = "./svc" as {

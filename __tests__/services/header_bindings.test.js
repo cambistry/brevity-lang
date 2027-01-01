@@ -18,14 +18,14 @@ describe('use bindings — forms', () => {
       use S = Store
       @go. = { S.ping... }
     `;
-    expect(() => compile(extract(src).ast, { remotes: [{ path: 'Store', service: { public: { 'ping.': [{ writes: true }] } } }] }))
+    expect(() => compile(extract(src).ast, { remotes: [{ path: 'Store', service: { public: { 'ping.': ['=f', { writes: true }] } } }] }))
       .not.toThrow();
   });
 
 });
 
 describe('inline definition wins over the remote document', () => {
-  const remotes = [{ path: '/db', service: { public: { 'put.': [{ args: [{ key: 'Text', value: 'Text' }], writes: true }] } } }];
+  const remotes = [{ path: '/db', service: { public: { 'put.': ['=f', { args: { key: 'Text', value: 'Text' }, writes: true }] } } }];
 
   it('a declared method compiles even when the remote lacks it', () => {
     expect(() => compile(extract(`
@@ -40,7 +40,7 @@ describe('inline definition wins over the remote document', () => {
       l = Lib(a: 1)
       @go. = { l.ping... }
     `;
-    const libRemotes = [{ path: './lib', params: '(\n  Text\n)', service: { public: { 'pong.': [{ writes: true }] } } }];
+    const libRemotes = [{ path: './lib', params: '(\n  Text\n)', service: { public: { 'pong.': ['=f', { writes: true }] } } }];
     expect(() => compile(extract(src).ast, { remotes: libRemotes })).not.toThrow();
   });
 

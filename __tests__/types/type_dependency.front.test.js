@@ -11,7 +11,7 @@ describe('type dependency — interface extraction', () => {
         return response: "hello" as Text
       end @get
     `);
-    expect(iface.service).toEqual({ public: { get: [{ args: [{ url: 'Text' }], re: [{ response: 'Text' }], writes: false }] } });
+    expect(iface.service).toEqual({ public: { get: ['=f', { args: { url: 'Text' }, re: { response: 'Text' }, writes: false }] } });
   });
 
   it('interface captures multiple ops with full signatures', () => {
@@ -27,8 +27,8 @@ describe('type dependency — interface extraction', () => {
     expect(iface.service).toEqual(
       {
         public: {
-          read: [{ args: [{ key: 'Text' }], re: [{ value: 'Text' }], writes: false }],
-          'write.': [{ args: [{ key: 'Text', value: 'Text' }], writes: true }],
+          read: ['=f', { args: { key: 'Text' }, re: { value: 'Text' }, writes: false }],
+          'write.': ['=f', { args: { key: 'Text', value: 'Text' }, writes: true }],
         },
       },
     );
@@ -36,6 +36,6 @@ describe('type dependency — interface extraction', () => {
 
   it('interface for silent public function shows -> .', () => {
     const { interface: iface } = extract('@notify. = (msg: Text) -> ...\n');
-    expect(iface.service).toEqual({ public: { 'notify.': [{ args: [{ msg: 'Text' }], writes: true }] } });
+    expect(iface.service).toEqual({ public: { 'notify.': ['=f', { args: { msg: 'Text' }, writes: true }] } });
   });
 });

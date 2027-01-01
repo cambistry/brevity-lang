@@ -79,23 +79,23 @@ describe("an inner actor's or an instance's function value, handed out", () => {
   `;
 
   it("an inner actor's private function", async () => {
-    await expectBehavior(script, { input: { id: '1', op: 'aH', fr: 'c' } }, { output: { id: '1', re: '#<:~A:~h>', ty: ['%f', { re: [], writes: false }], to: 'c' } });
+    await expectBehavior(script, { input: { id: '1', op: 'aH', fr: 'c' } }, { output: { id: '1', re: '#<:~A:~h>', ty: ['=f', { re: [], writes: false }], to: 'c' } });
   });
 
   it("the file's own private function", async () => {
-    await expectBehavior(script, { input: { id: '1', op: 'ownH', fr: 'c' } }, { output: { id: '1', re: '#<:~own>', ty: ['%f', { re: ['Integer'], writes: false }], to: 'c' } });
+    await expectBehavior(script, { input: { id: '1', op: 'ownH', fr: 'c' } }, { output: { id: '1', re: '#<:~own>', ty: ['=f', { re: 'Integer', writes: false }], to: 'c' } });
   });
 
   it("an instance's private function", async () => {
-    await expectBehavior(script, { input: { id: '1', op: 'boxF', fr: 'c' } }, { output: { id: '1', re: '#<:~Box:1:~f>', ty: ['%f', { re: [], writes: false }], to: 'c' } });
+    await expectBehavior(script, { input: { id: '1', op: 'boxF', fr: 'c' } }, { output: { id: '1', re: '#<:~Box:1:~f>', ty: ['=f', { re: [], writes: false }], to: 'c' } });
   });
 
   it("an inner actor's lambda", async () => {
-    await expectBehavior(script, { input: { id: '1', op: 'aLam', fr: 'c' } }, { output: { id: '1', re: '#<:~A:giveLam:@0>', ty: ['%f', { args: [{ n: 'Integer' }], re: ['Integer'], writes: false }], to: 'c' } });
+    await expectBehavior(script, { input: { id: '1', op: 'aLam', fr: 'c' } }, { output: { id: '1', re: '#<:~A:giveLam:@0>', ty: ['=f', { args: { n: 'Integer' }, re: 'Integer', writes: false }], to: 'c' } });
   });
 
   it("an instance's lambda", async () => {
-    await expectBehavior(script, { input: { id: '1', op: 'boxLam', fr: 'c' } }, { output: { id: '1', re: '#<:~Box:1:handLam:@0>', ty: ['%f', { args: [{ n: 'Integer' }], re: ['Integer'], writes: false }], to: 'c' } });
+    await expectBehavior(script, { input: { id: '1', op: 'boxLam', fr: 'c' } }, { output: { id: '1', re: '#<:~Box:1:handLam:@0>', ty: ['=f', { args: { n: 'Integer' }, re: 'Integer', writes: false }], to: 'c' } });
   });
 
   it("a call through an inner actor's private function reaches it", async () => {
@@ -119,11 +119,11 @@ describe("an inner actor's or an instance's function value, handed out", () => {
   });
 
   it('a subscription reading one has it at its root path', async () => {
-    await expectBehavior(script, { input: { id: '1', op: '$sub', to: ':boxF', fr: 'c' } }, { output: { id: '1', re: '#<:~Box:1:~f>', ty: ['%f', { re: [], writes: false }], to: 'c', fr: ':boxF' } });
+    await expectBehavior(script, { input: { id: '1', op: '$sub', to: ':boxF', fr: 'c' } }, { output: { id: '1', re: '#<:~Box:1:~f>', ty: ['=f', { re: [], writes: false }], to: 'c', fr: ':boxF' } });
   });
 
   it('another inner actor holds one as it is spelled', async () => {
-    await expectBehavior(script, { input: { id: '1', op: 'heldByK', fr: 'c' } }, { output: { id: '1', re: '#<:~Box:1:~f>', ty: ['%f', { re: ['Integer'], writes: false }], to: 'c' } });
+    await expectBehavior(script, { input: { id: '1', op: 'heldByK', fr: 'c' } }, { output: { id: '1', re: '#<:~Box:1:~f>', ty: ['=f', { re: 'Integer', writes: false }], to: 'c' } });
   });
 });
 
@@ -157,7 +157,7 @@ describe("a function value of an actor nested in an inner actor, called", () => 
   it("an inner actor's inner actor's: at its root path, and a call through it reaches it", async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'nested', fr: 'c' } },
-      { output: { id: '1', re: '#<:~Outer:~Inner:~g>', ty: ['%f', { re: [], writes: false }], to: 'c' } },
+      { output: { id: '1', re: '#<:~Outer:~Inner:~g>', ty: ['=f', { re: [], writes: false }], to: 'c' } },
       { input: { id: '2', op: 'callNested', fr: 'c' } },
       { output: { id: '2', re: 9, ty: 'Integer', to: 'c' } },
     );
@@ -166,7 +166,7 @@ describe("a function value of an actor nested in an inner actor, called", () => 
   it("an instance's in an inner actor: the same", async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'boxIn', fr: 'c' } },
-      { output: { id: '1', re: '#<:~Outer:~Box:1:~f>', ty: ['%f', { re: [], writes: false }], to: 'c' } },
+      { output: { id: '1', re: '#<:~Outer:~Box:1:~f>', ty: ['=f', { re: [], writes: false }], to: 'c' } },
       { input: { id: '2', op: 'callBoxIn', fr: 'c' } },
       { output: { id: '2', re: 7, ty: 'Integer', to: 'c' } },
     );

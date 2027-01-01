@@ -87,7 +87,7 @@ describe('use("…") — in a constructor block', () => {
 });
 
 describe('use("…") — scope', () => {
-  const remotes = [{ path: 'HTML', service: { public: { div: [{ re: ['Integer'], writes: false }] } } }];
+  const remotes = [{ path: 'HTML', service: { public: { div: ['=f', { re: 'Integer', writes: false }] } } }];
 
   it('the same name bound in two functions is two bindings', () => {
     expect(() => compileSource(`

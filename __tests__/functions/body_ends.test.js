@@ -51,7 +51,7 @@ describe('where a replying body ends', () => {
   it("a branch's lines before its last run", async () => {
     await expectBehavior(script,
       { input: { id: '1', op: { 'line!': true }, ty: 'Boolean', fr: 'c' } },
-      { output: { id: '1', re: ['a', 'b'], ty: ['%t', 'Map', ['Text', 'Text']], to: 'c' } },
+      { output: { id: '1', re: ['a', 'b'], ty: ['=t', 'Map', ['Text', 'Text']], to: 'c' } },
       { input: { id: '2', op: { 'nested!': [true, true] }, ty: ['Boolean', 'Boolean'], fr: 'c' } },
       { output: { id: '2', re: 1, ty: 'Integer', to: 'c' } },
     );

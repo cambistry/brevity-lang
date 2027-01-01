@@ -130,22 +130,22 @@ describe('typed uses of cells, elements and folds', () => {
 
   it('a sum compared in a loop\'s condition', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: { scrolled: [[3, 2, 1], 0] }, ty: [['%t', 'List', ['Integer', 'Integer', 'Integer']], 'Integer'], fr: 'c' } },
+      { input: { id: '1', op: { scrolled: [[3, 2, 1], 0] }, ty: [['=t', 'List', ['Integer', 'Integer', 'Integer']], 'Integer'], fr: 'c' } },
       { output: { id: '1', re: 1, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('a sum bound as an Integer in a map\'s function', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: { sums: [3, 2, 1] }, ty: ['%t', 'List', ['Integer', 'Integer', 'Integer']], fr: 'c' } },
-      { output: { id: '1', re: [6, 5, 3], ty: ['%t', 'List', ['Integer', 'Integer', 'Integer']], to: 'c' } },
+      { input: { id: '1', op: { sums: [3, 2, 1] }, ty: ['=t', 'List', ['Integer', 'Integer', 'Integer']], fr: 'c' } },
+      { output: { id: '1', re: [6, 5, 3], ty: ['=t', 'List', ['Integer', 'Integer', 'Integer']], to: 'c' } },
     );
   });
 
   it('a Boolean local appended to a list', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: { stale: 5 }, ty: 'Integer', fr: 'c' } },
-      { output: { id: '1', re: true, ty: ['%t', 'List', 'Boolean'], to: 'c' } },
+      { output: { id: '1', re: true, ty: ['=t', 'List', 'Boolean'], to: 'c' } },
     );
   });
 
@@ -158,14 +158,14 @@ describe('typed uses of cells, elements and folds', () => {
 
   it('an if of local cells written to one, and its value', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: { found: ['a', 'b', 'c'] }, ty: ['%t', 'List', ['Text', 'Text', 'Text']], fr: 'c' } },
+      { input: { id: '1', op: { found: ['a', 'b', 'c'] }, ty: ['=t', 'List', ['Text', 'Text', 'Text']], fr: 'c' } },
       { output: { id: '1', re: 1, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('a cell read bound untyped after a guard, in a local function', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: { 'counted!': 'a' }, ty: ['%t', 'List', 'Text'], fr: 'c' } },
+      { input: { id: '1', op: { 'counted!': 'a' }, ty: ['=t', 'List', 'Text'], fr: 'c' } },
       { output: { id: '1', re: 4, ty: 'Integer', to: 'c' } },
     );
   });
@@ -186,8 +186,8 @@ describe('typed uses of cells, elements and folds', () => {
 
   it('a Text if of a literal beside a local, in a map\'s function', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: { known: ['* Inbox', 'done Done'] }, ty: ['%t', 'List', ['Text', 'Text']], fr: 'c' } },
-      { output: { id: '1', re: ['inbox', 'done'], ty: ['%t', 'List', ['Text', 'Text']], to: 'c' } },
+      { input: { id: '1', op: { known: ['* Inbox', 'done Done'] }, ty: ['=t', 'List', ['Text', 'Text']], fr: 'c' } },
+      { output: { id: '1', re: ['inbox', 'done'], ty: ['=t', 'List', ['Text', 'Text']], to: 'c' } },
     );
   });
 });

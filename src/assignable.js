@@ -92,7 +92,7 @@ export function assignable(from, to, opts = {}) {
     const fits = (g, w) => assignable(g, w, { ...opts, literal: null }) === true;
     return fits(mapKey(from), mapKey(to)) && fits(mapValue(from), mapValue(to));
   }
-  // Slots wanted with a run among them (\`[['%many', T]]\`, a document's \`data\`): a tuple whose
+  // Slots wanted with a run among them (\`[['=many', T]]\`, a document's \`data\`): a tuple whose
   // slots fit, each past the fixed ones a T.
   if (hasRun(to) && isShapeEnc(from)) {
     const parts = (t) => (isNamedEntries(t) ? { pos: [], named: t } : { pos: t.filter(x => !isNamedEntries(x)), named: t.find(isNamedEntries) ?? {} });
@@ -116,7 +116,7 @@ export function assignable(from, to, opts = {}) {
 function clauseFits(sig, want, opts) {
   const slots = (list) => (list || []).flatMap(e => (isNamedEntries(e) ? Object.entries(e).map(([k, t]) => [k, t]) : [[null, e]]));
   const takes = (g, w) => g === undefined || w === undefined || g === 'Anything' || w === 'Anything' || g === w || assignable(g, w, { ...opts, literal: null }) === true;
-  // A param it can do without (\`%opt\`) need not be given; one a wanted profile may leave out
+  // A param it can do without (\`=opt\`) need not be given; one a wanted profile may leave out
   // (\`[Integer]\`) must be one it can do without.
   const has = slots(sig.args);
   const given = slots(want.args);

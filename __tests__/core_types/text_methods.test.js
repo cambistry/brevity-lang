@@ -497,14 +497,14 @@ describe('Text methods — split and lines', () => {
   it('split gives a List of Text', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'split', fr: 'c' } },
-      { output: { id: '1', re: { result: ['a', 'b', 'c'] }, ty: { result: ['%t', 'List', ['Text', 'Text', 'Text']] }, to: 'c' } },
+      { output: { id: '1', re: { result: ['a', 'b', 'c'] }, ty: { result: ['=t', 'List', ['Text', 'Text', 'Text']] }, to: 'c' } },
     );
   });
 
   it('lines splits at line breaks', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'lines', fr: 'c' } },
-      { output: { id: '1', re: { result: ['x', 'y'] }, ty: { result: ['%t', 'List', ['Text', 'Text']] }, to: 'c' } },
+      { output: { id: '1', re: { result: ['x', 'y'] }, ty: { result: ['=t', 'List', ['Text', 'Text']] }, to: 'c' } },
     );
   });
 

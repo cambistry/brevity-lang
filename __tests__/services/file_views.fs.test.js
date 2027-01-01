@@ -63,7 +63,7 @@ describe('a File of a type', () => {
         { input: { id: 'a', op: 'specs', fr: 'c' } },
         { output: { id: '2', op: 'read', to: 'File:1', fr: ':specs' } },
         { input: { id: '2', re: ['a\nb', 'v1'], ty: ['Text', 'Text'] } },
-        { output: { id: 'a', re: ['a', 'b'], ty: ['%t', 'List', ['Text', 'Text']], to: 'c' } },
+        { output: { id: 'a', re: ['a', 'b'], ty: ['=t', 'List', ['Text', 'Text']], to: 'c' } },
       ],
     });
   });
@@ -91,7 +91,7 @@ describe('a File of a type', () => {
         { input: { id: 'a', op: 'lines', fr: 'c' } },
         { output: { id: '2', op: 'read', to: 'File:1', fr: ':lines' } },
         { input: { id: '2', re: ['a\nb', 'v1'], ty: ['Text', 'Text'] } },
-        { output: { id: 'a', re: ['a', 'b'], ty: ['%t', 'List', ['Text', 'Text']], to: 'c' } },
+        { output: { id: 'a', re: ['a', 'b'], ty: ['=t', 'List', ['Text', 'Text']], to: 'c' } },
       ],
     });
   });
@@ -184,7 +184,7 @@ describe('a File of a type', () => {
         { input: { id: '2', re: ['a\nb', 'v1'], ty: ['Text', 'Text'] } },
         { output: { id: '3', op: 'modified', to: 'File:1', fr: ':snap' } },
         { input: { id: '3', re: '2026-11-29T10:00:00.000Z', ty: 'Text' } },
-        { output: { id: 'a', re: [['a', 'b'], '2026-11-29T10:00:00.000Z'], ty: [['%t', 'List', ['Text', 'Text']], 'Text'], to: 'c' } },
+        { output: { id: 'a', re: [['a', 'b'], '2026-11-29T10:00:00.000Z'], ty: [['=t', 'List', ['Text', 'Text']], 'Text'], to: 'c' } },
       ],
     });
   });

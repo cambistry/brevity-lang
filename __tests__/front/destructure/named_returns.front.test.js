@@ -116,21 +116,21 @@ describe('return shape — inherited methods', () => {
   describe('manifest classes', () => {
     const shapes = {
       ':Base': {
-        public: { $new: [{ re: [':Base'], writes: false }] },
+        public: { $new: ['=f', { re: ['&', ':Base'], writes: false }] },
         instance: {
           public: {
-            get: [{ re: [{ value: 'Integer' }], writes: false }],
-            size: [{ re: ['Integer'], writes: false }],
+            get: ['=f', { re: { value: 'Integer' }, writes: false }],
+            size: ['=f', { re: 'Integer', writes: false }],
           },
         },
       },
       ':Box': {
         extends: [':Base'],
-        public: { $new: [{ re: [':Box'], writes: false }] },
+        public: { $new: ['=f', { re: ['&', ':Box'], writes: false }] },
         instance: {
           public: {
-            get: [{ re: [{ value: 'Integer' }], writes: false }],
-            size: [{ re: ['Integer'], writes: false }],
+            get: ['=f', { re: { value: 'Integer' }, writes: false }],
+            size: ['=f', { re: 'Integer', writes: false }],
           },
         },
       },

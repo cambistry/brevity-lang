@@ -46,7 +46,7 @@ describe('class params — file-level *Integer write-cap', () => {
 // Its type comes from outside the body it heads: a service's (./geo).
 
 describe('class params — file-level *Geo::Point write-cap', () => {
-  const remotes = [{ path: './geo', service: { public: {}, types: { ':Point': ['Integer', 'Integer'] } } }];
+  const remotes = [{ path: './geo', service: { public: {}, types: { ':Point': ['=', 'Integer', 'Integer'] } } }];
   const source = `
       *(
         coords: *Geo::Point
@@ -137,7 +137,7 @@ describe('class params — file-level *List write-cap', () => {
     await expectActorBehavior(actor,
       { input: { id: '1', op: 'reset.', fr: 'caller' } },
       { input: { id: '2', test: { get: '~ns' }, fr: 't' } },
-      { output: { id: '2', re: [9, 8, 7], ty: ['%t', 'List', ['Integer', 'Integer', 'Integer']], to: 't' } },
+      { output: { id: '2', re: [9, 8, 7], ty: ['=t', 'List', ['Integer', 'Integer', 'Integer']], to: 't' } },
     );
   });
 });

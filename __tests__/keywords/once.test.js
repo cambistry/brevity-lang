@@ -8,9 +8,9 @@ import { createActor, expectActorBehavior } from '../helpers.js';
 const DOC = {
   ':s': {
     public: {
-      n: [{ re: ['Integer'], writes: false }],
-      get: [{ re: ['Integer'], writes: false }],
-      add: [{ args: ['Integer', { by: 'Integer' }], re: ['Integer'], writes: false }],
+      n: ['=f', { re: 'Integer', writes: false }],
+      get: ['=f', { re: 'Integer', writes: false }],
+      add: ['=f', { args: ['=', 'Integer', { by: 'Integer' }], re: 'Integer', writes: false }],
     },
   },
 };
@@ -170,7 +170,7 @@ describe('once', () => {
       { input: { id: '1', re: 11, ty: 'Integer', fr: './svc:s' } },
       { output: { id: '2', op: { add: [2, { by: 10 }] }, ty: ['Integer', { by: 'Integer' }], to: './svc:s', fr: ':mapped:@0' } },
       { input: { id: '2', re: 12, ty: 'Integer', fr: './svc:s' } },
-      { output: { id: 's', re: [11, 12], ty: ['%t', 'List', ['Integer', 'Integer']], to: 'c', fr: ':mapped' } },
+      { output: { id: 's', re: [11, 12], ty: ['=t', 'List', ['Integer', 'Integer']], to: 'c', fr: ':mapped' } },
     );
   });
 });

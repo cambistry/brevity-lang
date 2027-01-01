@@ -355,6 +355,6 @@ describe('function params — expression defaults', () => {
 
   it('the document gives it that type', () => {
     const { interface: iface } = compileSource('@f = (a Integer, b = a + 1) -> { a + b }');
-    expect(iface.service.public.f[0].args).toEqual(['Integer', ['%opt', 'Integer']]);
+    expect(iface.service.public.f[1].args).toEqual(['=', 'Integer', ['=opt', 'Integer']]);
   });
 });

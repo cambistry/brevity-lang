@@ -23,32 +23,32 @@ describe('the extension section', () => {
       }
       @go = () -> 1
     `).interface.service).toEqual({
-      public: { go: [{ re: ['Integer'], writes: false }] },
+      public: { go: ['=f', { re: 'Integer', writes: false }] },
       ':A': {
         public: {
-          $new: [{ args: ['Integer'], re: [':A'], writes: false }],
-          total: [{ re: ['Integer'], writes: false }],
-          f: [{ re: ['Integer'], writes: false }],
+          $new: ['=f', { args: 'Integer', re: ['&', ':A'], writes: false }],
+          total: ['=f', { re: 'Integer', writes: false }],
+          f: ['=f', { re: 'Integer', writes: false }],
         },
         protected: {
-          '~count': [{ re: ['Integer'], writes: false }],
-          '~limit': [{ re: ['Integer'], writes: false }],
-          '~h': [{ args: ['Integer'], re: ['Integer'], writes: false }],
+          '~count': ['=f', { re: 'Integer', writes: false }],
+          '~limit': ['=f', { re: 'Integer', writes: false }],
+          '~h': ['=f', { args: 'Integer', re: 'Integer', writes: false }],
         },
         ':total': {
           public: {
-            $get: [{ re: ['Integer'], writes: false }],
-            $set: [{ args: ['Integer'], writes: true }],
+            $get: ['=f', { re: 'Integer', writes: false }],
+            $set: ['=f', { args: 'Integer', writes: true }],
           },
         },
         ':~count': {
           public: {
-            $get: [{ re: ['Integer'], writes: false }],
-            $set: [{ args: ['Integer'], writes: true }],
+            $get: ['=f', { re: 'Integer', writes: false }],
+            $set: ['=f', { args: 'Integer', writes: true }],
           },
         },
-        ':~limit': { public: { $get: [{ re: ['Integer'], writes: false }] } },
-        instance: { public: { n: [{ re: ['Anything'], writes: false }] } },
+        ':~limit': { public: { $get: ['=f', { re: 'Integer', writes: false }] } },
+        instance: { public: { n: ['=f', { re: 'Anything', writes: false }] } },
       },
     });
   });
@@ -70,23 +70,23 @@ describe('the extension section', () => {
     `).interface.service[':B']).toEqual({
       extends: [':A'],
       public: {
-        $new: [{ re: [':B'], writes: false }],
-        total: [{ re: ['Integer'], writes: false }],
-        f: [{ re: ['Integer'], writes: false }],
+        $new: ['=f', { re: ['&', ':B'], writes: false }],
+        total: ['=f', { re: 'Integer', writes: false }],
+        f: ['=f', { re: 'Integer', writes: false }],
       },
       protected: {
-        '~count': [{ re: ['Integer'], writes: false }],
-        '~limit': [{ re: ['Integer'], writes: false }],
-        '~k': [{ re: ['Integer'], writes: false }],
-        '~h': [{ args: ['Integer'], re: ['Integer'], writes: false }],
+        '~count': ['=f', { re: 'Integer', writes: false }],
+        '~limit': ['=f', { re: 'Integer', writes: false }],
+        '~k': ['=f', { re: 'Integer', writes: false }],
+        '~h': ['=f', { args: 'Integer', re: 'Integer', writes: false }],
       },
       ':total': {
-        public: { $get: [{ re: ['Integer'], writes: false }], $set: [{ args: ['Integer'], writes: true }] },
+        public: { $get: ['=f', { re: 'Integer', writes: false }], $set: ['=f', { args: 'Integer', writes: true }] },
       },
       ':~count': {
-        public: { $get: [{ re: ['Integer'], writes: false }], $set: [{ args: ['Integer'], writes: true }] },
+        public: { $get: ['=f', { re: 'Integer', writes: false }], $set: ['=f', { args: 'Integer', writes: true }] },
       },
-      ':~limit': { public: { $get: [{ re: ['Integer'], writes: false }] } },
+      ':~limit': { public: { $get: ['=f', { re: 'Integer', writes: false }] } },
       instance: {},
     });
   });
@@ -101,17 +101,17 @@ describe('the extension section', () => {
       }
       @go = () -> 1
     `).interface.service[':T']).toEqual({
-      public: { $new: [{ args: [{ n: 'Integer' }], re: [':T'], writes: false }] },
+      public: { $new: ['=f', { args: { n: 'Integer' }, re: ['&', ':T'], writes: false }] },
       instance: {
-        public: { n: [{ re: ['Integer'], writes: false }], f: [{ re: ['Integer'], writes: false }] },
+        public: { n: ['=f', { re: 'Integer', writes: false }], f: ['=f', { re: 'Integer', writes: false }] },
         protected: {
-          '~count': [{ re: ['Integer'], writes: false }],
-          '~step': [{ re: ['Integer'], writes: false }],
+          '~count': ['=f', { re: 'Integer', writes: false }],
+          '~step': ['=f', { re: 'Integer', writes: false }],
         },
         ':~count': {
           public: {
-            $get: [{ re: ['Integer'], writes: false }],
-            $set: [{ args: ['Integer'], writes: true }],
+            $get: ['=f', { re: 'Integer', writes: false }],
+            $set: ['=f', { args: 'Integer', writes: true }],
           },
         },
       },
@@ -131,18 +131,18 @@ describe('the extension section', () => {
       @go = () -> 1
     `).interface.service[':U']).toEqual({
       extends: [':T'],
-      public: { $new: [{ args: ['Integer'], re: [':U'], writes: false }] },
+      public: { $new: ['=f', { args: 'Integer', re: ['&', ':U'], writes: false }] },
       instance: {
-        public: { n: [{ re: ['Integer'], writes: false }] },
+        public: { n: ['=f', { re: 'Integer', writes: false }] },
         protected: {
-          '~count': [{ re: ['Integer'], writes: false }],
-          '~step': [{ re: ['Integer'], writes: false }],
-          '~j': [{ re: ['Integer'], writes: false }],
+          '~count': ['=f', { re: 'Integer', writes: false }],
+          '~step': ['=f', { re: 'Integer', writes: false }],
+          '~j': ['=f', { re: 'Integer', writes: false }],
         },
         ':~count': {
           public: {
-            $get: [{ re: ['Integer'], writes: false }],
-            $set: [{ args: ['Integer'], writes: true }],
+            $get: ['=f', { re: 'Integer', writes: false }],
+            $set: ['=f', { args: 'Integer', writes: true }],
           },
         },
       },
@@ -150,21 +150,21 @@ describe('the extension section', () => {
   });
 
   it('reads back: protected entries apart from what a caller sees', () => {
-    const cell = { public: { $get: [{ re: ['Integer'], writes: false }], $set: [{ args: ['Integer'], writes: true }] } };
+    const cell = { public: { $get: ['=f', { re: 'Integer', writes: false }], $set: ['=f', { args: 'Integer', writes: true }] } };
     const doc = documentShape({
       ':A': {
         public: {
-          $new: [{ args: [{ n: 'Integer' }], re: [':A'], writes: false }],
-          g: [{ re: ['Integer'], writes: false }],
+          $new: ['=f', { args: { n: 'Integer' }, re: ['&', ':A'], writes: false }],
+          g: ['=f', { re: 'Integer', writes: false }],
         },
         protected: {
-          '~count': [{ re: ['Integer'], writes: false }],
-          '~h': [{ args: ['Integer'], re: ['Integer'], writes: false }],
+          '~count': ['=f', { re: 'Integer', writes: false }],
+          '~h': ['=f', { args: 'Integer', re: 'Integer', writes: false }],
         },
         ':~count': cell,
         instance: {
-          public: { n: [{ re: ['Integer'], writes: false }], f: [{ re: ['Integer'], writes: false }] },
-          protected: { '~step': [{ re: ['Integer'], writes: false }] },
+          public: { n: ['=f', { re: 'Integer', writes: false }], f: ['=f', { re: 'Integer', writes: false }] },
+          protected: { '~step': ['=f', { re: 'Integer', writes: false }] },
         },
       },
     });

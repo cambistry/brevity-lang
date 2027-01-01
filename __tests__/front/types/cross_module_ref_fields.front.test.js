@@ -2,14 +2,12 @@ import { compileTree } from '../helpers.js';
 
 const WIDGET = {
   types: {
-    ':Control': [
-      {
-        'press.': ['%f', { writes: true }],
-        'release.': ['%f', { writes: true }],
-        'reset.': ['%f', { writes: true }],
-        label: ['%opt', 'Text'],
+    ':Control': {
+        'press.': ['=f', { writes: true }],
+        'release.': ['=f', { writes: true }],
+        'reset.': ['=f', { writes: true }],
+        label: ['=opt', 'Text'],
       },
-    ],
   },
 };
 

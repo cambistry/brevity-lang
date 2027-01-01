@@ -18,7 +18,7 @@ A `use` path names an actor: `./x` and `../x` from the file that uses it, `/x` f
 A `.bv` actor is built as the root is, and its interface types the `use`; it runs beside the root as an actor of its own, one per file however many use it, and its own `use`s are read from where it is. It comes into existence with the first message sent to it: its body runs, then that message is handled, and messages that arrive meanwhile wait, but for a call at a function the body has passed out, which is answered while the body runs (notes/a-function-passed-out-is-called-back-2026-12-18.md). So such a function reads only the names bound above the line that passes it: `fn = () -> r`, then `x Integer = S.f(&fn)`, then `r Integer = 5` is a compile error, `'r' is read before its declaration (by 'x', through 'fn')` ([`init_order.test.js`](../__tests__/front/classes/init_order.front.test.js), [`callback.test.js`](../__tests__/wire/callback/callback.test.js)). A `use` alone makes nothing. A `.mjs` module is a Wire actor itself:
 
 ```js
-export const document = { public: { env: [{ args: [{ name: 'Text', fallback: 'Text' }], re: ['Text'], writes: false }] } };
+export const document = { public: { env: ['=f', { args: { name: 'Text', fallback: 'Text' }, re: 'Text', writes: false }] } };
 export default { document, create(binding) { return { receive(msg) { binding.post({ id: msg.id, re: […], ty: […], to: msg.fr }); } }; } };
 ```
 

@@ -65,8 +65,8 @@ describe('an inferred bind is not a written one', () => {
 
   it('a List holds the types of what it holds, and its bind is inferred', () => {
     const v = f.body.find(s => s.name === 'v');
-    expect(v.value.ty).toEqual(['%t', 'List', [['%or', 'Integer', null]]]);
-    expect(f.replyTy).toEqual([['%t', 'List', [['%or', 'Integer', null]]], ['%t', 'List', ['Integer']]]);
+    expect(v.value.ty).toEqual(['=t', 'List', [['=or', 'Integer', null]]]);
+    expect(f.replyTy).toEqual([['=t', 'List', [['=or', 'Integer', null]]], ['=t', 'List', ['Integer']]]);
   });
 
   it('a written type is declared', () => {
@@ -95,7 +95,7 @@ describe('a name narrowed where it\'s read', () => {
   it('in an if\'s branches', () => {
     expect(fnOf(ast, '@branches').replyTy).toEqual(['Integer']);
     const [tested, read] = reads(fnOf(ast, '@branches'), 'm');
-    expect(tested.ty).toEqual(['%or', 'Integer', null]);
+    expect(tested.ty).toEqual(['=or', 'Integer', null]);
     expect(read.ty).toEqual('Integer');
   });
 });

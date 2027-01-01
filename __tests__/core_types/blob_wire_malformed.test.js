@@ -29,7 +29,7 @@ describe('a Blob that isn\'t base64, in a request', () => {
 
   it('in a List, through Anything, in a term\'s field', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: { count: ['aGk=', '!!!'] }, ty: ['%t', 'List', ['Blob', 'Blob']], fr: 'c' } },
+      { input: { id: '1', op: { count: ['aGk=', '!!!'] }, ty: ['=t', 'List', ['Blob', 'Blob']], fr: 'c' } },
       { output: { id: '1', ex: { count: 'bad_op' }, to: 'c' } },
       { input: { id: '2', op: { through: '!!!' }, ty: 'Blob', fr: 'c' } },
       { output: { id: '2', ex: { through: 'bad_op' }, to: 'c' } },

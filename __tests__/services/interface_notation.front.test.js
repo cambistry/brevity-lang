@@ -212,7 +212,7 @@ describe('service document — emitted form', () => {
     `);
     expect(iface.service).toEqual({
       ':Empty': {
-        public: { $new: [{ args: [{ x: 'Integer' }], re: [':Empty'], writes: false }] },
+        public: { $new: ['=f', { args: { x: 'Integer' }, re: ['&', ':Empty'], writes: false }] },
         instance: {},
       },
     });
@@ -225,8 +225,8 @@ describe('service document — emitted form', () => {
     `);
     expect(iface.service).toEqual({
       public: {
-        'notify.': [{ args: [{ msg: 'Integer' }], writes: true }],
-        notify: [{ args: [{ msg: 'Text' }], re: [{ ack: 'Text' }], writes: false }],
+        'notify.': ['=f', { args: { msg: 'Integer' }, writes: true }],
+        notify: ['=f', { args: { msg: 'Text' }, re: { ack: 'Text' }, writes: false }],
       },
     });
   });
@@ -254,16 +254,16 @@ describe('service document — emitted form', () => {
     `);
     expect(iface.service).toEqual({
       public: {
-        names: [{ re: [['%t', 'List', ['Text']]], writes: false }],
-        val: [{ re: ['Integer'], writes: false }],
+        names: ['=f', { re: ['List', 'Text'], writes: false }],
+        val: ['=f', { re: 'Integer', writes: false }],
       },
-      ':names': { public: { $get: [{ re: [['%t', 'List', ['Text']]], writes: false }] } },
+      ':names': { public: { $get: ['=f', { re: ['List', 'Text'], writes: false }] } },
       ':val': {
-        public: { $get: [{ re: ['Integer'], writes: false }], $set: [{ args: ['Integer'], writes: true }] },
+        public: { $get: ['=f', { re: 'Integer', writes: false }], $set: ['=f', { args: 'Integer', writes: true }] },
       },
     });
     expect(documentShape(iface.service).__fields).toEqual({
-      names: { typeEnc: ['%t', 'List', ['Text']], cell: true, readOnly: true },
+      names: { typeEnc: ['=t', 'List', ['Text']], cell: true, readOnly: true },
       val: { typeEnc: 'Integer', cell: true, readOnly: false },
     });
   });
@@ -278,28 +278,28 @@ describe('service document — emitted form', () => {
     `);
     expect(iface.service).toEqual({
       ':Box': {
-        public: { $new: [{ args: ['Integer'], re: [':Box'], writes: false }] },
+        public: { $new: ['=f', { args: 'Integer', re: ['&', ':Box'], writes: false }] },
         instance: {
           public: {
-            start: [{ re: ['Integer'], writes: false }],
-            slot: [{ re: ['Integer'], writes: false }],
-            names: [{ re: [['%t', 'List', ['Text']]], writes: false }],
-            get: [{ re: [{ value: 'Integer' }], writes: false }],
+            start: ['=f', { re: 'Integer', writes: false }],
+            slot: ['=f', { re: 'Integer', writes: false }],
+            names: ['=f', { re: ['List', 'Text'], writes: false }],
+            get: ['=f', { re: { value: 'Integer' }, writes: false }],
           },
           ':slot': {
             public: {
-              $get: [{ re: ['Integer'], writes: false }],
-              $set: [{ args: ['Integer'], writes: true }],
+              $get: ['=f', { re: 'Integer', writes: false }],
+              $set: ['=f', { args: 'Integer', writes: true }],
             },
           },
-          ':names': { public: { $get: [{ re: [['%t', 'List', ['Text']]], writes: false }] } },
+          ':names': { public: { $get: ['=f', { re: ['List', 'Text'], writes: false }] } },
         },
       },
     });
     // A positional param has no name in the document, so its prop reads back as an op.
     expect(documentShape(iface.service).__types.Box.fields).toEqual({
       slot: { typeEnc: 'Integer', cell: true, readOnly: false },
-      names: { typeEnc: ['%t', 'List', ['Text']], cell: true, readOnly: true },
+      names: { typeEnc: ['=t', 'List', ['Text']], cell: true, readOnly: true },
     });
   });
 });
@@ -340,16 +340,16 @@ describe('props and cells — validation', () => {
 
   const shapes = {
     ':Box': {
-      public: { $new: [{ re: [':Box'], writes: false }] },
+      public: { $new: ['=f', { re: ['&', ':Box'], writes: false }] },
       instance: {
-        public: { total: [{ re: ['Integer'], writes: false }], slot: [{ re: ['Integer'], writes: false }] },
+        public: { total: ['=f', { re: 'Integer', writes: false }], slot: ['=f', { re: 'Integer', writes: false }] },
         ':slot': {
           public: {
-            $get: [{ re: ['Integer'], writes: false }],
-            $set: [{ args: ['Integer'], writes: true }],
+            $get: ['=f', { re: 'Integer', writes: false }],
+            $set: ['=f', { args: 'Integer', writes: true }],
           },
         },
-        ':label': { public: { $set: [{ args: ['Text'], writes: true }] } },
+        ':label': { public: { $set: ['=f', { args: 'Text', writes: true }] } },
       },
     },
   };
@@ -425,7 +425,7 @@ describe('file-level params — function-typed', () => {
       @go. = { cb(s: 1) }
     `);
     expect(ast.dependencies).toEqual([
-      { type: 'FileParam', name: 'cb', paramTypeEnc: ['%f', { args: [{ s: 'Integer' }], writes: true }], positional: false },
+      { type: 'FileParam', name: 'cb', paramTypeEnc: ['=f', { args: { s: 'Integer' }, writes: true }], positional: false },
     ]);
   });
 
@@ -437,7 +437,7 @@ describe('file-level params — function-typed', () => {
       @go. = { cb(s: 1) }
     `);
     expect(ast.dependencies).toEqual([
-      { type: 'FileParam', name: 'cb', paramTypeEnc: ['%f', { args: [{ s: 'Integer' }], writes: true }], positional: true },
+      { type: 'FileParam', name: 'cb', paramTypeEnc: ['=f', { args: { s: 'Integer' }, writes: true }], positional: true },
     ]);
   });
 });

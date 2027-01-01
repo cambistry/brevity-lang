@@ -1298,7 +1298,7 @@ ${fieldSection ? fieldSection + '\n' : ''}
       // (_receive), as an instance is once it's published. A lambda's (\`#<:one:@0>\`) or a local
       // function's (\`#<:h:g>\`) is answered at its address already, by its arm.
       _bv_message_map(m, (v, t) => {
-        if (Array.isArray(t) && t[0] === '%f' && typeof v === 'string' && v.startsWith('#<:') && v.endsWith('>') && !v.slice(3, -1).split(':').pop().startsWith('@') && !${lambdaAtJs}.includes(v.slice(2, -1)) && _bv_cap_key(${armsJs}, v.slice(2, -1), this.#_caps, ${capSitesJs}) === null) this.#_fnOut.add(v.slice(3, -1));
+        if (Array.isArray(t) && t[0] === '=f' && typeof v === 'string' && v.startsWith('#<:') && v.endsWith('>') && !v.slice(3, -1).split(':').pop().startsWith('@') && !${lambdaAtJs}.includes(v.slice(2, -1)) && _bv_cap_key(${armsJs}, v.slice(2, -1), this.#_caps, ${capSitesJs}) === null) this.#_fnOut.add(v.slice(3, -1));
         return v;
       });`}
       b.post(m);

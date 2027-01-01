@@ -322,9 +322,9 @@ describe('void return — runtime', () => {
   it("a lambda's declared Map types its empty braces: bound, and called where it's written", async () => {
     await expectBehavior(script,
       { input: { id: '33', op: 'lambdaMap', fr: 'c' } },
-      { output: { id: '33', re: [], ty: ['%t', 'Map'], to: 'c' } },
+      { output: { id: '33', re: [], ty: ['=t', 'Map'], to: 'c' } },
       { input: { id: '34', op: 'lambdaMapInline', fr: 'c' } },
-      { output: { id: '34', re: [], ty: ['%t', 'Map'], to: 'c' } },
+      { output: { id: '34', re: [], ty: ['=t', 'Map'], to: 'c' } },
     );
   });
 

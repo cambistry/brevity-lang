@@ -111,13 +111,13 @@ describe('use', () => {
 // (notes/use-from-2026-12-02.md). A typed binding (`use n Integer = limit`) is a value.
 describe('use — documents and values the host supplies', () => {
   const svc = {
-    public: { f: [{ args: [], re: ['Integer'], writes: false }] },
+    public: { f: ['=f', { args: [], re: 'Integer', writes: false }] },
     ':Counter': {
-      public: { $new: [{ args: [], re: [':Counter'], writes: false }] },
-      instance: { public: { get: [{ re: ['Integer'], writes: false }] } },
+      public: { $new: ['=f', { args: [], re: ['&', ':Counter'], writes: false }] },
+      instance: { public: { get: ['=f', { re: 'Integer', writes: false }] } },
     },
   };
-  const board = { public: { first: [{ re: [':Column'], writes: false }] }, types: { ':Column': [{ slug: 'Text' }] } };
+  const board = { public: { first: ['=f', { re: ':Column', writes: false }] }, types: { ':Column': { slug: 'Text' } } };
   const load = { compileOptions: { remotes: [{ path: './svc', service: svc }, { path: './board', service: board }] }, constructorArgs: { limit: 41 } };
   const script = `
     use Svc = "./svc"

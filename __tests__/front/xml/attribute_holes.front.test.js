@@ -2,7 +2,7 @@ import { compileTree } from '../helpers.js';
 
 const HOST = {
   public: {
-    node: [{ args: ['Anything'], re: [':node'], writes: false }],
+    node: ['=f', { args: 'Anything', re: ':node', writes: false }],
   },
 };
 

@@ -50,7 +50,7 @@ describe('a tuple\'s fields by name, and keyed state', () => {
       { input: { id: '1', op: { 'add!': ['b', 'x'] }, ty: ['Text', 'Text'], fr: 'c' } },
       { output: { id: '1', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '2', op: 'list', fr: 'c' } },
-      { output: { id: '2', re: [['key', 'val'], ['b', 'x']], ty: ['%t', 'List', [':Pair', ':Pair']], to: 'c' } },
+      { output: { id: '2', re: [['key', 'val'], ['b', 'x']], ty: ['=t', 'List', [':Pair', ':Pair']], to: 'c' } },
     );
   });
 });

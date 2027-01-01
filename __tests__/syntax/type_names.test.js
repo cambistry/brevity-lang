@@ -5,15 +5,15 @@ import { compileSource } from '../helpers.js';
 // field names aren't types and `List[…]`, `|`, `::` parts are.
 
 const SVC_DOC = {
-  public: { origin: [{ re: [':Point'], writes: false }] },
-  types: { ':Point': [{ x: 'Integer' }] },
+  public: { origin: ['=f', { re: ':Point', writes: false }] },
+  types: { ':Point': { x: 'Integer' } },
   ':Counter': {
-    public: { $new: [{ args: ['Integer'], re: [':Counter'], writes: false }] },
-    instance: { public: { get: [{ re: ['Integer'], writes: false }] } },
+    public: { $new: ['=f', { args: 'Integer', re: ['&', ':Counter'], writes: false }] },
+    instance: { public: { get: ['=f', { re: 'Integer', writes: false }] } },
   },
   ':W!': {
-    public: { $new: [{ re: [':W!'], writes: true }] },
-    instance: { public: { one: [{ re: ['Integer'], writes: false }] } },
+    public: { $new: ['=f', { re: ['&', ':W!'], writes: true }] },
+    instance: { public: { one: ['=f', { re: 'Integer', writes: false }] } },
   },
 };
 const remotes = { remotes: [{ path: './svc', service: SVC_DOC }] };

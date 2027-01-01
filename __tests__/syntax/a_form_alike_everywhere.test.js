@@ -46,21 +46,21 @@ describe('a form, alike wherever it stands', () => {
   it("an arg typed by as, in a cell's dot call", async () => {
     await expectBehavior(script,
       { input: { id: '2', op: { 'append!': 'a' }, ty: 'Text', fr: 'c' } },
-      { output: { id: '2', re: ['a', ['k', 'a']], ty: [['%t', 'List', 'Text'], ['%t', 'Map', ['Text', 'Text']]], to: 'c' } },
+      { output: { id: '2', re: ['a', ['k', 'a']], ty: [['=t', 'List', 'Text'], ['=t', 'Map', ['Text', 'Text']]], to: 'c' } },
     );
   });
 
   it("a cell's ! method in an if block is its write", async () => {
     await expectBehavior(script,
       { input: { id: '5', op: { 'appendIf!': 'b' }, ty: 'Text', fr: 'c' } },
-      { output: { id: '5', re: 'b', ty: ['%t', 'List', 'Text'], to: 'c' } },
+      { output: { id: '5', re: 'b', ty: ['=t', 'List', 'Text'], to: 'c' } },
     );
   });
 
   it('List() is the empty List', async () => {
     await expectBehavior(script,
       { input: { id: '3', op: 'empty', fr: 'c' } },
-      { output: { id: '3', re: [], ty: ['%t', 'List'], to: 'c' } },
+      { output: { id: '3', re: [], ty: ['=t', 'List'], to: 'c' } },
     );
   });
 

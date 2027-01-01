@@ -900,7 +900,7 @@ function _bvLocalId() { return '.' + (++_BV_LOCAL_IDS.n); }
 // value is them, so its tags say so (notes/untyped-messages-are-suspect-2026-11-27.md).
 const _BV_NAMED_ARGS = Symbol.for('bv.namedArgs');
 // \`$extend\`'s record: the names it overrides, its block's and its instances' (notes/wire-extend-and-as-2026-11-20.md).
-const _BV_EXTEND_TAGS = { block: ['%t', 'List', ['Text']], instance: ['%t', 'List', ['Text']] };
+const _BV_EXTEND_TAGS = { block: ['=t', 'List', ['Text']], instance: ['=t', 'List', ['Text']] };
 function _bvNamedArgs(o) { Object.defineProperty(o, _BV_NAMED_ARGS, { value: true }); return o; }
 const BvObject = {
   // An arg tuple split by its tags (notes/object-model-2026-12-02.md): one value when its tag is
@@ -1085,7 +1085,7 @@ function _matchTypes(types, named, positional, requiredPos, rest = false) {
   // spelling \`Svc:Point\`); the parameter spells the type as the source does
   // (\`Point\`, \`Svc::Point\`). Both come to the type's key.
   const keyOf = (t) => (typeof t === 'string' && Object.hasOwn(_bv_type_keys, t) ? _bv_type_keys[t] : null);
-  const tagged = (t) => Array.isArray(t) && typeof t[0] === 'string' && t[0].startsWith('%');
+  const tagged = (t) => Array.isArray(t) && typeof t[0] === 'string' && t[0].startsWith('=');
   // Entry lists, entry by entry: positional ones in order, named ones by name.
   const entriesOf = (actual, expected) => Array.isArray(actual) && actual.length === expected.length && expected.every((e, i) => {
     const a = actual[i];
@@ -1099,9 +1099,9 @@ function _matchTypes(types, named, positional, requiredPos, rest = false) {
     // A tagged form (notes/wire-tagged-forms-2026-11-24.md): a union, any of its members; a generic,
     // by its name and parameters; a shape, by its entries. A value's tag is never a union
     // (notes/wire-list-tags-2026-12-10.md).
-    if (Array.isArray(expected) && expected[0] === '%or') return expected.slice(1).some(m => memberOf(actual, m));
-    if (Array.isArray(expected) && expected[0] === '%t') {
-      if (!Array.isArray(actual) || actual[0] !== '%t' || !memberOf(actual[1], expected[1])) return false;
+    if (Array.isArray(expected) && expected[0] === '=or') return expected.slice(1).some(m => memberOf(actual, m));
+    if (Array.isArray(expected) && expected[0] === '=t') {
+      if (!Array.isArray(actual) || actual[0] !== '=t' || !memberOf(actual[1], expected[1])) return false;
       // A List's tag, its elements' by position: each a member of the List type's element type.
       if (_bv_is_list_tag(actual) && _bv_list_el(expected) !== undefined && _bv_list_el(actual) === undefined) {
         return _bv_list_tags(actual, 0).every(a => memberOf(a, _bv_list_el(expected)));
@@ -1114,8 +1114,8 @@ function _matchTypes(types, named, positional, requiredPos, rest = false) {
       return entriesOf(actual[2], expected[2]);
     }
     if (Array.isArray(expected) && !tagged(expected)) return entriesOf(actual, expected);
-    // A function is tagged with its signature (\`['%f', sig]\`): the same one, or any for \`Function\`.
-    if (Array.isArray(actual) && actual[0] === '%f') return expected === 'Function' || JSON.stringify(actual) === JSON.stringify(expected);
+    // A function is tagged with its signature (\`['=f', sig]\`): the same one, or any for \`Function\`.
+    if (Array.isArray(actual) && actual[0] === '=f') return expected === 'Function' || JSON.stringify(actual) === JSON.stringify(expected);
     const key = _bv_type_name(actual);
     // \`*\` expects an actor, any actor: one no \`new\` built (\`*\`), or one tagged
     // with its maker's address (\`:C\`, \`./svc:C\`), which isn't a type's.

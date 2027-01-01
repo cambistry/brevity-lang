@@ -102,7 +102,7 @@ describe('T? — the same type as T | null', () => {
 
   it('in a positional and a named param, as the interface says: optional, its default null', () => {
     const { interface: iface } = compileSource('@f = (t Text?, n: Integer?) -> 1\n');
-    expect(iface.service.public.f[0].args).toEqual([['%opt', ['%or', 'Text', null]], { n: ['%opt', ['%or', 'Integer', null]] }]);
+    expect(iface.service.public.f[1].args).toEqual(['=', ['=opt', ['=or', 'Text', null]], { n: ['=opt', ['=or', 'Integer', null]] }]);
   });
 
   it('in a local and an optional field', () => {
@@ -288,7 +288,7 @@ describe('Unions — ty is the type of the value sent', () => {
   it('a list in a List[Integer] | null slot is tagged List[Integer]', async () => {
     await expectBehavior(script,
       { input: { id: '3', op: 'items', fr: 'c' } },
-      { output: { id: '3', 'ty': { result: ['%t', 'List', ['Integer', 'Integer']] }, re: { result: [1, 2] }, to: 'c' } },
+      { output: { id: '3', 'ty': { result: ['=t', 'List', ['Integer', 'Integer']] }, re: { result: [1, 2] }, to: 'c' } },
     );
   });
 });

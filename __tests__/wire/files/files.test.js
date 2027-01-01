@@ -141,8 +141,8 @@ describe('wire File', () => {
 
   it('a File of a type is read and written through the type', async () => {
     writeFileSync(join(root, 'app', 'columns'), 'inbox\nreview');
-    expect(await host.send(app, { id: '1', op: 'columns', fr: 'c' })).toEqual({ id: '1', re: ['inbox', 'review'], ty: ['%t', 'List', ['Text', 'Text']], to: 'c' });
-    expect(await host.send(app, { id: '2', op: { 'set_columns!': ['todo', 'done'] }, ty: ['%t', 'List', ['Text', 'Text']], fr: 'c' }))
+    expect(await host.send(app, { id: '1', op: 'columns', fr: 'c' })).toEqual({ id: '1', re: ['inbox', 'review'], ty: ['=t', 'List', ['Text', 'Text']], to: 'c' });
+    expect(await host.send(app, { id: '2', op: { 'set_columns!': ['todo', 'done'] }, ty: ['=t', 'List', ['Text', 'Text']], fr: 'c' }))
       .toEqual({ id: '2', re: '#<:>', ty: '*', to: 'c' });
     expect(readFileSync(join(root, 'app', 'columns'), 'utf8')).toBe('todo\ndone');
   });

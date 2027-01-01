@@ -44,7 +44,7 @@ describe('a remote class made in a lambda', () => {
       { input: { id: '1', re: '#<./store:1>', ty: './store', fr: './store' } },
       { output: expect.objectContaining({ op: 'get', to: './store:1' }) },
       { input: { id: '2', re: 'v', ty: 'Text', fr: './store:1' } },
-      { output: { id: '99', re: 'v', ty: ['%t', 'List', 'Text'], to: 'c' } },
+      { output: { id: '99', re: 'v', ty: ['=t', 'List', 'Text'], to: 'c' } },
     );
   });
 

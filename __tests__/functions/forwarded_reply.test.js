@@ -541,7 +541,7 @@ describe('a reply that forwards one call', () => {
       { input: { id: '17', op: 'localParamOne', fr: 'c' } },
       { output: { id: '17', re: 7, ty: 'Integer', to: 'c' } },
       { input: { id: '15', op: 'boundToMap', fr: 'c' } },
-      { output: { id: '15', re: [2, 3], ty: ['%t', 'List', ['Integer', 'Integer']], to: 'c' } },
+      { output: { id: '15', re: [2, 3], ty: ['=t', 'List', ['Integer', 'Integer']], to: 'c' } },
     );
   });
 
@@ -691,7 +691,7 @@ describe('a reply that forwards one call', () => {
   it('a lambda given by name to a map or a reduce gives one value for each element', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'mapRef', fr: 'c' } },
-      { output: { id: '1', re: [3, 4], ty: ['%t', 'List', ['Integer', 'Integer']], to: 'c' } },
+      { output: { id: '1', re: [3, 4], ty: ['=t', 'List', ['Integer', 'Integer']], to: 'c' } },
       { input: { id: '2', op: 'reduceRef', fr: 'c' } },
       { output: { id: '2', re: 7, ty: 'Integer', to: 'c' } },
     );

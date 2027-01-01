@@ -61,7 +61,7 @@ describe('a typed read of a type\'s value', () => {
   it('a presentation reads its own fields from its spread', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'list', fr: 'c' } },
-      { output: { id: '1', re: { value: ['a', 'b'] }, ty: { value: ['%t', 'List', ['Text', 'Text']] }, to: 'c' } },
+      { output: { id: '1', re: { value: ['a', 'b'] }, ty: { value: ['=t', 'List', ['Text', 'Text']] }, to: 'c' } },
     );
   });
 

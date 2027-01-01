@@ -4,8 +4,8 @@
 // `take.` keeps them, silently; `last` answers them.
 export const document = {
   public: {
-    'take.': [{ args: [{ ts: ['%t', 'List', ['Text']] }], writes: true }],
-    last: [{ re: [['%t', 'List', ['Integer']]], writes: false }],
+    'take.': ['=f', { args: { ts: ['List', 'Text'] }, writes: true }],
+    last: ['=f', { re: ['List', 'Integer'], writes: false }],
   },
 };
 
@@ -24,7 +24,7 @@ function create(binding) {
       const op = typeof msg.op === 'string' ? msg.op : Object.keys(msg.op)[0];
       const one = (t) => Array.isArray(t) && t.length === 3 && typeof t[2] === 'string';
       if (op === 'take.') sizes = (one(msg.ty.ts) ? [Object.values(msg.op)[0].ts] : items(Object.values(msg.op)[0].ts)).map(t => BigInt([...plain(t)].length));
-      else binding.post({ id: msg.id, re: sizes.length === 1 ? sizes[0] : sizes, ty: ['%t', 'List', ...(sizes.length === 0 ? [] : [sizes.length === 1 ? 'Integer' : sizes.map(() => 'Integer')])], to: msg.fr });
+      else binding.post({ id: msg.id, re: sizes.length === 1 ? sizes[0] : sizes, ty: ['=t', 'List', ...(sizes.length === 0 ? [] : [sizes.length === 1 ? 'Integer' : sizes.map(() => 'Integer')])], to: msg.fr });
     },
   };
 }

@@ -91,8 +91,8 @@ describe('lambda param inference — C1 local type callback field', () => {
 
 const WIDGET = {
   types: {
-    ':Signal': [{ 'dismiss.': ['%f', { writes: true }], code: 'Integer' }],
-    ':Panel': [{ 'onpress.': ['%f', { args: [{ s: ':Signal' }], writes: true }], label: 'Text' }],
+    ':Signal': { 'dismiss.': ['=f', { writes: true }], code: 'Integer' },
+    ':Panel': { 'onpress.': ['=f', { args: { s: ':Signal' }, writes: true }], label: 'Text' },
   },
 };
 const remotes = [{ path: 'Widget', service: WIDGET }];
@@ -142,9 +142,9 @@ describe('lambda param inference — C2 explicit annotation requires explicit im
 
 const WIDGET_M = {
   public: {
-    'watch.': [{ args: [{ on: ['%f', { args: [{ s: ':Signal' }], writes: true }] }], writes: true }],
+    'watch.': ['=f', { args: { on: ['=f', { args: { s: ':Signal' }, writes: true }] }, writes: true }],
   },
-  types: { ':Signal': [{ 'dismiss.': ['%f', { writes: true }], code: 'Integer' }] },
+  types: { ':Signal': { 'dismiss.': ['=f', { writes: true }], code: 'Integer' } },
 };
 const remotesM = [{ path: 'Widget', service: WIDGET_M }];
 

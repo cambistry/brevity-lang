@@ -49,8 +49,8 @@ describe("sub — a handler's typed params", () => {
       sub Store.face, (f Store::Face, n Integer) -> { got <- f.badges }
     }
   `, { remotes: [{ path: './store', service: {
-    public: { face: [{ re: [':Face', 'Integer'], writes: false }] },
-    types: { ':Face': [{ title: 'Text', badges: ['%t', 'List', ['Text']] }] },
+    public: { face: ['=f', { re: ['=', ':Face', 'Integer'], writes: false }] },
+    types: { ':Face': { title: 'Text', badges: ['List', 'Text'] } },
   } }] });
   const handler = functionIn(tree, '@watch.').body.find(s => s.type === 'ExprStatement' && s.expr.type === 'SubscribeCall').expr;
   const reads = handler.body.filter(s => s.type === 'Assign' && s.value?.type === 'AsExpr');

@@ -90,7 +90,7 @@ describe('@a <- v', () => {
       { input: { id: '1', op: { 'add!': 5 }, 'ty': 'Integer', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: '#<:>' }) },
       { input: { id: '2', op: 'items', fr: 'c' } },
-      { output: expect.objectContaining({ id: '2', re: 5, ty: ['%t', 'List', 'Integer'] }) },
+      { output: expect.objectContaining({ id: '2', re: 5, ty: ['=t', 'List', 'Integer'] }) },
     );
   });
 

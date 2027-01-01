@@ -1,7 +1,7 @@
 // Greets a name.
 export const document = {
   public: {
-    greet: [{ args: [{ name: 'Text' }], re: ['Text'], writes: false }],
+    greet: ['=f', { args: { name: 'Text' }, re: 'Text', writes: false }],
   },
 };
 

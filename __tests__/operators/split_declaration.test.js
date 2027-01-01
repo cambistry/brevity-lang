@@ -134,7 +134,7 @@ describe('a split declaration', () => {
       { input: { id: '2', op: 'countNow', fr: 'c' } },
       { output: { id: '2', re: 2, ty: 'Integer', to: 'c' } },
       { input: { id: '3', op: 'xsNow', fr: 'c' } },
-      { output: { id: '3', re: [2, 3], ty: ['%t', 'List', ['Integer', 'Integer']], to: 'c' } },
+      { output: { id: '3', re: [2, 3], ty: ['=t', 'List', ['Integer', 'Integer']], to: 'c' } },
       { input: { id: '4', op: { rebranched: false }, ty: 'Boolean', fr: 'c' } },
       { output: { id: '4', re: 'b!', ty: 'Text', to: 'c' } },
       { input: { id: '5', op: 'inherited', fr: 'c' } },

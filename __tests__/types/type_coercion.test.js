@@ -616,7 +616,7 @@ describe('type coercion — runtime', () => {
       await expectActorBehavior(actor,
         { input: { id: '99', op: 'list', fr: 'caller' } },
         { output: expect.objectContaining({ op: 'get', to: './svc' }) },
-        { input: { id: '1', re: [], ty: ['%t', 'List'] } },
+        { input: { id: '1', re: [], ty: ['=t', 'List'] } },
         { output: { id: '99', re: 0, ty: 'Integer', to: 'caller' } },
       );
     });
@@ -633,7 +633,7 @@ describe('type coercion — runtime', () => {
       await expectActorBehavior(other,
         { input: { id: '98', op: 'maybe', fr: 'caller' } },
         { output: expect.objectContaining({ op: 'maybe', to: './svc' }) },
-        { input: { id: '1', re: [], ty: ['%t', 'List'] } },
+        { input: { id: '1', re: [], ty: ['=t', 'List'] } },
         { output: { id: '98', re: 1, ty: 'Integer', to: 'caller' } },
       );
     });
@@ -674,20 +674,20 @@ describe('type coercion — documents supplied through options.remotes', () => {
   const remotes = [
     { path: '/services/counter', service: {
       public: {
-        get: [{ re: [{ count: 'Integer' }], writes: false }],
-        $as: [{ re: ['Integer'], writes: false }],
+        get: ['=f', { re: { count: 'Integer' }, writes: false }],
+        $as: ['=f', { re: 'Integer', writes: false }],
       },
     } },
     { path: '/services/store', service: {
       public: {
-        'ping.': [{ writes: true }],
-        $as: [{ re: ['Integer'], writes: false }, { re: ['Text'], writes: false }],
+        'ping.': ['=f', { writes: true }],
+        $as: ['=f', { re: 'Integer', writes: false }, { re: 'Text', writes: false }],
       },
     } },
     { path: './service', params: '()', service: {
       public: {
-        'ping.': [{ writes: true }],
-        $as: [{ re: ['Integer'], writes: false }, { re: ['Text'], writes: false }],
+        'ping.': ['=f', { writes: true }],
+        $as: ['=f', { re: 'Integer', writes: false }, { re: 'Text', writes: false }],
       },
     } },
   ];
@@ -769,7 +769,7 @@ describe('type coercion — class ref constructed at the top level', () => {
         return n as Integer
       end @asInt
     `, {
-      compileOptions: { remotes: [{ path: './service', params: '()', service: { public: { 'ping.': [{ writes: true }], $as: [{ re: ['Integer'], writes: false }] } } }] },
+      compileOptions: { remotes: [{ path: './service', params: '()', service: { public: { 'ping.': ['=f', { writes: true }], $as: ['=f', { re: 'Integer', writes: false }] } } }] },
       expects: [{ output: expect.objectContaining({ op: '$new', to: './service' }) }],
     });
     await expectActorBehavior(actor,

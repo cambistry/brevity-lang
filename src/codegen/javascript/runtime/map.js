@@ -46,17 +46,17 @@ export function _bv_share(m) { if (m instanceof Map && m._bv_own) m._bv_own = fa
 export function _bv_own_box(v) {
   return { raw: v, get value() { return _bv_share(this.raw); }, set value(x) { this.raw = x; } };
 }
-// A Map's tag (notes/map-and-collection-literals-2026-12-26.md, "On the wire"): `['%t', 'Map', E]`,
+// A Map's tag (notes/map-and-collection-literals-2026-12-26.md, "On the wire"): `['=t', 'Map', E]`,
 // `E` its entries' tags, a `[kt, vt]` pair each, in its entries' order; none for an empty Map. A
-// Map of one entry is that entry, `[k, v]`, its tag the entry's alone, `['%t', 'Map', [kt, vt]]`,
+// Map of one entry is that entry, `[k, v]`, its tag the entry's alone, `['=t', 'Map', [kt, vt]]`,
 // as a List of one is its element. A Map's type, as the compiler writes a declared one, is the
-// same form: `['%t', 'Map', [K, V]]`, each entry a `(K, V)`.
-export function _bv_is_map_tag(tag) { return Array.isArray(tag) && tag[0] === '%t' && tag[1] === 'Map'; }
+// same form: `['=t', 'Map', [K, V]]`, each entry a `(K, V)`.
+export function _bv_is_map_tag(tag) { return Array.isArray(tag) && tag[0] === '=t' && tag[1] === 'Map'; }
 // Whether a Map's tag is one entry's, or its type: its key's tag a name or a tagged form, never a
 // pair.
 export function _bv_map_one(tag) {
   const p = tag[2];
-  return Array.isArray(p) && p.length === 2 && (!Array.isArray(p[0]) || (typeof p[0][0] === 'string' && p[0][0].startsWith('%')));
+  return Array.isArray(p) && p.length === 2 && (!Array.isArray(p[0]) || (typeof p[0][0] === 'string' && p[0][0].startsWith('=')));
 }
 // A Map's `[k, v]` pairs in its wire form, by its tag: one entry alone (a key is never a pair), or
 // its pairs. Undefined for a value of no Map's form.
@@ -71,4 +71,4 @@ export function _bv_map_tags(tag, n) {
   return _bv_map_one(tag) ? Array(n).fill(tag[2]) : tag[2];
 }
 // A Map's tag from its entries' tags: one entry's alone.
-export function _bv_map_tag(tags) { return tags.length === 0 ? ['%t', 'Map'] : ['%t', 'Map', tags.length === 1 ? tags[0] : tags]; }
+export function _bv_map_tag(tags) { return tags.length === 0 ? ['=t', 'Map'] : ['=t', 'Map', tags.length === 1 ? tags[0] : tags]; }

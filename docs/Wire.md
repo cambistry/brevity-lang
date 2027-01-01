@@ -96,7 +96,7 @@ A tuple that would collapse, sent in brackets, is malformed, as is an `op` that 
 { "id": "7", "re": [3, { "k": "a" }], "to": "c", "ty": ["Integer", { "k": "Text" }] }
 ```
 
-A List's tag is its elements' types by position, `["%t", "List", ["Integer", "Text"]]`. Its elements are a tuple too, so a List of one is that element: `re: 5` with `["%t", "List", "Integer"]`.
+A List's tag is its elements' types by position, `["=t", "List", ["Integer", "Text"]]`. Its elements are a tuple too, so a List of one is that element: `re: 5` with `["=t", "List", "Integer"]`.
 
 The tuple is not a type. Each slot is typed, and `ty` lists the slots' types. Nothing describes the tuple as a whole.
 

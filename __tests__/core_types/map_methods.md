@@ -39,12 +39,12 @@ A Map is iterated, and sent, sorted by key: Integers before Texts, Integers by v
 
 ## On the wire
 
-Its entries sorted by key, as `[k, v]` pairs, its `ty` each entry's tags. One entry is its pair alone, as a List of one is its element. An empty Map is `[]`, its `ty` `["%t", "Map"]`.
+Its entries sorted by key, as `[k, v]` pairs, its `ty` each entry's tags. One entry is its pair alone, as a List of one is its element. An empty Map is `[]`, its `ty` `["=t", "Map"]`.
 
 ```
-re: [["a", 1], ["b", 2]], ty: ["%t", "Map", [["Text", "Integer"], ["Text", "Integer"]]]
-re: ["a", 1], ty: ["%t", "Map", ["Text", "Integer"]]
-re: [], ty: ["%t", "Map"]
+re: [["a", 1], ["b", 2]], ty: ["=t", "Map", [["Text", "Integer"], ["Text", "Integer"]]]
+re: ["a", 1], ty: ["=t", "Map", ["Text", "Integer"]]
+re: [], ty: ["=t", "Map"]
 ```
 
-A Map read off the wire takes its type's form too, `["%t", "Map", [K, V]]`, each entry a `(K, V)`. The HTML document's `data:` takes a `Map[Text, Text]`: `div(data: { "role" => "main" })` sets `data-role="main"`.
+A Map read off the wire takes its type's form too, `["=t", "Map", [K, V]]`, each entry a `(K, V)`. The HTML document's `data:` takes a `Map[Text, Text]`: `div(data: { "role" => "main" })` sets `data-role="main"`.

@@ -32,7 +32,7 @@ const source = `
   }
 `;
 
-const fn = ['%f', { re: ['Integer'], writes: false }];
+const fn = ['=f', { re: 'Integer', writes: false }];
 
 async function boundary() {
   const actor = await (await compileActor(source, { compileOptions: { selfAddr: '/app' } })).spawn();

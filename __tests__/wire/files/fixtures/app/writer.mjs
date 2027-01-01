@@ -2,8 +2,8 @@
 // through Node's fs. `where` says which File the host gave it.
 export const document = {
   public: {
-    'write!': [{ args: [{ text: 'Text' }], re: ['Text'], writes: true }],
-    where: [{ re: ['File'], writes: false }],
+    'write!': ['=f', { args: { text: 'Text' }, re: 'Text', writes: true }],
+    where: ['=f', { re: 'File', writes: false }],
   },
 };
 

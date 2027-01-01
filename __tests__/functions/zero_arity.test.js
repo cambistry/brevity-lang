@@ -185,7 +185,7 @@ describe('zero-arity calls without parens', () => {
       { input: { id: '1', op: 'fileCell', fr: 'c' } },
       { output: { id: '1', ty: 'Integer', re: 4, to: 'c' } },
       { input: { id: '2', op: 'fileList', fr: 'c' } },
-      { output: { id: '2', ty: ['%t', 'List', 'Text'], re: 'p', to: 'c' } },
+      { output: { id: '2', ty: ['=t', 'List', 'Text'], re: 'p', to: 'c' } },
     );
   });
 

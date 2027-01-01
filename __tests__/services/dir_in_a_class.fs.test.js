@@ -43,12 +43,12 @@ describe('a class reads its actor\'s Dir', () => {
       expects: [
         { output: { id: '1', op: { $new: './tickets/*.md' }, ty: 'Text', to: 'Dir' } },
         { input: { id: '1', re: ['#<Dir:1>', { path: '/tickets' }], ty: ['Dir', { path: 'Text' }], fr: 'Dir' } },
-        { input: { id: 'a', op: { titles: ['a', 'b'] }, ty: ['%t', 'List', ['Text', 'Text']], fr: 'c' } },
+        { input: { id: 'a', op: { titles: ['a', 'b'] }, ty: ['=t', 'List', ['Text', 'Text']], fr: 'c' } },
         { output: { id: '1', op: 'read', to: 'Dir:1:[a.md]', fr: ':~C:1:titles:@0' } },
         { input: { id: '1', re: ['A\nbody', 'v1'], ty: ['Text', 'Text'], to: ':~C:1:titles:@0' } },
         { output: { id: '2', op: 'read', to: 'Dir:1:[b.md]', fr: ':~C:1:titles:@0' } },
         { input: { id: '2', re: ['B\nbody', 'v1'], ty: ['Text', 'Text'], to: ':~C:1:titles:@0' } },
-        { output: { id: 'a', re: ['A', 'B'], ty: ['%t', 'List', ['Text', 'Text']], to: 'c' } },
+        { output: { id: 'a', re: ['A', 'B'], ty: ['=t', 'List', ['Text', 'Text']], to: 'c' } },
       ],
     });
   });

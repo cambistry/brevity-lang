@@ -27,13 +27,13 @@ describe("a destructure in a List function's lambda", () => {
   it('takes the values by position and by key', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'go', fr: 'c' } },
-      { output: { id: '1', re: 7, ty: ['%t', 'List', 'Integer'], to: 'c' } },
+      { output: { id: '1', re: 7, ty: ['=t', 'List', 'Integer'], to: 'c' } },
       { input: { id: '2', op: 'both', fr: 'c' } },
-      { output: { id: '2', re: ['8y', '9y'], ty: ['%t', 'List', ['Text', 'Text']], to: 'c' } },
+      { output: { id: '2', re: ['8y', '9y'], ty: ['=t', 'List', ['Text', 'Text']], to: 'c' } },
       { input: { id: '3', op: 'twoPos', fr: 'c' } },
-      { output: { id: '3', re: 12, ty: ['%t', 'List', 'Integer'], to: 'c' } },
+      { output: { id: '3', re: 12, ty: ['=t', 'List', 'Integer'], to: 'c' } },
       { input: { id: '4', op: 'filt', fr: 'c' } },
-      { output: { id: '4', re: 1, ty: ['%t', 'List', 'Integer'], to: 'c' } });
+      { output: { id: '4', re: 1, ty: ['=t', 'List', 'Integer'], to: 'c' } });
   });
 });
 
@@ -73,11 +73,11 @@ describe("a destructure in a sort's or a reduce's function", () => {
   it('takes the values by position and by key', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'byComparator', fr: 'c' } },
-      { output: { id: '1', re: [1, 2, 3], ty: ['%t', 'List', ['Integer', 'Integer', 'Integer']], to: 'c' } },
+      { output: { id: '1', re: [1, 2, 3], ty: ['=t', 'List', ['Integer', 'Integer', 'Integer']], to: 'c' } },
       { input: { id: '2', op: 'byKey', fr: 'c' } },
-      { output: { id: '2', re: [1, 2, 3], ty: ['%t', 'List', ['Integer', 'Integer', 'Integer']], to: 'c' } },
+      { output: { id: '2', re: [1, 2, 3], ty: ['=t', 'List', ['Integer', 'Integer', 'Integer']], to: 'c' } },
       { input: { id: '3', op: 'byKeyNamed', fr: 'c' } },
-      { output: { id: '3', re: [3, 2, 1], ty: ['%t', 'List', ['Integer', 'Integer', 'Integer']], to: 'c' } },
+      { output: { id: '3', re: [3, 2, 1], ty: ['=t', 'List', ['Integer', 'Integer', 'Integer']], to: 'c' } },
       { input: { id: '4', op: 'reduced', fr: 'c' } },
       { output: { id: '4', re: 27, ty: 'Integer', to: 'c' } });
   });

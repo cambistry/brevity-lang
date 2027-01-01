@@ -80,7 +80,7 @@ describe('file-level DI — dependency extraction', () => {
 // ─── options.remotes injection ───────────────────────────────────────────────
 
 describe('file-level DI — options.remotes injection', () => {
-  const dbManifest = { public: { lookup: [{ args: [{ key: 'Text' }], re: [{ value: 'Text' }], writes: false }] } };
+  const dbManifest = { public: { lookup: ['=f', { args: { key: 'Text' }, re: { value: 'Text' }, writes: false }] } };
 
   it('bare * fails compilation when no interface supplied', () => {
     const { ast } = extract(`
@@ -116,7 +116,7 @@ describe('file-level DI — options.remotes injection', () => {
       @go = () -> DB.ping.()
     `);
     expect(() => compile(ast, {
-      remotes: [{ path: '/services/db', service: { public: { 'ping.': [{ writes: true }] } } }],
+      remotes: [{ path: '/services/db', service: { public: { 'ping.': ['=f', { writes: true }] } } }],
     })).toThrow(/silent/);
   });
 });
