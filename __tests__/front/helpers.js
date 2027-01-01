@@ -43,6 +43,10 @@ const capturesOf = (node) => node.captures?.length ? ` captures ${node.captures.
 // The scope a node's code sends from (src/tree_contract.js \`'*'\`, any node): its \`fr\`, the
 // actor's own, or none where the pass didn't reach it.
 export const printScope = (node) => (!Object.hasOwn(node, 'sendFrom') ? 'not reached' : `sent from ${node.sendFrom || 'the actor'}`);
+// A call that goes direct (src/direct_calls.js): the arm that answers it, and what its callee
+// needs of it. Whether a function may wait, where the compile marks direct calls.
+const directOf = (node) => (node.direct ? `, direct to ${node.direct.arm}${node.direct.scope ? ' with its scope' : ''}${node.direct.captures ? ' with captures' : ''}${node.direct.silent ? ', silent' : ''}` : '');
+const waitsOf = (node) => (node.mayWait === undefined ? '' : node.mayWait ? ', may wait' : ', never waits');
 // A function value's address, where the front end gave the node one (src/fn_arms.js).
 const atOf = (node) => (node.at === undefined ? '' : `, at ${node.at}`);
 export function printContract(node) {
@@ -62,10 +66,10 @@ export function printContract(node) {
     // A function value: its address, what it captures, what it replies to what calls it, and its
     // reply's slots' tags where its type gives them.
     case 'Function':
-      return `${node.at ?? '(no address)'}${capturesOf(node)}${node.readsItself ? ', reads itself' : ''}${node.perConstruction ? ', each its own' : ''}${replies(node)}${node.replyFields ? `, slots tagged ${node.replyFields.map(printSlotTag).join(', ')}` : ''}${node.valueTag ? `, value tagged ${printSlotTag({ positional: true, slotTag: node.valueTag })}` : ''}`;
+      return `${node.at ?? '(no address)'}${capturesOf(node)}${node.readsItself ? ', reads itself' : ''}${node.perConstruction ? ', each its own' : ''}${replies(node)}${node.replyFields ? `, slots tagged ${node.replyFields.map(printSlotTag).join(', ')}` : ''}${node.valueTag ? `, value tagged ${printSlotTag({ positional: true, slotTag: node.valueTag })}` : ''}${waitsOf(node)}`;
     // A call of a function: what it replies.
     case 'FunctionCallExpr':
-      return `${node.callee?.name ?? '(call)'}()${sentTo(node)}${replies(node)}${node.argTags?.length ? `, args tagged ${argTagsOf(node.argTags)}` : ''}${node.argHeld?.some(h => h !== null && (h.kind !== undefined || Object.values(h).some(Boolean))) ? `, args held ${node.argHeld.map(h => (h === null ? '-' : h.kind !== undefined ? printHeld(h) : `{ ${Object.entries(h).map(([k, u]) => `${k}: ${u ? printHeld(u) : '-'}`).join(', ')} }`)).join(', ')}` : ''}${node.heldTag ? `, replies tagged ${printSlotTag({ positional: true, slotTag: node.heldTag })}` : ''}`;
+      return `${node.callee?.name ?? '(call)'}()${sentTo(node)}${replies(node)}${node.argTags?.length ? `, args tagged ${argTagsOf(node.argTags)}` : ''}${node.argHeld?.some(h => h !== null && (h.kind !== undefined || Object.values(h).some(Boolean))) ? `, args held ${node.argHeld.map(h => (h === null ? '-' : h.kind !== undefined ? printHeld(h) : `{ ${Object.entries(h).map(([k, u]) => `${k}: ${u ? printHeld(u) : '-'}`).join(', ')} }`)).join(', ')}` : ''}${node.heldTag ? `, replies tagged ${printSlotTag({ positional: true, slotTag: node.heldTag })}` : ''}${directOf(node)}`;
     // A member call: the address it is sent to, and its op.
     case 'DotCallExpr':
       return `.${node.method}()${sentTo(node)}${node.replyAs === undefined ? '' : `, read as ${JSON.stringify(node.replyAs)}`}`;
@@ -82,7 +86,7 @@ export function printContract(node) {
     // A List function: its call of its function, its args' tags (src/slot_tags.js \`eachTags\`).
     // An \`over\`: \`unused\` when it stands as a statement, its function's replies read by none.
     case 'OverExpr': case 'ReduceExpr': case 'SortByExpr':
-      return `${node.type === 'OverExpr' ? `over${node.unused ? ' unused' : ''}` : node.type}${node.eachTags ? `, each call's args tagged ${argTagsOf(node.eachTags)}` : ''}`;
+      return `${node.type === 'OverExpr' ? `over${node.unused ? ' unused' : ''}` : node.type}${node.eachTags ? `, each call's args tagged ${argTagsOf(node.eachTags)}` : ''}${directOf(node)}`;
     // A Tuple as one value of a slot of \`Anything\` (src/slot_tags.js): its value's kind, and the
     // slot's type.
     case 'TupleAsValue':
@@ -120,7 +124,7 @@ export function printContract(node) {
     // A declared function: its name, its reply's tag, its clause's type and its value's, and the
     // cells it replays on.
     case 'FunctionDecl':
-      return `${node.name} replies ${JSON.stringify(node.replyTag)}, ${show(node.sigTy)}, as a value ${show(node.valueTy)}${readsOf(node)}${atOf(node)}`;
+      return `${node.name} replies ${JSON.stringify(node.replyTag)}, ${show(node.sigTy)}, as a value ${show(node.valueTy)}${readsOf(node)}${atOf(node)}${waitsOf(node)}`;
     // An `as`: its type, the check's descriptor (null: none), and whether an actor is asked first
     // (`asks actor`, or `asks either`: only if the value is one).
     case 'AsExpr':

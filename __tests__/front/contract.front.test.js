@@ -143,6 +143,12 @@ describe("the tree's contract", () => {
     'OuterSet.to': [{ type: 'OuterSet', name: 'k' }, set('to', { kind: 'static', name: 'k', owner: 'Other' })],
     'ActorSetStatement.receiver': [{ type: 'ActorSetStatement', name: 'b', receiver: { type: 'Identifier', name: 'b' } }, (n) => { n.receiver = { type: 'Identifier', name: 'b', to: { kind: 'static', name: 'b', owner: null, up: 1 } }; }],
     'OuterSet.slotTag': [{ type: 'OuterSet', name: 'k', slotTag: { kind: 'static', tag: 'Integer' } }, (n) => { n.slotTag = other; }],
+    'FunctionCallExpr.direct': [call, set('direct', { arm: '~other' })],
+    'OverExpr.direct': [{ type: 'OverExpr' }, set('direct', { arm: 'go:@0' })],
+    'ReduceExpr.direct': [{ type: 'ReduceExpr' }, set('direct', { arm: 'go:@0' })],
+    'SortByExpr.direct': [{ type: 'SortByExpr' }, set('direct', { arm: 'go:@0' })],
+    'Function.mayWait': [lambda, set('mayWait', true)],
+    'FunctionDecl.mayWait': [functionIn(tree, '@go'), set('mayWait', false)],
   };
 
   it('has a change for each field, to show the printer shows it', () => {

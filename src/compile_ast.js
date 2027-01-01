@@ -17,9 +17,12 @@ import { addressActorValues } from './actor_values.js';
 import { tagSlots } from './slot_tags.js';
 import { nameRootPaths } from './root_paths.js';
 import { markInPlaceWrites } from './in_place_writes.js';
+import { markDirectCalls } from './direct_calls.js';
 
-// `codegen(ast, options)` generates it; `flatten`, for a target that runs classes as one actor.
-export function compileAst(ast, options, codegen, { flatten = false } = {}) {
+// `codegen(ast, options)` generates it; `flatten`, for a target that runs classes as one actor;
+// `direct`, to mark the calls that may go direct (src/direct_calls.js), by the `direct` option where
+// the caller doesn't say.
+export function compileAst(ast, options, codegen, { flatten = false, direct = options.direct === true } = {}) {
   // The classes of the documents it's compiled against are instances' types too.
   if (!ast.instanceTypes) Object.defineProperty(ast, 'instanceTypes', { value: new Set(), configurable: true, enumerable: false });
   const remotes = Array.isArray(options.remotes) ? options.remotes.map(r => [r?.path, r?.service]) : Object.entries(options.remotes || {});
@@ -43,6 +46,8 @@ export function compileAst(ast, options, codegen, { flatten = false } = {}) {
     tagFunctions(ast);
     // What each function value captures.
     lowerCaptures(ast);
+    // Which calls of an actor's own code may go direct, and which functions may wait.
+    if (direct) markDirectCalls(ast);
     // Each reply slot's wire tag.
     tagSlots(ast);
     // Where a `*Map` cell is written in place.

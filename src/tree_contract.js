@@ -30,11 +30,12 @@ export const CONTRACT = {
   // type, and whether it's copied where the closure is made or a cell read live; and whether it
   // reads its own name, its value of itself; and whether each construction is its own, under its
   // site with an id. Its reply's slots, each static, when its type gives them (\`replyFields\`,
-  // src/slot_tags.js).
+  // src/slot_tags.js). Whether it may wait (`mayWait`, src/direct_calls.js).
   Function: {
     at: 'addresses/fn_arms.front.test.js', replyShape: 'functions/call_replies.front.test.js', replyOrSelf: 'functions/call_replies.front.test.js',
     captures: 'functions/captures.front.test.js', readsItself: 'functions/captures.front.test.js', perConstruction: 'functions/captures.front.test.js',
     replyFields: 'values/slot_tags.front.test.js', valueTag: 'values/slot_tags.front.test.js',
+    mayWait: 'functions/direct_calls.front.test.js',
   },
   // A name a function value captures (src/captures.js): copied where the closure is made, or a
   // cell read live where it's run.
@@ -61,7 +62,9 @@ export const CONTRACT = {
   // Its args' tags (\`argTags\`, src/slot_tags.js): each arg's, a NamedArgsBag's by its keys.
   // A construction sent (`$new`): the tag of the new actor it replies (`heldTag`). A call of an own
   // function: what each arg given to a param of Anything or a union is held as (`argHeld`).
-  FunctionCallExpr: { replyShape: 'functions/call_replies.front.test.js', replyOrSelf: 'functions/call_replies.front.test.js', to: 'functions/call_to.front.test.js', op: 'functions/call_to.front.test.js', argTags: 'values/slot_tags.front.test.js' , heldTag: 'values/slot_tags.front.test.js', argHeld: 'values/slot_tags.front.test.js' },
+  // A call of the actor's own code whose target is fixed (`direct`, src/direct_calls.js): the arm
+  // that answers it, and what the callee needs of the call.
+  FunctionCallExpr: { direct: 'functions/direct_calls.front.test.js', replyShape: 'functions/call_replies.front.test.js', replyOrSelf: 'functions/call_replies.front.test.js', to: 'functions/call_to.front.test.js', op: 'functions/call_to.front.test.js', argTags: 'values/slot_tags.front.test.js' , heldTag: 'values/slot_tags.front.test.js', argHeld: 'values/slot_tags.front.test.js' },
   // A member call's and a member read's reply, read as its type's tag where it's one type (\`replyAs\`).
   DotCallExpr: { to: 'functions/call_to.front.test.js', op: 'functions/call_to.front.test.js', replyAs: 'values/slot_tags.front.test.js' },
   // An address (a call's `to`, src/call_to.js and src/wire.js; a sub-service's value, `wireAddress`):
@@ -85,7 +88,7 @@ export const CONTRACT = {
   IfExpr: { tuple: 'destructure/if_sources.front.test.js' },
   // An \`over\` standing as a statement (src/validate.js refuseSilentMaps): its value unused, so no
   // target reads its function's replies (\`unused\`).
-  OverExpr: { unused: 'keywords/over.front.test.js', eachTags: 'values/slot_tags.front.test.js' },
+  OverExpr: { unused: 'keywords/over.front.test.js', eachTags: 'values/slot_tags.front.test.js', direct: 'functions/direct_calls.front.test.js' },
   // A reply that forwards a call's reply whole, held in a local: its slots' types, as the call's
   // type gives them (src/call_types.js markForwardedReplies), on the reply and on its one field.
   // Each slot's wire tag (src/slot_tags.js): its type's, read off its value, a function's own,
@@ -114,8 +117,9 @@ export const CONTRACT = {
   ActorSetStatement: { receiver: 'classes/set_on_a_held_actor.front.test.js' },
   // A List function's call of its function on its values: each arg's tag, in the call's order (an
   // accumulator's, an element's, an index's).
-  ReduceExpr: { eachTags: 'values/slot_tags.front.test.js' },
-  SortByExpr: { eachTags: 'values/slot_tags.front.test.js' },
+  // Its call of a function given in place or by reference, where it's fixed: as a call's (`direct`).
+  ReduceExpr: { eachTags: 'values/slot_tags.front.test.js', direct: 'functions/direct_calls.front.test.js' },
+  SortByExpr: { eachTags: 'values/slot_tags.front.test.js', direct: 'functions/direct_calls.front.test.js' },
   DotAccessExpr: { replyAs: 'values/slot_tags.front.test.js' },
   // An actor held as a cell, coerced to an interface (\`d = inner as { … }\`): its cell's tag.
   ServiceCoercion: { slotTag: 'values/slot_tags.front.test.js' },
@@ -125,8 +129,8 @@ export const CONTRACT = {
   // A declared function (src/carried_ty.js tagFunctions): its reply's tags, a value's each, or null
   // when it replies nothing (\`replyTag\`); its clause's type (\`sigTy\`); the type of the
   // function as a value, its clauses' together (\`valueTy\`); the cells it replays on
-  // (\`cellReads\`, src/captures.js).
-  FunctionDecl: { replyTag: 'functions/function_types.front.test.js', sigTy: 'functions/function_types.front.test.js', valueTy: 'functions/function_types.front.test.js', cellReads: 'functions/cell_reads.front.test.js', at: 'addresses/fn_arms.front.test.js' },
+  // (\`cellReads\`, src/captures.js); whether it may wait (`mayWait`, src/direct_calls.js).
+  FunctionDecl: { mayWait: 'functions/direct_calls.front.test.js', replyTag: 'functions/function_types.front.test.js', sigTy: 'functions/function_types.front.test.js', valueTy: 'functions/function_types.front.test.js', cellReads: 'functions/cell_reads.front.test.js', at: 'addresses/fn_arms.front.test.js' },
   // An `as` (src/as_check.js): the check's descriptor (null: none), and `ask`, an actor asked for
   // the type first: 'actor' where the value is one, 'either' where it may be, asked only if it is.
   AsExpr: { desc: 'types/held_actor_as.front.test.js', ask: 'types/held_actor_as.front.test.js' },
