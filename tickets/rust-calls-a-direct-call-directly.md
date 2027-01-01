@@ -1,6 +1,6 @@
 ---
 created: 2026-12-31
-after: the-lowered-tree-marks-each-direct-call
+after: the-lowered-tree-marks-each-direct-call, fix-the-rust-board-faults-as-list-ticket-on-the-live-board
 ---
 # rust should call a marked call directly
 

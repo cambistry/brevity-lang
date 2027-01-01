@@ -22,3 +22,15 @@ Expect, as the user framed it (2026-12-31):
 - **Provably the same:** behind a switch, as `BREVITY_FLATTEN` is (index.js `flattens`), the suite run both ways with the run without it the reference, until it's on by default.
 
 The steps are its children, in order. Each target's step can land on its own once the mark does.
+
+## Profiles
+
+`node kanban/profile-bv.mjs --target <t> --keys 40 .kanban`, run from the branch's worktree, on this machine (8 cores, idle). Startup is until quiet; a key's row is its median to paint, with its cpu, bytes and messages. CPU in `#dispatch` and `#selfSend` is js's share of the time spent under keys.
+
+| Point | Target | Switch | Build | First paint | Start (ms / messages) | Cursor key (ms / cpu / bytes / msgs) | Drop (ms / cpu / msgs) | `#dispatch` + `#selfSend` |
+|---|---|---|---|---|---|---|---|---|
+| baseline (2027-01-01) | js | off | 2774 | 5967 | 6271 / 32907 | 37 / 39 / 11036 / 8 | 350 / 590 / 159 | 18.6% + 14.4% of 2240 ms |
+| baseline (2027-01-01) | erlang | off | 2788 | 1304 | 2813 / 3909 | waits on `fix-an-empty-text-pattern-fails-on-erlang` | | |
+| baseline (2027-01-01) | rust | off | 3073 | 1245 | 2150 / 5328 | waits on `fix-the-rust-board-faults-as-list-ticket-on-the-live-board` | | |
+
+js's CPU under keys, by kind: messages (send, dispatch, match) 34.3%, the board's own code 26.6%, Text escaping and mapping 10.0%, equality 6.1%, List operations 5.6%, GC 4.3%. On erlang the board faults as it draws (the empty pattern), and the profile never goes quiet. On rust it faults as it starts (`as List[Ticket]`), so its keys paint nothing. The erlang and rust rows measure only startup, and each of their keys rows is taken again with the switch off once its fix lands, before that target's step.
