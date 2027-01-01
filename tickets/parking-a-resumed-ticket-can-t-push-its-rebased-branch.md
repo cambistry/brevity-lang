@@ -1,5 +1,6 @@
 ---
 created: 2026-12-26
+commit: https://github.com/cambistry/brevity-lang/commit/f80567f21dc0b78a5da00437f207c8352f942638
 ---
 # Fix: `claim.mjs` can't park a rebased branch, and `work` offers a refresh ahead of resume and Queued
 
