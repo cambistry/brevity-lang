@@ -1,6 +1,5 @@
 ---
 created: 2026-12-02
-after: the-lowered-tree-marks-each-direct-call
 ---
 # js should call an own function directly where the tree marks it
 
