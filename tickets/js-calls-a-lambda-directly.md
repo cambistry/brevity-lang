@@ -1,6 +1,5 @@
 ---
 created: 2026-12-04
-after: own-function-calls-are-direct
 ---
 # js should call a lambda and a closure directly where the tree marks it
 
