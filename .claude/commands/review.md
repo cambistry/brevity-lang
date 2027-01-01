@@ -48,6 +48,9 @@ lambda; bare, named and as a function's whole value; a typed name and an untyped
   a gap left.
 - **Run only what compiling can't settle,** js and erlang by default, rust where its codegen
   changed. Say in one line that a run is starting.
+- **No test suite in a review** (the user, 2026-12-31): no jest run of any project, scoped or
+  whole, the board's and the wire's included. Tooling is exercised by hand: its commands run
+  against a scratch repo or clone, its functions called from a node script.
 - **A probe is built and sent messages, not run through jest** (2026-12-09): a node script
   imports the worktree's `index.js` and the target's runner (`src/codegen/<target>/index.js`,
   `runner.setup({ workerId: 'probe', baseDir, extract, compile })`, `createActor(ctx, source)`,
