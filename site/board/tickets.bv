@@ -79,18 +79,18 @@ endings = ["done", "nope"]
 
 \ What each column holds, said under its heading for a visitor.
 abouts Map[Text, Text] = {
-  "inbox" => "Filed and not yet sorted, newest first.",
-  "plan" => "Planned: designed and waiting to be scheduled.",
-  "hopper" => "Ideas and features to sort into the plan.",
-  "todo" => "Wanted soon: close to the work under way.",
-  "exterminate" => "Bugs, to be fixed soon.",
-  "queued" => "Next in line, in the order they'll be taken.",
-  "active" => "Being worked on now.",
-  "review" => "Done, waiting for review.",
-  "accepted" => "Reviewed and accepted, waiting to land.",
-  "done" => "Landed, newest first.",
-  "someday" => "Maybe, one day.",
-  "nope" => "Decided against, newest first.",
+  "inbox" => "Filed and not yet sorted, newest first."
+  "plan" => "Planned: designed and waiting to be scheduled."
+  "hopper" => "Ideas and features to sort into the plan."
+  "todo" => "Wanted soon: close to the work under way."
+  "exterminate" => "Bugs, to be fixed soon."
+  "queued" => "Next in line, in the order they'll be taken."
+  "active" => "Being worked on now."
+  "review" => "Done, waiting for review."
+  "accepted" => "Reviewed and accepted, waiting to land."
+  "done" => "Landed, newest first."
+  "someday" => "Maybe, one day."
+  "nope" => "Decided against, newest first."
 }
 
 sub Copy.version, (v Integer) -> { if (v > 0) { refresh! } }
