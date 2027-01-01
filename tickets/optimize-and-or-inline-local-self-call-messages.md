@@ -33,9 +33,13 @@ The steps are its children, in order. Each target's step can land on its own onc
 | baseline (2027-01-01) | erlang | off | 2788 | 1304 | 2813 / 3909 | waits on `fix-an-empty-text-pattern-fails-on-erlang` | | |
 | baseline (2027-01-01) | rust | off | 3073 | 1245 | 2150 / 5328 | waits on `fix-the-rust-board-faults-as-list-ticket-on-the-live-board` | | |
 | mid, own calls direct (2027-01-01) | js | on | 2786 | 3711 | 4015 / 26567 | 18 / 20 / 11036 / 8 | 262 / 404 / 159 | `#_direct` 8.0%; messages 4.7% of 1165 ms |
+| lambdas direct (2027-01-01) | js | off | 2783 | 7154 | 7458 / 33313 | 39 / 42 / 11048 / 8 | 396 / 629 / 171 | of 2395 ms |
+| lambdas direct (2027-01-01) | js | on | 2808 | 4184 | 4488 / 26813 | 20 / 22 / 11048 / 8 | 295 / 447 / 171 | `#_directAs` 9.0% of 1352 ms |
 
 js's CPU under keys, by kind: messages (send, dispatch, match) 34.3%, the board's own code 26.6%, Text escaping and mapping 10.0%, equality 6.1%, List operations 5.6%, GC 4.3%. On erlang the board faults as it draws (the empty pattern), and the profile never goes quiet. On rust it faults as it starts (`as List[Ticket]`), so its keys paint nothing. The erlang and rust rows measure only startup, and each of their keys rows is taken again with the switch off once its fix lands, before that target's step.
 
 The web board, `profile-web.mjs` (the board built for the browser and opened in headless Chromium on the live `.kanban`, 1614 cards), is timed from navigation start to its last change, 3 runs each. At the mid point, it takes 10115 / 10541 / 10629 ms with the switch off and 9421 / 9516 / 9810 ms with it on (the page reads `__bv_direct__` true), so the median falls 10541 to 9516.
 
 At the mid point, js's CPU under keys with the switch on breaks down as: the board's own code 44.8%, Text escaping and mapping 16.6% (`_bv_text_unesc` 11.4%), and `#_direct` 8.0%. A direct call still makes a message's args and reply transforms, and those are now the largest cost a direct call adds.
+
+At the lambdas step, on the same board as its rows (1632 reads, against the mid point's 1617), the web board takes 8297 / 8413 / 8725 ms with the switch off and 6641 / 6788 / 6845 ms with it on, so the median falls 8413 to 6788. One earlier off set was 8482 / 40971 / 30175 ms, and its two slow runs were left out as interference. A run's time is to the page's last change. Under keys with the switch on, js's CPU breaks down as: the board's own code 41.6%, Text escaping and mapping 15.5%, and `#_directAs` 9.0%.
