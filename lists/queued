@@ -1,3 +1,4 @@
+optimize-and-or-inline-local-self-call-messages
 a-send-is-checked-against-its-shape
 fix-a-read-or-a-silent-call-on-an-actor-compiles-without-a-shape
 a-dependency-s-function-replying-a-call-has-no-inferred-reply
