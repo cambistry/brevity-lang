@@ -5,7 +5,6 @@ fix-erlang-s-list-append-copies-the-whole-list
 fix-a-destructured-op-s-call-waits-by-where-it-stands-not-by-whether-it-replies
 fix-a-destructured-op-s-reply-bound-positionally-reads-null-on-erlang-and-rust
 fix-rust-reads-a-cell-s-map-or-list-by-cloning-it
-fix-a-text-or-element-reply-in-a-child-slot-hangs-the-page
 fix-an-element-typed-reply-or-list-of-element-isn-t-taken-as-an-html-element
 fix-a-handler-s-local-function-granted-a-file-cell-from-a-lambda-fails
 fix-a-class-s-own-cell-granted-to-a-function-fails
