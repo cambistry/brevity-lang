@@ -25,3 +25,4 @@ fix-a-launched-call-on-a-coerced-actor-in-a-lambda-goes-out-on-the-wire
 the-type-forms-take-the-equals-prefix
 fix-markup-s-interpolation-of-a-call-replying-several-values-or-none-shows-object-object
 fix-a-ref-of-a-class-s-param-holding-a-function-reaches-no-value-or-another-of-its-name
+fix-a-function-value-from-another-actor-or-the-wire-held-as-anything-goes-out-as-text-on-js
