@@ -23,3 +23,7 @@ captures as leading args, with no cells).
 Expect: a typed bind's group keeps its captures as an untyped one's does, and as a value it's a
 construction (`constructs`, as `two-function-values-share-an-address-or-have-none` built): bound,
 passed, replied, on every target.
+
+## Waits on
+
+`two-function-values-share-an-address-or-have-none` (Accepted, not landed): the Expect makes the typed group's value a construction as that branch builds one (`constructs`), which `main` doesn't have yet.
