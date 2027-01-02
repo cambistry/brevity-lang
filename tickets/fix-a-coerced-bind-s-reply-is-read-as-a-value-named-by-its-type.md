@@ -32,3 +32,7 @@ Expect: the reply is `Integer` however the bind is coerced: each compiles, `@k` 
 are; the interface doc's path reads the reply as a type.
 
 Tests: a `front` test of the reply's type at file and class level, in `front/types/coercion_interface`.
+
+## Waits on
+
+- `fix-a-coercion-s-interface-is-read-by-another-syntax-at-file-and-class-level` (Accepted, not landed; on `t/a-send-is-checked-against-its-shape`, 3a8ff9ef7). The cause is there: a file- or class-level coercion is a `ServiceCoercion`, its interface read by `parseServiceConstraint`, which gives `-> (Integer)` as `returns: [{ name: 'Integer', type: null }]`; a body's is read as a document (`parseInlineIface`), `returns: [{ name: null, typeEnc: 'Integer' }]`. That ticket reads both as the body's. Once it lands: check the example, and close this one or fix what's left.
