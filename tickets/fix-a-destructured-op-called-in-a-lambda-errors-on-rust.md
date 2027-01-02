@@ -58,3 +58,24 @@ What's still failing on the branch, as on `main`, is filed:
 
 Not probed: a destructured op of two values in a lambda (the positional bind of one is
 `fix-a-destructured-op-s-reply-bound-positionally-reads-null-on-erlang-and-rust`).
+
+## Sent back from review (2027-01-02)
+
+Rust's expression arm decides whether to wait by the op's name alone (`!expr.op.endsWith('.')`), not by the front end's `silentCall` mark, which the typer sets on an op whose profile has no `re`. That is a shared rule decided in one codegen (memory/compiler.md, "One rule, decided once"), and it regresses. With `/s`'s document `{ public: { fi: [{ args: ['Integer'], re: ['Integer'], writes: false }], g: [{ args: ['Integer'], writes: true }] } }`:
+```brevity
+use :g = "/s"
+@top = (n Integer) -> {
+  g(n)
+  return 3
+}
+```
+```
+→ { id: '7', op: { top: 4 }, ty: 'Integer', fr: 'c' }
+← main, rust:   { id: '1', op: { g: 4 }, ty: 'Integer', to: '/s', fr: ':top' }, then { id: '7', re: 3, ty: 'Integer', to: 'c' }
+← branch, rust: { id: '1', op: { g: 4 }, ty: 'Integer', to: '/s', fr: ':top' }, then nothing: it waits for an answer that never comes
+```
+Erlang replies 3 on both. The same inside a lambda (`w = () -> { g(n); return 2 }`) replied 2 on main rust; on the branch it hangs, and answering its send gives `ex: { sil: 'error' }`.
+
+Before readying again:
+1. Rust waits by the lowered tree's silence (`silentCall` / `isSilentCall`), not the name's suffix; or fold this into `fix-a-destructured-op-s-call-waits-by-where-it-stands-not-by-whether-it-replies`.
+2. Tests of the program above, handler and lambda, on every target.

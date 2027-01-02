@@ -242,3 +242,27 @@ A fixup of this child's commit on `t/a-function-value-reaches-the-function-it-na
 | `count` after | 1 | 1 | 1 |
 | rooted_requests, four targets | 16 passed | | |
 | js project | 5140 passed | | |
+
+## Sent back from review (2027-01-02)
+
+Both earlier send-backs are met on js, erlang and rust, but a singleton's lambda, which the Expect admits ("admitted to a lambda's address"), is still unhandled on erlang:
+```brevity
+A = actor {
+  @lam = { return (x Integer) : Integer -> x * 2 }
+}
+@alam = { return A.lam() }
+```
+```
+→ { id: '1', op: 'alam', fr: 't' }
+← every target: { id: '1', re: '#<:~A:lam:@0>', ty: ['%f', { args: ['Integer'], re: ['Integer'] }], to: 't' }
+→ { id: '2', op: { '@0': 10 }, ty: 'Integer', to: ':~A:lam:@0', fr: 't' }
+← branch, js and rust: { id: '2', re: 20, ty: 'Integer', fr: ':~A:lam:@0', to: 't' }
+← branch, erlang:      { id: '2', ex: { '@0': 'unhandled' }, to: 't' }
+   main: unhandled on all three
+```
+The self-reply tag and the admission rule are still chosen on each runtime's rooted route (rust's `bv_addr_class` or `*`; js re-rooting through `#_localTy`), which the second send-back's point 2 asked to have in one place.
+
+Before readying again:
+1. Erlang answers a singleton's lambda at its address.
+2. The admission rule and the self-reply tag decided once, in the front end, and read by each runtime.
+3. A test of the program above in `rooted_requests.test.js`, on every target.

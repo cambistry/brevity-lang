@@ -50,3 +50,20 @@ Commit b60895aa4 on `t/fix-a-public-constant-whose-value-starts-with-a-group-is-
 | `@x = (n) * 3`, `n` a file binding | compiles | | | |
 | `@p = (1, b: "x")` | refused as any tuple bind (`Hold the tuple: '...@p = …'`) | | | |
 | `tuple_parens\|public\|constant\|lineal_form\|type_block`, 4 targets; front; js | 20498, 6048, 5137 passed, shuffled | | | |
+
+## Sent back from review (2027-01-02)
+
+The ticket's Expect says a public constant's parens are params only when an arrow or a reply type follows them. The branch decides by a hand-kept list of operator tokens after `)` and a trial parse as params, so a group followed by no listed operator still reads as params. Each is a whole program:
+
+| Program | main and branch |
+|---|---|
+| `n = 4` / `@x = (n)` | Public function param 'n' requires a type annotation |
+| `n = 4` / `@c = (n) as Integer` | the same |
+| `xs = [1, 2]` / `@i = (xs)[0]` | the same, for 'xs' |
+| `@j = (5)`, `@b = (true)`, `@t = ("a")` | Expected '->' or '-->' after the params |
+
+The same values without `@` compile. What now works, on js and erlang: `(n) == 4`, `(n) - 1`, `(n) ?? 0`, `((1 + 1))`, `("a" + "b")`, `(if …)`, `([1] + [2])`.
+
+Before readying again:
+1. Decide params by what follows the close paren alone: an arrow, or a reply type then an arrow. Drop the operator list.
+2. Tests of each program above: each compiles and replies its value.

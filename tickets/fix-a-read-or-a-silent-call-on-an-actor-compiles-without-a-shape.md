@@ -247,3 +247,28 @@ Before readying again (a fixup of this child's commit on `t/a-send-is-checked-ag
 | the send-back's `interp`, alone in its file, rust | `n=[3]` | `n=3` |
 | the same, js | `30`, `n=3` | the same |
 | `x`'s type, alone vs in the test's script (`compileTree`) | `:Box` vs `Anything`; the rust read direct vs `bv_as` by address | the same routes, one value either way |
+
+## Sent back from review (2027-01-02)
+
+The last send-back's `operand` (30) and `interp` (`n=3`) are right on rust. But the first send-back's point 1 is back on rust wherever `x` is typed `:Box`: the new one-value take on rust's direct instance read (`ONE_TAKEN`, `src/codegen/rust/expressions.js`) is taken again by a typed bind.
+```brevity
+@Box = (n Integer) -> *{
+  @count *Integer = 3
+}
+pass = (x Anything) -> x
+@typed = {
+  x = pass(@Box(5)) as { count () -> (Integer) }
+  c Integer = x.count
+  return c + 1
+}
+```
+```
+→ { id: '1', op: 'typed', fr: 'c' }
+← main, rust:   { id: '1', re: 4, ty: 'Integer', to: 'c' }
+← branch, rust: { id: '1', ex: { typed: "'c': the destructure got 0 values for 1" }, to: 'c' }
+```
+js and erlang reply 4 on both. The test misses it: in its script `x` is `Anything` and the read goes by address, and the `operand`/`interp` script has no typed bind.
+
+Before readying again:
+1. The direct read's value is taken once, whether a typed bind, an operand or an interpolation reads it.
+2. Add `typed` (above) to the `operand`/`interp` script, on every target.

@@ -54,3 +54,32 @@ Commit 3ad955951 on `t/fix-a-call-on-self-held-by-a-name-or-passed-as-an-arg-in-
 | `@named`, `@passed`, branch | 7, 7 | same | same |
 | `self` to a lambda in the class; `s` held twice, then passed | 7; 14 | same | same |
 | `self_held_in_its_class\|public_class`, 4 targets; js; erlang project | 388, 5139, 5139 passed, shuffled | | |
+
+## Sent back from review (2027-01-02)
+
+The ticket's two cases and the lambda case reply 7 on every target, but "passed as an arg" still fails elsewhere in the same path:
+```brevity
+Peek = () -> *{
+  @look = (b Box) -> b.get()
+}
+Box = () -> *{
+  p = Peek()
+  @down = { return p.look(self) }
+  @inList = { return firstOf([self]) }
+  @get = { return 7 }
+}
+firstOf = (l List[Box]) -> (l[0] as Box).get()
+@down = { return Box().down() }
+@inList = { return Box().inList() }
+```
+| → | main | branch js | branch erlang | branch rust |
+|---|---|---|---|---|
+| `{ id: '1', op: 'down', fr: 'c' }` | error (js, erlang) | `re: 7` | `ex: { down: 'error' }` | `re: 7` |
+| `{ id: '2', op: 'inList', fr: 'c' }` | error (js, erlang) | `ex: { inList: 'error' }` | `re: 7` | `re: 7` |
+
+The Done section says erlang's `down` direction wasn't swapped.
+
+Before readying again:
+1. `self` passed as an arg to another instance's function replies on erlang.
+2. `self` in a List passed as an arg replies on js.
+3. Tests of `down` and `inList`, on every target.

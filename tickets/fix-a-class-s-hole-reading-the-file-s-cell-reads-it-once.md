@@ -54,3 +54,26 @@ Expect: a hole in a class that reads a cell of an actor enclosing it replays on 
 | the hand-written `sub query` into `seen`, a hole on `seen` (erlang) | `""`, and no replay | `""`, then `"tw"` |
 | `Inner` in `Outer` reading `Outer`'s `mid` and the file's `query` | read once | replays on each |
 | `Shadow`'s own `query` | `"own"` | `"own"`, unmoved by `find!` |
+
+## Sent back from review (2027-01-02)
+
+`subscribeEnclosingHoleReads` rewrites every Identifier/RefRead in a hole's body whose name isn't the class's own, lambdas included, so a lambda's param in the hole that shares a name with a file cell reads the cell. With `Scene`'s document `node: [{ args: ['Anything'], re: [':node'], writes: false }]`:
+```brevity
+use :node = "Scene"
+query *Text = ""
+Lam = () -> *{
+  @view = () -> <node>{{ List.join(List.map(["a"], (query Text) -> query), ",") }}</node>
+}
+m = Lam()
+@lam. = { el = m.view() }
+@find. = (q Text) -> { query <- q }
+```
+After `lam.`, the `$new` answered and `$sub` to `:~Lam:1:view:@0`:
+```
+main, js and erlang:   ← { re: 'a' }
+branch, js and erlang: ← { re: '' }, then ← { re: 'tw' } on { find.: 'tw' }
+```
+
+Before readying again:
+1. The rewrite leaves alone every name bound inside the hole (a lambda's params, any binder in it).
+2. A test of the program above, on every target.

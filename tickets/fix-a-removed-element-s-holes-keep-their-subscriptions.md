@@ -32,3 +32,11 @@ Expect: an element taken off the page (a slot's list rewritten, an element repla
 | `append!` again | nothing sent | a `$sub` of each, new ids; a reply to an old id dropped |
 | moved into a `<ul>` on the page | nothing sent | nothing sent |
 | the `<ul>` taken off | nothing sent | `$unsub` of each |
+
+## Sent back from review (2027-01-02)
+
+The behaviour is right. A probe answered a `<ul>` slot hole with 3 `<li>`s (each with a `title` hole), then rewrote it to 1: the branch sends `$unsub` for `_sub_3` and `_sub_4` (`HTML:li:2`, `:3`), and main sends nothing. `replace_with!` on `li:1` sends `$unsub _sub_2` on the branch, and nothing on main. But the ticket's headline case ("a slot's list rewritten") and "an element replaced" have no test: the four dom cases cover only `remove!`, re-append, and a parent taken off.
+
+Before readying again:
+1. A dom test of a slot's list rewritten to fewer elements: each dropped element's holes are unsubscribed.
+2. A dom test of `replace_with!`: the replaced element's holes are unsubscribed.

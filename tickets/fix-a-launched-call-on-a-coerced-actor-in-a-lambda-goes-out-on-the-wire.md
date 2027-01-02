@@ -81,3 +81,28 @@ Commit 5945966ac on `t/fix-a-launched-call-on-a-coerced-actor-in-a-lambda-goes-o
 | lineal (`-->`) writer, `(w as Box).k()` last | refused (discarded), as with a bound name | not probed | not probed |
 | braced, `(w as Box).k()` as the last line | 0 | not probed | not probed |
 | tests: 4 targets on the files touched; front; js; erlang and rust on types, functions and classes | 332; 6050; 5138; 6804 passed, shuffled | | |
+
+## Sent back from review (2027-01-02)
+
+The new hoist (`hoistAskedReceivers`) lifts the ask out of an expression-bodied lambda, so the lambda's capture is lost:
+```brevity
+Box = () -> *{
+  @k = { return 7 }
+}
+@bare = (an Anything) -> { return an }
+@r = {
+  w = @bare(Box())
+  g = () -> (w as Box).k()
+  return g()
+}
+```
+```
+→ { id: '1', op: 'r', fr: 'c' }
+← main, js and erlang: { id: '1', re: 7, ty: 'Integer', to: 'c' }
+← branch, js:          { id: '1', ex: { r: 'error' }, to: 'c' }
+   branch, erlang: doesn't build ("variable 'W' is unbound"); rust: doesn't build (E0425, cannot find value `w`)
+```
+
+Before readying again:
+1. The hoist stays inside a lambda's body, whatever the lambda's form.
+2. A test of the program above, on every target.

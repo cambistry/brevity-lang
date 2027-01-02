@@ -49,3 +49,29 @@ Commit 4cc5c5dcd on `t/fix-an-overload-s-class-clause-doesn-t-take-an-instance-o
 | `g(E(4))`, main | error | error | null |
 | `g(E(4))`, `g(D(5))`, `g(6)`, branch | 4, 5, 6 | same | same |
 | `clauses_taking_an_instance\|overload\|subclass`, 4 targets; front; js; erlang and rust `classes/\|functions/\|types/` | 20498, 6050, 5137, 6802 passed, shuffled | | |
+
+## Sent back from review (2027-01-02)
+
+A class's handler overload called on an instance still fails on erlang: the untagged path checks `bv_pid_of_class_(Arg, <<"start_internal_d">>)`, a class check that doesn't read `family` (rust's `valueFit` was extended).
+```brevity
+D = (n Integer) -> *{ @a = { return n } }
+E = D ^ *{ @b = { return 2 } }
+B = () -> *{
+  @o = (y D) -> y.a()
+  @o << (n Integer) -> n
+}
+@he = {
+  b = B()
+  return b.o(E(4))
+}
+```
+```
+→ { id: '2', op: 'he', fr: 'c' }
+← main, js and erlang: { id: '2', ex: { he: 'error' }, to: 'c' }
+← branch, js and rust: { id: '2', re: 4, ty: 'Integer', to: 'c' }
+← branch, erlang:      { id: '2', ex: { he: 'error' }, to: 'c' }
+```
+
+Before readying again:
+1. Erlang's class check for an instance handler's clause reads the class's family, as the other paths do.
+2. A test of the program above, on every target.
