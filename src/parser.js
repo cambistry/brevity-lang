@@ -4183,6 +4183,9 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     while (tokens[k]?.type === 'NEWLINE') k++;
     return k > pos && tokens[k]?.type === 'PIPE_FWD';
   };
+  // A paren group a member is read or called on (\`(w as Box).ping()...\`): the line is that
+  // expression, not the group's value.
+  const parenCalledOn = () => { const close = closeOf(pos); return close > 0 && tokens[close + 1]?.type === 'DOT'; };
   const closeOf = (open) => {
     const [o, c] = tokens[open].type === 'LPAREN' ? ['LPAREN', 'RPAREN'] : ['LBRACKET', 'RBRACKET'];
     for (let j = open, depth = 0; j < tokens.length; j++) {
@@ -5674,9 +5677,10 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         (atClass() && (tokens[pos + 1]?.type === 'LPAREN' || tokens[pos + 1]?.type === 'DOT')) ||
         atBase() ||
         (peek().type === 'HASH_IDENT' && tokens[pos + 1]?.type === 'DOT') ||
-        (peek().type === 'AT' && tokens[pos + 1]?.type === 'IDENT' && tokens[pos + 2]?.type === 'DOT')
+        (peek().type === 'AT' && tokens[pos + 1]?.type === 'IDENT' && tokens[pos + 2]?.type === 'DOT') ||
+        (peek().type === 'LPAREN' && parenCalledOn())
       ) {
-        // Standalone function call, dot-call, or self-handler dot-call (side effects)
+        // Standalone function call, dot-call, self-handler dot-call, or one on a paren group (side effects)
         const expr = parseExpr();
         pushExprOrBang(body, expr);
       } else if (peek().type === 'KEYWORD' && (peek().value === 'over' || peek().value === 'sub')) {

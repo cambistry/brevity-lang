@@ -522,8 +522,31 @@ export function lowerAs(ast) {
     return found;
   };
 
+  // A call's or a read's receiver claimed a class of this program in place (\`(w as Box).ping()...\`),
+  // one that has to be asked (holderOf): bound first, asked, as \`x = w as Box\` is, the call on the
+  // bind. A dependency's class is claimed (\`(w as Svc::Counter).get()\`): the call goes to the
+  // address given. Out of the statement, not out of a lambda, a branch or a short-circuit's right operand,
+  // where it might not run.
+  const hoistAskedReceivers = (node, env, out) => {
+    if (!node || typeof node !== 'object' || CONDITIONAL.has(node.type)) return;
+    if (node.type === 'IfExpr') { hoistAskedReceivers(node.cond, env, out); return; }
+    if (node.type === 'BinaryExpr' && (node.op === 'and' || node.op === 'or')) { hoistAskedReceivers(node.left, env, out); return; }
+    if (Array.isArray(node)) { node.forEach(n => hoistAskedReceivers(n, env, out)); return; }
+    for (const [k, v] of Object.entries(node)) if (k !== 'loc' && v && typeof v === 'object') hoistAskedReceivers(v, env, out);
+    if (node.type !== 'DotCallExpr' && node.type !== 'DotAccessExpr') return;
+    const t = node.object?.attestedAsEnc;
+    if (t === undefined || !isInstance(t) || ast.dependencyTypes?.has(t) || holderOf(node.object, t, env) === null) return;
+    const value = { ...node.object };
+    delete value.attestedAsEnc;
+    delete value.attestedAs;
+    node.object = checked(value, t, asDescriptor(t, typeDecls), out, env);
+    // Its address (src/wire.js), the value the bind holds.
+    if (node.to?.kind === 'value' && node.to.name === value.name && node.object.type === 'Identifier') node.to = { ...node.to, name: node.object.name };
+  };
+
   const lowerStatement = (s, env, out) => {
     hoistBuiltinArgs(s, env, out);
+    hoistAskedReceivers(s, env, out);
     // A changed tuple, \`b = (...a, z: 3)\`: bound whole, its parts merged.
     if (undeclaredBind(s) && typeof s.name === 'string' && spreadsTuple(s.value)) {
       visit(s.value, env);

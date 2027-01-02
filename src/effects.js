@@ -536,7 +536,9 @@ export function checkEffects(ast, remotesParsed = {}) {
         const rootName = expr.object?.type === 'Identifier' || expr.object?.type === 'RefRead' ? expr.object.name : null;
         if (!rootName) return false;
         // A function of each of its classes, a value given back by any.
-        const owns = ownClassesOf(rootName, scope).map(c => classMethods(c, expr.method)[0]);
+        // Its classes those its receiver claims in place (\`(w as Box).k()\`), else its name's.
+        const claimed = expr.object.attestedAsEnc !== undefined ? typeNamesOf(expr.object.attestedAsEnc).map(c => classes.get(c)).filter(Boolean) : [];
+        const owns = (claimed.length ? claimed : ownClassesOf(rootName, scope)).map(c => classMethods(c, expr.method)[0]);
         if (owns.length && owns.every(Boolean)) return owns.some(own => !yieldsNothing(own));
         const alias = depAliasFor(rootName, scope);
         const sigs = alias && docSignatures(alias, expr.method);
