@@ -1,5 +1,6 @@
 ---
 created: 2027-01-02
+after: fix-a-cell-granted-to-another-file-s-function-fails-as-it-runs
 ---
 # Fix: a class's cell granted to another file's function goes as an address no one answers
 Follow-up of `fix-a-cell-granted-to-another-file-s-function-fails-as-it-runs` (review, 2027-01-02).
