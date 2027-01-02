@@ -1150,31 +1150,8 @@ function genChildHandleOp(ctx, actor, lambdaFrom = ctx.lambdaHandlers.length) {
   const childPublicFns = actor.functions.filter(f => _isPublicFn(f));
   const childPrivateFns = actor.functions.filter(f => f.type === 'FunctionDecl' && f.name && !_isPublicFn(f));
 
-  // Ref-captured-by for this child's non-silent @/# fns (same as main actor).
-  const silentFnNames = new Set();
-  for (const fn of [...childPublicFns, ...childPrivateFns]) {
-    if (!fn.name) continue;
-    const hasReply = fn.body.some(s => s.type === 'Reply');
-    const hasImplicit = fn.body.some(s => s.type === 'ImplicitReturn');
-    const hasSilent = fn.body.some(s => s.type === 'SilentTerminator');
-    if (fn.name.endsWith('.') || (hasSilent && !hasReply && !hasImplicit)) silentFnNames.add(fn.name);
-  }
   const savedRefCapturedBy = ctx._refCapturedBy;
-  const refCapturedBy = new Map();
-  for (const fn of [...childPublicFns, ...childPrivateFns]) {
-    if (!fn.name) continue;
-    const isPub = fn.name.startsWith('@') && !fn.name.startsWith('@@') && !fn.name.startsWith('set@');
-    const isPriv = fn.name.startsWith('#');
-    if (!isPub && !isPriv) continue;
-    // An entry's subscribers are told only after its `set @[…]` runs (EntryReplay).
-    if (/^[@#]?at__$/.test(fn.name)) continue;
-    if (silentFnNames.has(fn.name)) continue;
-    for (const refName of replaysOn(fn)) {
-      if (!refCapturedBy.has(refName)) refCapturedBy.set(refName, new Set());
-      refCapturedBy.get(refName).add(fn.name);
-    }
-  }
-  ctx._refCapturedBy = refCapturedBy;
+  ctx._refCapturedBy = childRefCapturedBy(actor);
 
   // Set child self_send prefix so actorFnNames calls route to child dispatch
   const lambdaStart = lambdaFrom;
@@ -1286,6 +1263,29 @@ function genChildHandleOp(ctx, actor, lambdaFrom = ctx.lambdaHandlers.length) {
   return [clauses.join(';\n') + '.', ...typedHelpers].join('\n\n');
 }
 
+// Each cell of a class, and the class's non-silent @/# functions that read it: a write of the cell
+// answers them again (as the file actor's do), wherever in the class it's written.
+function childRefCapturedBy(actor) {
+  const isPublic = f => f.name.startsWith('@') || f.name === 'set' || f.name === 'update';
+  const fns = actor.functions.filter(f => f.name && (isPublic(f) || f.type === 'FunctionDecl'));
+  const silent = (fn) => fn.name.endsWith('.')
+    || (fn.body.some(s => s.type === 'SilentTerminator') && !fn.body.some(s => s.type === 'Reply' || s.type === 'ImplicitReturn'));
+  const refCapturedBy = new Map();
+  for (const fn of fns) {
+    const isPub = fn.name.startsWith('@') && !fn.name.startsWith('@@') && !fn.name.startsWith('set@');
+    const isPriv = fn.name.startsWith('#');
+    if (!isPub && !isPriv) continue;
+    // An entry's subscribers are told only after its `set @[…]` runs (EntryReplay).
+    if (/^[@#]?at__$/.test(fn.name)) continue;
+    if (silent(fn)) continue;
+    for (const refName of replaysOn(fn)) {
+      if (!refCapturedBy.has(refName)) refCapturedBy.set(refName, new Set());
+      refCapturedBy.get(refName).add(fn.name);
+    }
+  }
+  return refCapturedBy;
+}
+
 function genChildInit(ctx, actor) {
   const name = actor.name.toLowerCase();
   const constructorParams = actor.initParams || [];
@@ -1308,7 +1308,11 @@ function genChildInit(ctx, actor) {
 
   const typeEnv = localNames(constructorParams, initBody);
   const sCtx = { restVars: new Set(), refVars: new Set(), ssaEnv: buildSSAEnv(initBody) };
+  // A write in the class's body (a `sub`'s callback's) answers its functions again, as one in them does.
+  const savedRefCapturedBy = ctx._refCapturedBy;
+  ctx._refCapturedBy = childRefCapturedBy(actor);
   lines.push(...genLocals(ctx, initBody, typeEnv, sCtx, I));
+  ctx._refCapturedBy = savedRefCapturedBy;
 
   // Service coercion aliases — copy ref state to alias.
   // Constructor coercions have no runtime presence (compile-time aliases only).

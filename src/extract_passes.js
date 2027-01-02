@@ -7,6 +7,8 @@ import { withTailReply } from './return_shapes.js';
 import { lowerTypeNamespaces, refuseKeptArgs } from './type_namespaces.js';
 import { lowerEntryGrants } from './entry_grants.js';
 import { applyDeclaredReturns } from './declared_returns.js';
+import { resolveSuperclassChain } from './subclass.js';
+import { enclosingChain } from './outer_reads.js';
 // The passes `extract` runs on a parsed file, before validation. Shared by the
 // Node entry point (index.js) and the in-page compiler (src/codegen/browser/brevity.js),
 // so this module must not import anything that needs Node.
@@ -898,6 +900,64 @@ function readRequestFields(actor) {
   walk(actor.stateVarDecls);
 }
 
+// A class's hole that reads a cell of an actor enclosing it (the file's, or an enclosing
+// class's) replays on that cell's writes, as one reading the class's own cell does: the class
+// keeps the cell's value in a cell of its own, set as it starts and by a `sub` to the enclosing
+// cell, and the hole reads that (notes/live-text-holes-2026-12-05.md: a hole reads its actor's
+// state). A class's own names, inherited ones included, shadow an enclosing actor's.
+function subscribeEnclosingHoleReads(ast) {
+  const classes = new Map(ast.actors.filter(a => a.name).map(a => [a.name, a]));
+  for (const actor of ast.actors) {
+    if (!actor.name) continue;
+    const holes = (actor.functions || []).filter(f => f.hole || f.liveText);
+    if (!holes.length) continue;
+    const { inheritedParams, inheritedState } = resolveSuperclassChain(classes, actor);
+    const own = new Set([...(actor.initParams || []), ...(actor.params || []), ...(actor.stateVarDecls || []), ...inheritedParams, ...inheritedState].map(d => d.name));
+    // The enclosing actors, nearest first, and each one's names: its `*` cells, which change.
+    const chain = enclosingChain(ast, actor).map(name => (name === null ? ast.actors.find(a => !a.name) : classes.get(name)));
+    const ownerCell = (name) => {
+      for (const at of chain) {
+        if (!at) continue;
+        const names = [...(at.initParams || []), ...(at.stateVarDecls || [])];
+        const d = names.find(n => n.name === name);
+        if (d) return d.isRef ? d : null;
+      }
+      return null;
+    };
+    const kept = new Map();
+    let k = 0;
+    for (const d of actor.stateVarDecls || []) for (const m of [/^outer(\d+)__$/.exec(d.name || '')]) if (m) k = Math.max(k, +m[1] + 1);
+    const keep = (name) => {
+      if (kept.has(name)) return kept.get(name);
+      const cell = ownerCell(name);
+      if (!cell) return null;
+      const held = `outer${k++}__`;
+      const ty = cell.typeNameEnc;
+      actor.stateVarDecls = [...(actor.stateVarDecls || []), { name: held, isRef: true, ...(ty !== undefined && { typeNameEnc: ty }) }];
+      actor.initBody = [...(actor.initBody || []),
+        { type: 'StateAssign', name: held, value: { type: 'RefRead', name }, isRef: true },
+        { type: 'ExprStatement', expr: {
+          type: 'SubscribeCall', target: { type: 'RefRead', name }, args: [],
+          params: [{ name: 'v', positional: true, ...(ty !== undefined && { typeEnc: ty }) }],
+          body: [{ type: 'SetStatement', name: held, value: { type: 'Identifier', name: 'v' } }],
+        } }];
+      kept.set(name, held);
+      return held;
+    };
+    const rewrite = (node) => {
+      if (!node || typeof node !== 'object') return;
+      if (Array.isArray(node)) { node.forEach(rewrite); return; }
+      if ((node.type === 'RefRead' || node.type === 'Identifier') && typeof node.name === 'string' && !own.has(node.name)) {
+        const held = keep(node.name);
+        if (held) { node.type = 'RefRead'; node.name = held; }
+        return;
+      }
+      for (const key of Object.keys(node)) if (key !== 'type' && key !== 'loc') rewrite(node[key]);
+    };
+    for (const f of holes) rewrite(f.body);
+  }
+}
+
 export function runExtractPasses(ast) {
   // Several values placed by `...`, and the pipe's left side, in the forms the passes take
   // (src/placed_spreads.js).
@@ -921,6 +981,7 @@ export function runExtractPasses(ast) {
   assignClosureAddresses(ast);
   synthesizeReactiveElementBodies(ast);
   synthesizeTemplateClosures(ast);
+  subscribeEnclosingHoleReads(ast);
   rewriteTypeConstructions(ast);
   // A type's functions, called: once a type's construction is known as one.
   lowerTypeNamespaces(ast);
