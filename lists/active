@@ -10,3 +10,4 @@ the-page-takes-its-elements-and-live-texts
 a-send-is-checked-against-its-shape
 the-type-forms-take-the-equals-prefix
 fix-a-launched-call-on-a-coerced-actor-in-a-lambda-goes-out-on-the-wire
+fix-rust-a-lambda-in-a-class-s-function-given-an-instance-as-anything-doesn-t-build
