@@ -1,5 +1,6 @@
 ---
 created: 2026-12-31
+branch: t/fix-a-list-function-given-a-value-that-isn-t-a-list-is-typed-anything
 ---
 # Fix: a List function given a value that isn't a List is typed Anything
 
