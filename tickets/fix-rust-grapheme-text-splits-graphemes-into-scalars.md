@@ -1,5 +1,6 @@
 ---
 created: 2027-01-01
+blocked: design
 ---
 # Fix: rust's grapheme Text splits a grapheme into its scalars
 

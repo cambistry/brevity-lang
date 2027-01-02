@@ -9,4 +9,3 @@ a-subscription-and-a-relay-reach-their-subscriber
 the-page-takes-its-elements-and-live-texts
 a-send-is-checked-against-its-shape
 fix-a-launched-call-of-a-destructured-op-that-replies-fails-as-no-type
-fix-rust-grapheme-text-splits-graphemes-into-scalars
