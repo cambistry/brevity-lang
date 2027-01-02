@@ -1,5 +1,6 @@
 ---
 created: 2027-01-02
+after: fix-a-cell-granted-to-another-file-s-function-fails-as-it-runs
 ---
 # Fix: a cell passed bare to another file's `&` param goes as its value
 
