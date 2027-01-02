@@ -20,7 +20,7 @@ Expect: an element taken off the page (a slot's list rewritten, an element repla
   - A reply to an ended one is dropped.
   - The three places that subscribed are one `holeSub`, which keeps the hole's `to` for its `$unsub`.
   - An actor ends a subscription on `$unsub` already, with what it opened to answer it, so the rows' replays stop there.
-- **Test:** `__tests__/browser/holes_off_the_page.dom.test.js`, six steps on one page, `pub` standing in for the holes' actor. 4 of the 6 fail on `main`. dom: 798 pass.
+- **Test:** `__tests__/browser/holes_off_the_page.dom.test.js`, four cases, each its own page (`npm run test` shuffles a file's tests), `pub` standing in for the holes' actor: made and on the page; taken off; put back on, a reply to an ended one dropped; moved into a `<ul>` and that taken off. 3 of the 4 fail on `main`. Three shuffled runs pass.
 
 ### Probed (dom, main | branch)
 
