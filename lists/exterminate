@@ -1,3 +1,4 @@
+fix-rust-a-function-value-given-a-new-instance-fails-to-build
 fix-rust-runs-an-overload-s-decimal-clause-for-an-integer-held-as-anything
 fix-a-file-instance-passed-to-a-class-s-function-and-granted-from-there-fails
 fix-a-class-s-cell-granted-to-another-file-s-function-goes-as-an-address-no-one-answers
