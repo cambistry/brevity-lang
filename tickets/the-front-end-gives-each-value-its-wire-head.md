@@ -50,3 +50,53 @@ args, a reply, a send's args, a published cell, a subscription's push.
    Declared, so an address slot is static; the `fn` kind goes. A maker known only at run time is not this pass.
 8. **`#<…>` and Text's `\#<` escape go** in each runtime's child.
 
+
+## Done (2027-01-02)
+
+Built in the child's one commit on `t/wire-values-carry-their-types-in-their-heads` (3141e29a8).
+
+- `src/slot_heads.js`: `headOf(ctx, t)`, a slot's head, its declared type in the document's grammar by
+  `wireType` (src/type_enc.js), each name spelled by `typeTag`; `headTable(ctx)`, the program's table.
+- `src/slot_tags.js`: every tag the pass makes carries `head` (each `tagOf`, and the dozen tags it builds
+  itself: self's `["&", tag]`, a grant's `"&"`, a function value's `"&"`, an `as` clause's, a remote
+  construction's args, a Tuple cell's); the program gets `heads`.
+- `src/type_enc.js` `wireType(t, how)`: how names are spelled, what a function type and an instance's maker
+  are written as; the document's call is unchanged.
+- `src/service_doc.js` `termEntries`: one rule for a term's definition, the document's `types` and the table.
+- The contract: `Program.heads`; the printer shows a head where it isn't the tag as written
+  (`tagged ":~Box" headed ["&",":~Box"]`). Front test `values/slot_heads.front.test.js`; the expectations
+  that print a tag updated.
+
+| Declared | Tag (kept) | Head |
+|---|---|---|
+| `Integer`, `Text`, a term `Pt` | `"Integer"`, `":Pt"` | the same |
+| `Map[Text, Pt]` | `["=t","Map",["Text",":Pt"]]` | `["Map",["=","Text",":Pt"]]` |
+| `List[Pt]` (a cell) | `["=t","List",[":Pt"]]` | `["List",":Pt"]` |
+| `Pt?` | of its value, among :Pt null | `["=or",":Pt",null]` |
+| `Anything` | of its value | `"Anything"` |
+| `Box` (a class) | `":~Box"` | `["&",":~Box"]` |
+| `(Integer) -> (Integer)`, `Actor` | its `=f`; `"*"` | `"&"` |
+
+Table, for `term Pt(Integer, Integer)`, `term Seg(Pt, label: Text?)` and a Blob param:
+`{ ":Pt": ["=","Integer","Integer"], ":Seg": ["=",":Pt",{"label":["=opt",["=or","Text",null]]}],
+"Blob": "atom", "Boolean": "bare", "Integer": "bare", "Text": "bare" }`: a term's entry is the document's
+`types` entry, checked equal.
+
+### Departures, the user's to confirm
+
+- **`atom` beside `bare`:** decision 6 names each other name `bare` or `address`. A receiver needs no entry
+  (its head is `"&"`, decision 7), so `address` has no use; Blob and Type are neither bare nor terms (the note:
+  `["Blob", "aGVs"]`, `["Type", "Integer"]`), one operand under their head: named `atom`.
+- **The `fn` kind stays on `slotTag`** (decision 7 says it goes): the head is static `"&"` for a function
+  value, but `ty` is still written from the tag until each runtime's child, which drops `slotTag` whole
+  (decision 5).
+- **A name neither a term, scalar nor atom is a class's,** its head a receiver's: a dependency's class by its
+  address (`./service`), a constructor-clause class (`Shape`), a live Text's `&Text`. Names are resolved
+  before this pass (src/type_names.js); a name that is none of these throws.
+
+### Probed
+
+No runtime change: codegen reads neither `head` nor `heads`. Front: every slot place the contract holds
+(reply, tail value, param, cell, arg, send, `as` clause, outer set, notify), checked by the updated
+printer across the 6,067 front tests. `return self` alone has no slot tag today (its reply is written by
+codegen from `selfReturn`), so no head: as before.
