@@ -1,5 +1,6 @@
 ---
 created: 2026-12-30
+blocked: design
 ---
 # Fix: self in an inherited function is typed by the base class, so a subclass's op on it is refused
 
