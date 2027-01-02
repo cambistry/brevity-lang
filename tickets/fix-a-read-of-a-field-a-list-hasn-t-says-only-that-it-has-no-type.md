@@ -31,8 +31,8 @@ test of each.
 | case | main | branch |
 |---|---|---|
 | `return l.nope` / `return l.size` | "A reply's value has no type" | `'l.nope': a List[Integer] has no field 'nope' (line 1)` |
-| `v = l.nope` | the same as main's refusal | names the field, line 2 |
-| `List.size(l.nope)` | names the field | the same, with its line |
+| `v = l.nope` | "'v' needs a type: nothing gives its value one" | names the field, line 2 |
+| `List.size(l.nope)` | names the field (line 1) | the same |
 | `"#{l.nope}"`, `"#{t.upper}"` | names the field, no line | the same, with its line |
 | `return m.nope` (a Map) | "has no type" | `'m.nope': a Map[Text, Integer] has no field 'nope'` |
 | `return two().c` (a tuple) | "has no type" | `'(…).c': a tuple (a: Integer, b: Text) has no field 'c'` |
