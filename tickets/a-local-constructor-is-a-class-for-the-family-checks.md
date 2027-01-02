@@ -1,5 +1,6 @@
 ---
 created: 2026-12-22
+after: an-actor-literal-after-an-arrow-in-a-local-function-an-arg-a-return-or-an-if-doesn-t-parse
 ---
 # A local constructor should be a class for the family checks
 
