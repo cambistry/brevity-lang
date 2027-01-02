@@ -10,3 +10,4 @@ the-page-takes-its-elements-and-live-texts
 a-send-is-checked-against-its-shape
 the-type-forms-take-the-equals-prefix
 fix-a-pointer-cell-to-a-public-class-is-refused-as-a-value
+fix-rust-an-actor-cell-in-a-class-s-function-narrowed-to-its-class-doesn-t-build

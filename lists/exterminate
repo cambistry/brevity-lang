@@ -13,7 +13,6 @@ fix-a-subscription-to-an-instance-s-closure-is-unhandled
 fix-erlang-a-cell-param-written-by-a-function-in-its-function-in-a-class-s-handler-errors
 fix-a-ref-param-of-a-list-is-documented-without-its-ref
 fix-a-function-value-a-nested-class-hands-out-to-its-enclosing-class-can-t-be-called
-fix-rust-an-actor-cell-in-a-class-s-function-narrowed-to-its-class-doesn-t-build
 fix-rust-repointing-a-class-s-union-cell-holding-an-actor-then-reading-it-doesn-t-build
 fix-a-ticket-set-to-won-t-do-keeps-its-branch-after-its-branch-is-deleted
 fix-a-remote-actor-bound-again-at-file-level-fails-its-calls
