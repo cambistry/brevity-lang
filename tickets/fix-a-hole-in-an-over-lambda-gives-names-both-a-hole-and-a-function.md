@@ -1,5 +1,6 @@
 ---
 created: 2026-12-31
+branch: t/fix-a-hole-in-an-over-lambda-gives-names-both-a-hole-and-a-function
 ---
 # Fix: a hole in an `over` lambda gives "'@0' names both a hole and a function"
 
