@@ -24,3 +24,7 @@ kk = K()
 ```
 
 Expect: the grant names the instance's cell (`#<:~K:1:~n>`), answered there: `$set` of 5 then `get` replies 5. Runtime tests on every target.
+
+## Waits on
+
+`fix-a-cell-granted-to-another-file-s-function-fails-as-it-runs` (Accepted, not landed, 2027-01-02): this is its follow-up, and its fix builds on that branch's. Started once it lands.

@@ -19,3 +19,7 @@ f = () -> 1, 2
 Both: "No type for this value". With `zork`: "'zork' is not a type".
 
 Expect: every type position reads a name through the one type-name check; both say "'value' is not a type". Front tests of each.
+
+## Waits on
+
+`fix-value-is-read-as-a-type` (Accepted, not landed, 2027-01-02): this is its follow-up, and its fix builds on that branch's. Started once it lands.

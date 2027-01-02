@@ -20,3 +20,7 @@ term Point(x: Integer, y: Integer)
 `List.size(m)` with `m Map[Text, Integer]` compiles too. The same `known()` lets `p < n` of a term and a number through (`fix-a-comparison-of-an-integer-and-a-text-compiles`).
 
 Expect: both refused as a non-List arg, as an Integer is. Front tests.
+
+## Waits on
+
+`fix-a-list-function-given-a-value-that-isn-t-a-list-is-typed-anything` (Accepted, not landed, 2027-01-02): this is its follow-up, and its fix builds on that branch's. Started once it lands.

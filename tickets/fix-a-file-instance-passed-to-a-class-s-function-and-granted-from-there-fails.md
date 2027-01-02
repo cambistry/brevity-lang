@@ -29,3 +29,7 @@ rust:   answered, re: 'g!'
 An instance made in K's function (`d = C()`, granting `*d[k]`) fails alike. The front end's `held` flag is true for any name typed as a file class that isn't an outer read, a param included.
 
 Expect: js loads and erlang answers the entry at its address, as rust does; runtime tests of a param and a local instance on every target.
+
+## Waits on
+
+`fix-a-grant-from-a-class-s-function-to-a-file-instance-s-entry-doesn-t-build` (Accepted, not landed, 2027-01-02): this is its follow-up, and its fix builds on that branch's. Started once it lands.

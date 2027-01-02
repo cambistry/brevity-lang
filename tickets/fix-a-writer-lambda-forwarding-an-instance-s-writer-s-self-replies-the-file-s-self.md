@@ -27,3 +27,7 @@ c = C()
 A lambda that isn't a writer (`f = () -> c.me()`), and `c.inc!()` forwarded directly, reply the instance.
 
 Expect: `{ id: '1', re: '#<:~C:1>', ty: ':~C', to: 'c' }` on every target, with a runtime test.
+
+## Waits on
+
+`fix-rust-a-writer-forwarding-an-instance-s-self-errors` (Accepted, not landed, 2027-01-02): this is its follow-up, and its fix builds on that branch's. Started once it lands.
