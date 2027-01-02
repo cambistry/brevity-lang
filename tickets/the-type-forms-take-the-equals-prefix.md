@@ -166,3 +166,15 @@ keys = (m Map[Text, Integer]) -> 1
 A List reply and a List arg are unchanged (`ty: ['=t', 'List', [...]]`, by position). Readied: the six main projects
 27,351 of 27,355, the 4 failing in three erlang suites on harness timeouts (the machine slept: 6,877 s and 13,728 s
 suites), which pass alone (18 of 18); wire 272, board 375.
+
+## Revised by the user (2027-01-02)
+
+The wire is to be as consistent with the service document as can be (notes/wire-values-carry-their-heads-2027-01-01.md,
+"A receiver is headed `"&"`"): the document writes a receiver as a value's head writes it.
+
+| Type | Now | Expect |
+|---|---|---|
+| an instance of Box | `":Box"` | `["&", ":Box"]` |
+| `Actor`, an interface | `"Actor"` / the interface's | `"&"` |
+
+In `wireType`/`typeOfWire` (src/type_enc.js), by `isInstance`; fixed in this child's commit, readied again.

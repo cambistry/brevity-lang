@@ -38,29 +38,16 @@ args, a reply, a send's args, a published cell, a subscription's push.
 5. **Scope** (the user: "proceed"; the default): the tree gains each slot's head beside `slotTag`, read by front
    tests; codegen keeps writing `ty` until its runtime's child, which switches to the head and drops `slotTag`.
 
+## Decisions (the user, 2027-01-02)
 
-## Blocked (2027-01-02)
+6. **The head is the declared type in the service document's grammar** ("C"): `slotTag.head`, beside today's
+   `tag`, each name spelled as `typeTag` spells it (a dependency's type by its address). One table on the program,
+   `heads`, keyed by every name a head in the file uses: a term by its key, its definition as the document's
+   `types` writes it; each other name `bare` or `address`. The runtimes implement the grammar alone, one writer
+   (`put`) and one reader (`take`) each; codegen emits the head and the table as literals. GraphemeText and Regex
+   bare, as Text.
+7. **A receiver is headed `"&"`** (the note's "A receiver is headed `"&"`"): a function value, an actor, a cell
+   `["&", addr]`; an instance by its maker's value, `[["&", ":Box"], addr]`, nesting; `"&"` one reserved name.
+   Declared, so an address slot is static; the `fn` kind goes. A maker known only at run time is not this pass.
+8. **`#<…>` and Text's `\#<` escape go** in each runtime's child.
 
-The form of the head field in the tree decides what each runtime's child builds. Two readings:
-
-**A. The declared type, in the wire's grammar.** `slot.head = ['List', ':Point']`, with the file's terms'
-definitions beside it (the document's `types`). Each runtime frames a value by walking it against the type:
-a scalar bare, a term its head and its fields by the definition, a List its head and each element's operands,
-narrowing where a type isn't one type. Small in the tree; the framing rule is written in each of the three
-runtimes.
-
-**B. A frame plan, lowered from the type** (leaning): every choice made in the front end, the runtimes
-interpreting a small fixed plan:
-
-| Plan | Written |
-|---|---|
-| `null` | the value bare (a scalar) |
-| `{ head: ':Box', atom: true }` | `[":Box", "#<:Box:1>"]` (a reference, a Blob, a function value, a Type value) |
-| `{ head: ':P', term: ':P' }` | `[":P", …fields]`, each field by the file's plan for `:P` (a table; terms may recur) |
-| `{ head: ['List', ':P'], each: { head: ':P', term: ':P' } }` | `[["List", ":P"], 2, 3]`, each element its operands |
-| `{ head: ['Map', ['=', 'Text', 'Integer']], each: { head: '=', slots: [null, null] } }` | `[[…], ["a", 1]]` |
-| `{ value: [['Integer', null], [':P', { head: ':P', term: ':P' }]] }` | picked by the value's kind at run time |
-| `{ any: true }` | under `Anything`: the value's own, by its kind, from the file's table of every kind's plan |
-
-An element's operands: a plan with one operand is that operand bare, several bracketed, none `[]`. So a
-one-element List inside a List is `[["List", ["List", "Integer"]], [1, 2], 3]`: the note's example writes `[3]`.
