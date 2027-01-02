@@ -1,5 +1,6 @@
 ---
 created: 2027-01-01
+branch: t/fix-an-empty-text-pattern-fails-on-erlang
 ---
 # Fix: an empty Text pattern fails on erlang
 
