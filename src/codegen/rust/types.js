@@ -334,8 +334,9 @@ impl BvObject {
         if let Some(obj) = payload.as_object() {
             return BvObject { positional: vec![], named: BvNamed::of(Some(payload)) };
         }
-        // Untagged by design: a self-return (\`#<:>\`), its one value.
-        if matches!(payload, Value::Actor(h, _) if h == "#<:>") {
+        // Untagged by design: a self-return, its one value: the file's own (\`#<:>\`), or an
+        // instance's, the handle its parent knows it by (\`c/1\`).
+        if matches!(payload, Value::Actor(_, _)) {
             return BvObject { positional: vec![payload.clone()], named: BvNamed::new() };
         }
         BvObject::empty()

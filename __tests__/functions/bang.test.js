@@ -123,6 +123,17 @@ describe('! functions — runtime', () => {
     }
     @forwarded! = (i Integer) -> { return @explicit!(i) }
 
+    \ An instance's writer returning the instance, forwarded by the file's: the instance.
+    Tick = () -> *{
+      m *Integer = 0
+      @inc! = {
+        m <- m + 1
+        return self
+      }
+    }
+    tick = Tick()
+    @viaTick! = { return tick.inc!() }
+
     @take! = {
       v Integer = acc
       acc <- 0
@@ -407,6 +418,13 @@ describe('! functions — runtime', () => {
     await expectBehavior(script,
       { input: { id: '1', op: { 'forwarded!': 5 }, 'ty': 'Integer', fr: 'c' } },
       { output: { id: '1', re: '#<:>', ty: '*', to: 'c' } },
+    );
+  });
+
+  it("! function — return paths — an instance's writer's self, forwarded, is the instance", async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'viaTick!', fr: 'c' } },
+      { output: { id: '1', re: '#<:~Tick:1>', ty: ':~Tick', to: 'c' } },
     );
   });
 
