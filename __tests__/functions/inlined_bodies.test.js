@@ -1,4 +1,4 @@
-import { expectBehavior } from '../helpers.js';
+import { expectBehavior, createActor, expectActorBehavior } from '../helpers.js';
 
 // A function's body where a target inlines it at its call: every statement before its reply
 // runs, and a `return` of one value is its value, as a call of its own would have it.
@@ -123,6 +123,28 @@ describe('a body inlined at its call', () => {
       { output: { id: '8', ty: 'Integer', re: 72, to: 'c' } },
       { input: { id: '9', op: { twoParams: 4 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '9', ty: 'Integer', re: 24, to: 'c' } },
+    );
+  });
+});
+
+// An op destructured from its use, called in a body inlined at its call, is sent and its reply
+// waited for, as anywhere: a lambda's whole value.
+describe('a body inlined at its call, calling a destructured op', () => {
+  const script = `
+    use :fi = "/s"
+    @alone = (n Integer) -> {
+      w = () -> fi(n)
+      return w()
+    }
+  `;
+  const remotes = [{ path: '/s', service: { public: { fi: [{ args: ['Integer'], re: ['Integer'], writes: false }] } } }];
+
+  it("the op's reply, the lambda's value", async () => {
+    await expectActorBehavior(await createActor(script, { compileOptions: { remotes } }),
+      { input: { id: '9', op: { alone: 4 }, ty: 'Integer', fr: 'c' } },
+      { output: expect.objectContaining({ id: '1', op: { fi: 4 }, ty: 'Integer', to: '/s' }) },
+      { input: { id: '1', re: 5, ty: 'Integer' } },
+      { output: { id: '9', re: 5, ty: 'Integer', to: 'c' } },
     );
   });
 });

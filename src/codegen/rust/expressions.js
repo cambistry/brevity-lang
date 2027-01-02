@@ -984,11 +984,14 @@ ${subRegLines.join('\n')}
     const newTo = remoteNewTo(expr, rustSsaResolve);
     return `{ let seq = self.send_seq.get(); self.send_seq.set(seq + 1); let new_id = seq.to_string(); let mut send_msg = Map::new(); send_msg.insert("id".to_string(), json!(new_id.clone())); ${rustNewOpInserts(expr, typeEnv, eCtx)} send_msg.insert("to".to_string(), ${newTo}); self.bv_send(Value::Object(send_msg)); self.await_new_response(&new_id) }`;
   }
-  // A member a dependency destructures, called: sent to the dependency.
+  // A member a dependency destructures, called: sent to the dependency, its reply waited for, as
+  // on every target, unless it's silent (\`note.\`).
   if (isMemberCall(expr)) {
     const to = JSON.stringify(expr.to.wire);
     const method = JSON.stringify(expr.op);
     const { opExpr, tyInsert } = rustCallOp(rustNewArgs(expr, typeEnv, eCtx), `json!(${method})`);
+    const waits = !expr.op.endsWith('.');
+    if (waits) G.ctx.needsAwaitNew = true;
     return `{
         let seq = self.send_seq.get();
         self.send_seq.set(seq + 1);
@@ -997,7 +1000,7 @@ ${subRegLines.join('\n')}
         send_msg.insert("op".to_string(), ${opExpr});${rustFrom('send_msg')}
         send_msg.insert("to".to_string(), json!(${to}));${tyInsert}
         self.bv_send(Value::Object(send_msg));
-        Value::Null
+        ${waits ? 'self.await_response(&seq.to_string())' : 'Value::Null'}
     }`;
   }
   // An actor held as a value (`k Actor`, `k (…) -> *{ … }`, a cell): `k(args)` is
