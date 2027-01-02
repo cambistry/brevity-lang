@@ -67,3 +67,7 @@ Before readying again:
 4. The same in an attribute, bare and quoted, and in a function's live string.
 5. Tests: front tests that each row compiles; dom tests of the live rows, two calls of `row` with
    different `i` and a change of `n`, each showing its own `i`, and the `$unsub` of a removed row's hole.
+
+## Waits on
+
+`a-subscription-to-a-local-closure-is-not-replayed-when-a-cell-it-reads-changes` (Accepted, not landed, 2027-01-02). The send-back's item 2, a hole that carries its making's values with an address of its own a making and is replayed when its cell changes, is a `$sub` to a closure's construction. That branch (`t/a-subscription-and-a-relay-reach-their-subscriber`) builds it on every target. On `main` a subscription to a local closure isn't replayed.
