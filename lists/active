@@ -9,3 +9,4 @@ a-subscription-and-a-relay-reach-their-subscriber
 the-page-takes-its-elements-and-live-texts
 a-send-is-checked-against-its-shape
 fix-a-remote-overload-s-call-is-typed-by-every-profile-s-reply
+fix-a-destructured-op-called-in-a-lambda-errors-on-rust
