@@ -22,3 +22,39 @@ js, the browser and erlang reply `re: 5, ty: 'Integer'`, as rust does for the la
 dotted, and for `fi(n)` called outside a lambda.
 
 Expect: `mLam` replies `5` on rust.
+
+## Done
+
+Rust inlines the lambda's body at `w()`, and there the op's call is an expression. The expression arm
+sent the message and gave `Value::Null` without waiting (src/codegen/rust/expressions.js, `isMemberCall`).
+It waits for the reply unless the op is silent (`note.`), as a dotted call does, and as the bind path
+(`genRustMemberCallAwait`) and the lambda's own arm already did. It reads no `launched`: a launched call
+of a destructured op doesn't compile (filed below), and codegen reads of `launched` are tracked debt
+(`__tests__/codegen/decides_nothing.test.js`).
+
+Test: `__tests__/functions/inlined_bodies.test.js`, a second describe, with a lambda whose value is the
+op's call. It fails on rust without the fix and passes on js, erlang, rust and browser.
+
+### Probed
+
+For `4`, with `fi` answered `5`; `note.` is silent. Run on the branch and on `main` (a scratch worktree).
+
+| Shape | `main` js / erlang / rust | branch js / erlang / rust |
+|---|---|---|
+| lambda's value `w = () -> fi(n)` | 5 / 5 / **error** | 5 / 5 / 5 |
+| `if (n > 0) fi(n) else 0` | error / error / **error** | error / error / 5 |
+| own function's arg `dbl(fi(n))` | error / error / **error** | error / error / 10 |
+| operand `fi(n) + 1` | error / error / error | same |
+| operand in a lambda | error / error / error | same |
+| silent `note.(n)`, then `return 1` | hangs / 1 / 1 | same |
+| launched `fi(n)...` | refused: `No type for this Identifier` | same |
+
+What's still failing on the branch, as on `main`, is filed:
+- `fix-a-destructured-op-s-call-waits-by-where-it-stands-not-by-whether-it-replies`: the operand on every
+  target, and `if` branch and arg on js and erlang, and the silent op on js. On rust the operand reads the
+  raw awaited reply, where the `as` check's bind declared `(Integer)` needs it raw, so the one value
+  can't be taken in the expression alone.
+- `fix-a-launched-call-of-a-destructured-op-that-replies-fails-as-no-type`.
+
+Not probed: a destructured op of two values in a lambda (the positional bind of one is
+`fix-a-destructured-op-s-reply-bound-positionally-reads-null-on-erlang-and-rust`).
