@@ -1,5 +1,6 @@
 ---
 created: 2026-12-30
+branch: t/fix-a-builtin-s-arg-that-is-a-call-given-a-lambda-fails-as-it-runs-on-js-and-erlang
 ---
 # Fix: a builtin's arg that is a call given a lambda fails as it runs on js and erlang
 
