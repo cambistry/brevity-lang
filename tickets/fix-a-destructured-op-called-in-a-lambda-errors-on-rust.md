@@ -1,5 +1,6 @@
 ---
 created: 2027-01-01
+branch: t/fix-a-destructured-op-called-in-a-lambda-errors-on-rust
 ---
 # Fix: an op destructured from its use, called in a lambda, errors on rust
 
