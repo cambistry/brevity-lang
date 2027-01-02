@@ -4470,6 +4470,16 @@ ${(allActors || []).some(a => a.name && G.ctx.actorInfo?.has(a.name)) ? `       
             self.bv_run_deferred();
             return self.child_dispatch(&to, &op_name, &payload, "", "__parent");
         }
+        // A cell of an actor in the file, by its root path (\`:~K:1:~k\`, an instance's own, granted):
+        // its cell's op there.
+        if let Some((owner, cell)) = to.strip_prefix(':').and_then(|a| a.rsplit_once(':')).filter(|(_, c)| c.starts_with('~')).and_then(|(at, c)| self.bv_rooted_owner(at).map(|o| (o, c.to_string()))) {
+            let (op_name, payload) = match &op {
+                Value::Array(a) if a.len() > 1 => (a[a.len() - 1].as_str().unwrap_or("").to_string(), bv_call_of(&a[0], ty.as_ref())),
+                other => (other.as_str().unwrap_or("").to_string(), json!({})),
+            };
+            self.bv_run_deferred();
+            return self.child_dispatch(&owner, &format!("{} {}", op_name.trim_end_matches('.'), cell), &payload, "", "__parent");
+        }
 ` : ''}        let seq = self.send_seq.get();
         self.send_seq.set(seq + 1);
         let id = seq.to_string();

@@ -1355,7 +1355,7 @@ export function genExpr(ctx, expr) {
     const ours = typeof t === 'string' && (ctx.program?.actors || []).some(a => a.name && a.name === t.replace(/^:~?/, ''));
     return `('#<' + _addr_unbracket(${ours ? `this.#_wireOwn(${v})` : v}) + ':' + _addr_quote('[' + ${genExpr(ctx, expr.key)} + ']') + '>')`;
   }
-  if (expr.type === 'CellAddress') return JSON.stringify(`#<:${wireLabel(expr.name)}>`);
+  if (expr.type === 'CellAddress') return ownAddress(ctx, `#<:${wireLabel(expr.name)}>`);
   if (expr.type === 'ActorValue') return JSON.stringify(expr.declaredAddress);
   // One of the actor's own functions as a value (src/validate.js lowerFnRefReplies).
   if (expr.type === 'FnAddress') return ownAddress(ctx, valueAddressOf(expr, expr.address));

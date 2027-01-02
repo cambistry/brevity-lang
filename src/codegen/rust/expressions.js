@@ -1966,7 +1966,7 @@ ${subRegLines.join('\n')}
     const at = ours ? `self.bv_wire_own(&bv_val(${v}.clone()))` : `bv_val(${v}.clone())`;
     return `json!(format!("#<{}:{}>", bv_addr_to(bv_addr_str(&${at})), bv_addr_quote(&format!("[{}]", ${genRustExpr(expr.key, typeEnv, eCtx)}))))`;
   }
-  if (expr.type === 'CellAddress') return `json!(${JSON.stringify(`#<:${wireLabel(expr.name)}>`)})`;
+  if (expr.type === 'CellAddress') return rustOwnFn(`#<:${wireLabel(expr.name)}>`);
   // A Tuple bound into an \`Anything\` or union slot, its layout beside it (bv_tuple_value).
   // A Tuple as one value of a slot of `Anything` or a union, its layout with it (src/slot_tags.js).
   if (expr.type === 'TupleAsValue') return `bv_tuple_value(&(${genRustExpr(expr.expr, typeEnv, eCtx)}).bv_object())`;

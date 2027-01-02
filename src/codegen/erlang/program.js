@@ -2621,11 +2621,14 @@ bv_grant_at_(Addr, Op, Args) ->
             end};
         _ -> {{Op, Last_}, Args}
     end,
+    %% In an instance, its own path (a cell of its own, granted: \`:~K:1:~k\`).
+    Here_ = get(bv_scope_at_),
     case Owner_ of
         <<>> ->
             {Msg_, Arg_} = bv_arg_in_(Args_, #{}),
             {ok, Re_, Ty_} = bv_call_self_(fun() -> handle_op(Name_, Msg_, Arg_, <<"0">>, <<"__self">>) end),
             bv_re_(Re_, Ty_);
+        Here_ -> bv_run_own_(Name_, Args_);
         _ ->
             case bv_held_at_(Owner_) of
                 Pid_ when is_pid(Pid_) -> bv_inst_call_(Pid_, Name_, Args_);

@@ -1230,7 +1230,7 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
   // relative to us as \`self\` is (\`#<:~count>\`).
   // A child of ours (a pid) is named by us (bv_wire_own_); any other actor value is its address.
   if (expr.type === 'EntryAddress') return `iolist_to_binary([<<"#<">>, bv_to_addr_(bv_wire_own_(${genExpr(ctx, { type: 'Identifier', name: expr.object }, typeEnv, sCtx)})), <<":">>, bv_entry_token_(${genExpr(ctx, expr.key, typeEnv, sCtx)}), <<">">>])`;
-  if (expr.type === 'CellAddress') return erlString(`#<:${wireLabel(expr.name)}>`);
+  if (expr.type === 'CellAddress') return erlRootedFn(ctx, `#<:${wireLabel(expr.name)}>`);
   if (expr.type === 'ActorValue') return erlString(expr.declaredAddress);
   // One of the actor's own functions as a value (src/validate.js lowerFnRefReplies).
   if (expr.type === 'FnAddress') return erlRootedFn(ctx, valueAddressOf(expr, expr.address));
