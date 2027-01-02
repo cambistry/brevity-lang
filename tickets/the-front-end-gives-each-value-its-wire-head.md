@@ -42,3 +42,14 @@ The reading, each for the user to confirm or correct:
 
 Done: nothing; no code. Next: the answers in place of this section, then the field in src/slot_tags.js (or
 beside it) and its front tests: an op's args, a reply, a send's args, a published cell, a subscription's push.
+
+## Response to blocker (the user, 2027-01-01)
+
+1. Confirmed: a term's head frame never collapses; collapsed it would be indistinguishable from a string. A
+   term of no fields (`term Empty()`, `[":Empty"]`) has no use yet; a symbol or atom would be `["=atom", "name"]`.
+2. Confirmed, for this iteration.
+3. Confirmed.
+4. Confirmed: today's `ty` string at the head.
+5. Open: the user asked which is read after this child. Answered: `ty` alone; the head field is read only by
+   front tests until each runtime's child. Alternative offered: fold this child into the js child.
+
