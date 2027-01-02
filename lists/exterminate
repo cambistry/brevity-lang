@@ -16,7 +16,6 @@ fix-a-function-value-a-nested-class-hands-out-to-its-enclosing-class-can-t-be-ca
 fix-a-line-delimited-list-or-tuple-takes-an-entry-not-alone-on-its-line
 fix-self-in-an-inherited-function-is-typed-by-the-base-class
 fix-the-bv-board-s-sync-tests-of-a-configured-remote-and-of-q-fail-under-the-full-run
-fix-a-function-value-from-another-actor-or-the-wire-held-as-anything-goes-out-as-text-on-js
 fix-a-function-value-in-a-map-of-anything-goes-out-as-text-on-js
 fix-equal-lists-held-as-anything-compare-unequal-on-js
 fix-less-than-of-a-union-of-numbers-errors-on-js
