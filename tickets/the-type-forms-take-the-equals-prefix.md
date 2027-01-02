@@ -178,3 +178,37 @@ The wire is to be as consistent with the service document as can be (notes/wire-
 | `Actor`, an interface | `"Actor"` / the interface's | `"&"` |
 
 In `wireType`/`typeOfWire` (src/type_enc.js), by `isInstance`; fixed in this child's commit, readied again.
+
+### Answered: receivers (2027-01-02)
+
+Built in the child's one commit (ab08bf113), readied green in one run: the six main projects 27,359, wire 272,
+board 375.
+
+| Source | The document writes |
+|---|---|
+| `@take = (b Box) -> 1` | `args: ["&", ":~Box"]` |
+| `@any = (a Actor) -> 1` | `args: "&"` |
+| `@opt = (b Box?) -> 1` | `args: ["=opt", ["=or", ["&", ":~Box"], null]]` |
+| `@lst = (bs List[Box]) -> 1` | `args: ["List", ["&", ":~Box"]]` |
+| a class's `$new` | `re: ["&", ":T"]`; the document's root class `["&", ":"]` (the wire host's File, Dir) |
+
+Read back alike (a remote's instance `["&", "/services/s:T"]`); a document naming its own class's address where a
+type stands is refused ("The service document names its class ':T' where a type stands: an instance of it is
+["&", ":T"]"). Fixtures and host documents (the DOM's, the wire host's) rewritten.
+
+Found and fixed in probing: a function value whose type names a receiver (`peer = (a Actor) -> 2; @fa = () ->
+&peer`) didn't compile ("'&' is not a type"): the type-name check and `addressesIn` walked a function type's
+stored wire form raw; both read its profiles back. Front test added.
+
+Probed, js and erlang alike:
+```
+→ { id: '1', op: 'fb', fr: 'c' }
+← { id: '1', re: '#<:~use1>', ty: ['=f', { args: ['&', ':~Box'], re: 'Integer', writes: false }], to: 'c' }
+→ { id: '2', op: 'fa', fr: 'c' }
+← { id: '2', re: '#<:~peer>', ty: ['=f', { args: '&', re: 'Integer', writes: false }], to: 'c' }
+→ { id: '3', op: 'mk', fr: 'c' }
+← { id: '3', re: '#<:~Box:1>', ty: ':~Box', to: 'c' }
+```
+Rust the same, but for `f(Box())`, which fails to build on `main` too: filed
+`fix-rust-a-function-value-given-a-new-instance-fails-to-build` in Exterminate. An instance's `ty` is unchanged
+here: heads come with each runtime's child.
