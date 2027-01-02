@@ -9,3 +9,4 @@ a-subscription-and-a-relay-reach-their-subscriber
 the-page-takes-its-elements-and-live-texts
 a-send-is-checked-against-its-shape
 fix-a-list-s-append-copies-the-whole-list
+fix-a-constructor-block-failure-test-and-the-markdown-dom-tests-fail-under-the-full-suite
