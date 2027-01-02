@@ -56,3 +56,4 @@ fix-rust-a-lambda-in-a-class-s-function-given-an-instance-as-anything-doesn-t-bu
 fix-a-write-from-outside-an-actor-to-one-of-its-private-cells-compiles-and-is-lost
 the-type-forms-take-the-equals-prefix
 fix-markup-s-interpolation-of-a-call-replying-several-values-or-none-shows-object-object
+fix-a-ref-of-a-class-s-param-holding-a-function-reaches-no-value-or-another-of-its-name
