@@ -1,5 +1,6 @@
 ---
 created: 2026-12-31
+branch: t/fix-a-call-through-a-coerced-bind-is-checked-against-its-interface-only-as-a-statement-s-value
 ---
 # Fix: a call through a coerced bind is checked against its interface only as a statement's value
 
