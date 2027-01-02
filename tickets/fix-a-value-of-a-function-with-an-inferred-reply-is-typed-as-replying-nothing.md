@@ -45,3 +45,7 @@ each type above is `() -> (Integer)`, `A.give`'s and `@ownF`'s `() -> (() -> (In
 `@given` replies `ty: ['%f', { re: ['Integer'], writes: false }]` on every target;
 `__tests__/cam/rooted_addresses.test.js` (`aH` and the rest) holds `re: ['Integer']`. It lands with
 that branch.
+
+## Waits on
+
+`a-dynamic-value-is-read-by-what-it-is` (WIP, a parent): its branch holds the fix above. The child that made it, `rust-doesn-t-read-a-function-value-s-own-type`, is parked on design in Queued. This ticket is checked against `main` once that branch lands, and closed then if the table holds.
