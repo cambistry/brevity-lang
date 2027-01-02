@@ -1094,7 +1094,9 @@ export function lowerAs(ast) {
   const markCellCalls = (actor) => {
     const ownFns = new Set((actor.functions || []).map(f => f.name));
     const cellTypes = new Map((actor.stateVarDecls || []).map(d => [d.name, d.declares?.ty ?? d.typeNameEnc]));
-    const isOwnCall = (v) => v?.type === 'FunctionCallExpr' && (ownFns.has(v.callee?.name) || v.outerFnCall);
+    // A call of the actor's own function, of one it's in, or through a name holding a function
+    // value (a local lambda): it gives back its whole reply.
+    const isOwnCall = (v) => v?.type === 'FunctionCallExpr' && (ownFns.has(v.callee?.name) || v.outerFnCall || fnValueCall(v));
     const holdsOwnCall = (v) => {
       if (!v || typeof v !== 'object') return false;
       if (Array.isArray(v)) return v.some(holdsOwnCall);
@@ -1116,7 +1118,28 @@ export function lowerAs(ast) {
         const desc = known(t) && !isShapeEnc(t) ? asDescriptor(t, typeDecls) : null;
         if (desc !== null) node.value = asExpr(node.value, t, desc);
       }
+      // A typed bind's \`catch\`: each value it gives, its block's last and each its label is given,
+      // read as the bind's one value where it's such a call.
+      if (node.type === 'Assign' && node.value?.type === 'CatchExpr' && !node.value.isVoid) {
+        const t = node.declares?.ty ?? node.typeNameEnc;
+        const desc = known(t) && !isShapeEnc(t) ? asDescriptor(t, typeDecls) : null;
+        if (desc !== null) catchExits(node.value, (holder, key) => { if (isOwnCall(holder[key])) holder[key] = asExpr(holder[key], t, desc); });
+      }
       for (const [k, v] of Object.entries(node)) if (k !== 'loc' && v && typeof v === 'object') mark(v, cells);
+    };
+    // The values a \`catch\` gives: its block's last, and each its own label is given, not in a
+    // function inside it; \`at(holder, key)\` for each.
+    const catchExits = (c, at) => {
+      const last = c.body?.at(-1);
+      if (last?.type === 'ImplicitReturn' && last.expr) at(last, 'expr');
+      const walk = (n) => {
+        if (!n || typeof n !== 'object' || n.type === 'Function' || n.type === 'FunctionDecl') return;
+        if (Array.isArray(n)) { n.forEach(walk); return; }
+        if (n.type === 'CatchExpr' && n !== c && n.label === c.label) return;
+        if (n.type === 'LabelInvoke' && n.label === c.label && n.valueExpr) at(n, 'valueExpr');
+        for (const [k, v] of Object.entries(n)) if (k !== 'loc' && v && typeof v === 'object') walk(v);
+      };
+      walk(c.body);
     };
     // A function's body, and the actor's own (a `sub`'s handler is in it), and its constructor's.
     for (const f of actor.functions || []) mark(f.body, new Map(cellTypes));
