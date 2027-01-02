@@ -374,6 +374,10 @@ export function tokenize(source) {
   };
   const emit = (tok) => { tok.line = lineAt(tokStart); tok.start = tokStart; tokens.push(tok); };
   let atLineStart = true;
+  // Each open paren, and whether it opens an `if`'s condition: a `/` just after the `)` that
+  // closes one begins a regex (`if (c) /b+/ else "a"`), where after any other `)` it divides.
+  const parens = [];
+  const conditionEnds = new WeakSet();
   // A fence is a line of nothing but `-` or nothing but `=`, three or more. A fence where a
   // value is expected opens text; one that starts a line anywhere else opens a block comment.
   // Either closes on a fence of its kind and exactly its opener's length, so it holds a fence of
@@ -787,8 +791,8 @@ export function tokenize(source) {
     if (source[i] === '?') { emit({ type: 'QUESTION', ...(/[ \t]/.test(source[i - 1] ?? '') && { spaced: true }) }); i++; continue; }
     if (source[i] === ';') { emit({ type: 'NEWLINE' }); i++; continue; }
     if (source[i] === ',') { emit({ type: 'COMMA' }); i++; continue; }
-    if (source[i] === '(') { emit({ type: 'LPAREN', ...(/[ \t]/.test(source[i - 1] ?? '') && { spaced: true }) }); i++; continue; }
-    if (source[i] === ')') { emit({ type: 'RPAREN' }); i++; continue; }
+    if (source[i] === '(') { const last = tokens[tokens.length - 1]; parens.push(last?.type === 'KEYWORD' && last.value === 'if'); emit({ type: 'LPAREN', ...(/[ \t]/.test(source[i - 1] ?? '') && { spaced: true }) }); i++; continue; }
+    if (source[i] === ')') { const rparen = { type: 'RPAREN' }; if (parens.pop()) conditionEnds.add(rparen); emit(rparen); i++; continue; }
     // After a space or tab, a `[` can't begin a subscript: `xs[0]` indexes, `xs [0]` doesn't.
     if (source[i] === '[') { emit({ type: 'LBRACKET', ...(/[ \t]/.test(source[i - 1] ?? '') && { spaced: true }) }); i++; continue; }
     if (source[i] === ']') { emit({ type: 'RBRACKET' }); i++; continue; }
@@ -796,7 +800,7 @@ export function tokenize(source) {
     if (source[i] === '}') { emit({ type: 'RBRACE' }); i++; continue; }
     if (source[i] === '/') {
       const prev = tokens[tokens.length - 1]?.type;
-      const isValue = prev && ['NUMBER', 'STRING', 'IDENT', 'RPAREN', 'RBRACKET'].includes(prev);
+      const isValue = prev && ['NUMBER', 'STRING', 'IDENT', 'RPAREN', 'RBRACKET'].includes(prev) && !conditionEnds.has(tokens[tokens.length - 1]);
       if (!isValue) {
         let j = i + 1, pattern = '', escaped = false, inCC = false;
         while (j < source.length) {
