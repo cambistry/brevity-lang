@@ -1,5 +1,6 @@
 ---
 created: 2027-01-02
+branch: t/fix-rust-runs-an-overload-s-decimal-clause-for-an-integer-held-as-anything
 ---
 # Fix: rust runs an overload's Decimal clause for an Integer held as Anything
 Follow-up of `a-literal-arg-to-an-overloaded-function-picks-its-clause-differently-per-target` (review, 2027-01-02).
