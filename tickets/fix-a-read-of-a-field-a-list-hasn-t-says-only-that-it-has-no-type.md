@@ -19,3 +19,20 @@ the same, where `s Integer = l.size` gives "'l.size': a List[Integer] has no fie
 Expect: a read of a field a List, a Map or a tuple hasn't is refused naming it (`'l.nope': a List[Integer] has
 no field 'nope'`) in a reply, an untyped bind, an arg and an interpolation, before any "needs a type"; a front
 test of each.
+
+## Done
+
+- **`src/typing.js` `field`:** a field read that `fieldTy` can't type was refused by name only when every member was a scalar (`FIELDLESS`). A List, a Map and a tuple now join them: a List and a Map have no fields, and a tuple has only its own names and slots. So the refusal comes where the read is typed, before any "has no type". A tuple is shown as "a tuple (a: Integer, b: Text)".
+- **`src/parser.js`:** an interpolation's parts are lexed apart, so their tokens had no file line. They now take the string's line, and `linesKnown()` lets nodes read from them keep it. So an error in a part names its line, a Text's missing field included, which said none on `main`.
+- **Tests:** `list_validation.front.test.js` has a new describe: a List's field read as a reply, in an untyped bind, as an arg and in an interpolation, a Map's read as a reply, and a tuple's missing name read from a reply. Front: 6054 pass. js: 5136 pass.
+
+### Probed
+
+| case | main | branch |
+|---|---|---|
+| `return l.nope` / `return l.size` | "A reply's value has no type" | `'l.nope': a List[Integer] has no field 'nope' (line 1)` |
+| `v = l.nope` | the same as main's refusal | names the field, line 2 |
+| `List.size(l.nope)` | names the field | the same, with its line |
+| `"#{l.nope}"`, `"#{t.upper}"` | names the field, no line | the same, with its line |
+| `return m.nope` (a Map) | "has no type" | `'m.nope': a Map[Text, Integer] has no field 'nope'` |
+| `return two().c` (a tuple) | "has no type" | `'(…).c': a tuple (a: Integer, b: Text) has no field 'c'` |
