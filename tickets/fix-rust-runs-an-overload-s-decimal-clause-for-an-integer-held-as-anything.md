@@ -43,3 +43,7 @@ Commit 0876d46bc on `t/fix-rust-runs-an-overload-s-decimal-clause-for-an-integer
 | `only(2.5)`, `only("a")` | decimal, text | decimal, text | decimal, text / same |
 | `two(true)` (Integer, Text clauses) | error | error | `re: null` / error |
 | tests: the new test on 4 targets; rust; js | 16; 5140; 5140 passed, shuffled | | |
+
+## Set aside (2027-01-02)
+
+Its readying failed as the disk filled (ENOSPC), on erlang `classes/outer_reads.test.js`, which this rust-only change doesn't reach. Its commit is on `t/fix-rust-runs-an-overload-s-decimal-clause-for-an-integer-held-as-anything`. To resume, rerun that test on erlang, then ready it again.
