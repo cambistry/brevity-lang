@@ -1,5 +1,6 @@
 ---
 created: 2026-12-30
+branch: t/fix-rust-repointing-a-class-s-union-cell-holding-an-actor-then-reading-it-doesn-t-build
 ---
 # Fix: rust: repointing a class's union cell holding an actor, then reading it, doesn't build
 
