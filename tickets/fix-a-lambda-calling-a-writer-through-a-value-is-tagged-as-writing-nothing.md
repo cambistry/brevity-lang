@@ -44,3 +44,12 @@ Expect: a lambda whose body calls a writing function value (one typed `=>`, or b
 `viaVal!` and `viaTyped!` reply `writes: true`, on every target, decided in the front end (effects' claim).
 
 Tests: a runtime test, every target, in `__tests__/functions/function_value_writes.test.js`.
+
+## Waits on `a-local-named-function-s-type-settles-its-writes`
+
+On `main` no lambda's tag carries `writes` (`direct!` replies `['%f', { re: [':~Box'] }]`): the tag
+the ticket reads is that child's, accepted on `t/every-name-and-call-has-its-type-the-rest`, not
+landed. Tried on `main` (2027-01-01), for when it has: in src/effects.js, an `Assign` of a `FnRef`
+that `refWrites`, or typed `=>`, adds its name to `scope.writingParams` (and any other bind of the
+name drops it), so `call` reports a write for `f()`; the `Function` case gives the lambda its own
+copy, its params shadowing and its `=>` params added (`writingParamsOf(node)`).
