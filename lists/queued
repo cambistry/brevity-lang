@@ -12,7 +12,6 @@ fix-a-removed-element-s-holes-keep-their-subscriptions
 fix-a-public-constant-whose-value-starts-with-a-group-is-read-as-a-function-s-params
 fix-a-value-head-clause-s-reply-in-a-function-tag-is-a-bare-union
 fix-a-regex-just-after-an-if-s-condition-is-read-as-a-division
-the-front-end-gives-each-value-its-wire-head
 fix-rust-grapheme-text-splits-graphemes-into-scalars
 fix-a-list-cell-refuses-a-set-over-the-wire
 a-dependency-s-function-replying-a-call-has-no-inferred-reply
