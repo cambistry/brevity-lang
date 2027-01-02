@@ -57,16 +57,17 @@ export function lowerEntryGrants(program) {
     // A local function granted an entry, or a cell of the actor's own (\`inc!(*count)\`), takes
     // addresses; one granted only local refs keeps them in place.
     const ownCell = (a) => a?.type === 'RefArg' && cells.has(a.name);
-    const locals = (body) => {
+    // \`outer\`: the local functions of the bodies it's nested in, which it calls as its own.
+    const locals = (body, outer = new Map()) => {
       if (!Array.isArray(body)) return;
-      const lambdas = new Map();
+      const lambdas = new Map(outer);
       for (const s of body) if (s?.type === 'Assign' && isFn(s.value)) lambdas.set(s.name, s.value);
       calls(body, (c) => {
         const callee = c.type === 'FunctionCallExpr' && c.callee?.type === 'Identifier' ? lambdas.get(c.callee.name) : null;
         if (callee && (grants(c).length || (c.args || []).some(ownCell))) takesAddresses.add(callee);
       });
-      for (const s of body) for (const k of ['body', 'then', 'else']) if (s && Array.isArray(s[k])) locals(s[k]);
-      for (const fn of nested(body)) locals(fn.body);
+      for (const s of body) for (const k of ['body', 'then', 'else']) if (s && Array.isArray(s[k])) locals(s[k], lambdas);
+      for (const fn of nested(body)) locals(fn.body, lambdas);
     };
     for (const f of actor.functions || []) locals(f.body);
     locals(actor.constructorBody);
