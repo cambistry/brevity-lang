@@ -41,3 +41,52 @@ describe('a destructure at file level', () => {
     );
   });
 });
+
+// A file's binding of several values, destructured in a class's function, is read from the file
+// (src/outer_reads.js), as any of its names is there.
+describe("a file binding destructured in a class's function", () => {
+  const script = `
+    dbl = (x Integer) -> x * 2
+    inc = (x Integer) -> x + 1
+    pairFile = (&dbl, &inc)
+    ...nums = (1, 2)
+    K = () -> *{
+      @pair = (n Integer) -> {
+        a, b = pairFile
+        return a(n) + b(n)
+      }
+      @sum = {
+        a, b = nums
+        return a + b
+      }
+    }
+    kk = K()
+    @inClassPair = (n Integer) -> { return kk.pair(n) }
+    @inClassSum = { return kk.sum() }
+    @filePair = (n Integer) -> {
+      a, b = pairFile
+      return a(n) + b(n)
+    }
+  `;
+
+  it('takes a pair of functions apart', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: { inClassPair: 3 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '1', re: 10, ty: 'Integer', to: 'c' } },
+    );
+  });
+
+  it('takes a pair of values apart', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'inClassSum', fr: 'c' } },
+      { output: { id: '1', re: 3, ty: 'Integer', to: 'c' } },
+    );
+  });
+
+  it('takes the same pair apart in the file\'s function', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: { filePair: 3 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '1', re: 10, ty: 'Integer', to: 'c' } },
+    );
+  });
+});

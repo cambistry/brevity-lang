@@ -1281,7 +1281,8 @@ function genDestructureAssign(ctx, s, typeEnv, sCtx, ssaEnv, I, lines, stmtIdx) 
     // Source is an object variable — resolve through SSA so the prefix
     // matches the actual binding name (e.g. S__1, not raw S). A cell is no variable: it's
     // read as any other expression is.
-    const isLocal = s.source.type === 'Identifier' && !ctx.stateVarNames?.has(s.source.name);
+    // An enclosing actor's name, sent for at its address (`to`, src/call_to.js), is read as any read of it is.
+    const isLocal = s.source.type === 'Identifier' && !s.source.to && !ctx.stateVarNames?.has(s.source.name);
     const srcName = isLocal
       ? erlVarName(resolveSSAName(s.source.name, stmtIdx, ssaEnv))
       : srcExpr;
