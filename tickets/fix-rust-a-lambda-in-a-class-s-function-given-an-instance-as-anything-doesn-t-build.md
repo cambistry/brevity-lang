@@ -1,5 +1,6 @@
 ---
 created: 2026-12-30
+branch: t/fix-rust-a-lambda-in-a-class-s-function-given-an-instance-as-anything-doesn-t-build
 ---
 # Fix: rust: a lambda in a class's function given an instance as Anything doesn't build
 
