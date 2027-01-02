@@ -47,3 +47,16 @@ js, rust  ← { id: '3', re: 10, ty: 'Integer', to: 'c' }
 Expect: erlang builds it, replying 10, 3 and 10, as js and rust do.
 
 Tests: a runtime test, every target, in `__tests__/types/file_binding_type.test.js`.
+
+## Done
+
+- **Cause:** src/codegen/erlang/statements.js's destructure took an `Identifier` source not among the actor's own cells for a local (`isLocal`), and read it as a variable. In a class, the file's `pairFile` and `nums` are neither: the front end marks them an enclosing actor's (`outer`, `to: { up: 1 }`, src/outer_reads.js), which a plain bind of them reads by message (`bv_outer_get_`).
+- **Fix:** a source marked `outer` isn't local; it goes through `genExpr`, as the general source does. One condition; js and rust already read it so.
+- **Test:** the ticket's script as a second describe in `__tests__/destructure/file_level.test.js`, a case a step: `__tests__/types/file_binding_type.test.js`, which the ticket names, is on `t/every-name-and-call-has-its-type-the-rest`, not `main`, and a file of that name here would conflict with it. 24 pass on js, erlang, rust and browser, shuffled; erlang `destructure|outer` 145.
+
+### Probed (main | branch)
+
+| step | target | main | branch |
+|---|---|---|---|
+| `inClassPair(3)`, `inClassSum`, `filePair(3)` | erlang | doesn't build (`Compile failed`) | `10`, `3`, `10` |
+| the same | js | `10`, `3`, `10` (the ticket's) | `10`, `3`, `10` |
