@@ -12,3 +12,4 @@ fix-the-rust-board-faults-as-list-ticket-on-the-live-board
 fix-an-empty-text-pattern-fails-on-erlang
 the-type-forms-take-the-equals-prefix
 the-reader-takes-an-unreduced-inner-ty
+fix-a-read-or-a-silent-call-on-an-actor-compiles-without-a-shape
