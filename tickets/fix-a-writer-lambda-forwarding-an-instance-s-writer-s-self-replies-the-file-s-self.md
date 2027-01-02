@@ -1,5 +1,6 @@
 ---
 created: 2027-01-02
+after: fix-rust-a-writer-forwarding-an-instance-s-self-errors
 ---
 # Fix: a writer lambda forwarding an instance's writer's self replies the file's self
 Follow-up of `fix-rust-a-writer-forwarding-an-instance-s-self-errors` (review, 2027-01-02).
