@@ -23,7 +23,6 @@ an-actor-literal-is-a-value-anywhere
 rust-calls-a-direct-call-directly
 erlang-calls-a-direct-call-directly
 direct-calls-are-on-by-default
-optimize-and-or-inline-local-self-call-messages
 a-function-value-reaches-the-function-it-names
 a-dynamic-value-is-read-by-what-it-is
 every-name-and-call-has-its-type-the-rest
