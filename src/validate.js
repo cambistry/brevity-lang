@@ -2760,6 +2760,8 @@ function checkTypedValues(ast) {
     // A function declaring a reply of one value: each value it gives.
     if ((n.type === 'FunctionDecl' || n.type === 'Function') && n.declaredReturnEnc !== undefined && declaresOne(n.declaredReturnEnc)) givenValues(n).forEach(oneValue);
     if (n.type === 'InterpolatedString') for (const part of n.parts || []) if (part?.kind === 'expr') oneValue(part.expr);
+    // Markup's \`#{…}\` is a Text's: one value.
+    if (n.type === 'strinterp') oneValue(n.expr);
     if (n.type === 'DestructureAssign' || n.type === 'ListDestructure') items(n);
     const forwards = (n.type === 'Reply' || n.type === 'Return') && (n.fields || []).length === 1 && n.fields[0]?.positional !== false && isCall(n.fields[0]?.expr);
     // A reply's value claimed a type in place (\`return f(c) as Integer\`), forwarded or not.
