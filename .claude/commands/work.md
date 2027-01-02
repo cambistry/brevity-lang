@@ -54,10 +54,12 @@ the next. One ticket at a time, never two in one tree.
   parked), its branch is on origin and its worktree and local `t/<slug>` are removed; it comes back
   from origin when the ticket is worked again. The scripts don't remove it yet (`readying-and-parking-remove-the-ticket-s-worktree`):
   once one has pushed, `git worktree remove .worktrees/<slug>` and `git branch -D t/<slug>`.
-- A ticket in Won't Do keeps no branch (2026-12-22): its worktree, its local `t/<slug>` and its
-  `t/<slug>` on origin are deleted when it's met there, as a landing deletes a landed one's.
-  Except one merged into another ticket that names its branch under `## Branches to draw on`
-  (2026-12-29): that branch stays on origin until the other ticket lands, then goes with it.
+- A ticket in Won't Do keeps no branch (2026-12-22): when it's met there,
+  `node kanban/claim.mjs dropped <slug>` deletes its worktree, its local `t/<slug>` and its
+  `t/<slug>` on origin, and takes out its `branch:` in the same push, as a landing does a landed
+  one's. Except one merged into another ticket that names its branch under `## Branches to draw on`
+  (2026-12-29): that branch stays on origin until the other ticket lands, then goes with it,
+  by `dropped` of each slug drawn on, once the landing is pushed.
 
 ## Starting a ticket
 

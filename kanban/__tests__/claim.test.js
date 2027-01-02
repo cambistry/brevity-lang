@@ -296,6 +296,39 @@ describe('a claim\'s life', () => {
     expect(branches('alpha')).toBe('t/x');
   });
 
+  // A ticket set to Won't Do, or a branch drawn on once its ticket lands (.claude/commands/work.md).
+  it("dropped, each ticket's branch goes, here and on origin, and its branch: with it in one push", () => {
+    run('alpha', 'claim', 'x');
+    git(station('alpha'), 'branch', '-f', 'main', 'HEAD');
+    run('alpha', 'begin', 'x');
+    git(path.join(station('alpha'), '.worktrees', 'x'), 'commit', '-q', '--allow-empty', '-m', 'WIP: x');
+    expect(run('alpha', 'after', 'x', 'z').status).toBe(0);
+    run('alpha', 'claim', 'y');
+    run('alpha', 'begin', 'y');
+    expect(run('alpha', 'release', 'y').status).toBe(0);
+    const before = git(origin, 'rev-list', '--count', 'kanban');
+    expect(run('alpha', 'dropped', 'x', 'y').status).toBe(0);
+    expect(fs.existsSync(path.join(station('alpha'), '.worktrees', 'x'))).toBe(false);
+    expect(fs.existsSync(path.join(station('alpha'), '.worktrees', 'y'))).toBe(false);
+    expect(branches('alpha')).toBe('');
+    expect(onOrigin('t/x')).toBe('');
+    expect(onOrigin('t/y')).toBe('');
+    expect(Number(git(origin, 'rev-list', '--count', 'kanban'))).toBe(Number(before) + 1);
+    git(station('beta'), 'pull', '-q', '--rebase', 'origin', 'kanban');
+    expect(lines('beta', 'tickets/x.md')).toEqual(['---', 'created: 2026-12-01', 'after: z', '---', '# x']);
+    expect(lines('beta', 'tickets/y.md')).toEqual(['---', 'created: 2026-12-01', '---', '# y']);
+  });
+
+  it("dropped, a ticket whose worktree holds work not committed keeps its branch", () => {
+    run('alpha', 'claim', 'x');
+    git(station('alpha'), 'branch', '-f', 'main', 'HEAD');
+    run('alpha', 'begin', 'x');
+    fs.writeFileSync(path.join(station('alpha'), '.worktrees', 'x', 'f'), 'work');
+    expect(run('alpha', 'dropped', 'x').status).toBe(1);
+    expect(branches('alpha')).toBe('t/x');
+    expect(onOrigin('t/x')).toContain('refs/heads/t/x');
+  });
+
   // Resumed as work.md says, its branch from origin rebased onto main: it no longer fast-forwards
   // origin's, and the park still pushes it.
   it('a ticket whose branch was rebased since it was pushed is set aside, its branch on origin replaced', () => {

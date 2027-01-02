@@ -31,6 +31,9 @@
 //                                          note an Accepted ticket's landing: <c>'s link in it,
 //                                          its open rejection and each it answers' answered,
 //                                          and each moved to Done
+//   node kanban/claim.mjs dropped <slug>…
+//                                          each ticket's branch deleted, its worktree, here
+//                                          and on origin, and its `branch:` taken out
 //   node kanban/claim.mjs accepted         move the Accepted tickets already on main to Done,
 //                                          and print those to land
 //   node kanban/claim.mjs children <slug> <child>…
@@ -623,11 +626,40 @@ function park(slug, { drop = false } = {}) {
     if (origin) local('push', '-q', '-u', '--force-with-lease', 'origin', branch);
     return 'kept';
   }
-  if (fs.existsSync(wt)) local('worktree', 'remove', '--force', wt);
-  local('branch', '-q', '-D', branch);
-  has('config', '--remove-section', `branch.${branch}`);
-  if (origin && local('ls-remote', '--heads', 'origin', `refs/heads/${branch}`)) local('push', '-q', 'origin', '--delete', branch);
+  removeBranch(slug);
   return 'dropped';
+}
+
+// A ticket's branch, t/<slug>, gone: its worktree, the branch here and on origin, as each is.
+// Uncommitted work in the worktree stops it.
+function removeBranch(slug) {
+  const wt = path.join(CHECKOUT, '.worktrees', slug);
+  const branch = `t/${slug}`;
+  const local = (...args) => execFileSync('git', ['-C', CHECKOUT, ...args], { stdio: ['ignore', 'pipe', 'pipe'] }).toString().trim();
+  const has = (...args) => { try { local(...args); return true; } catch { return false; } };
+  if (fs.existsSync(wt)) {
+    const dirty = execFileSync('git', ['-C', wt, 'status', '--porcelain'], { stdio: ['ignore', 'pipe', 'pipe'] }).toString().trim();
+    if (dirty) throw new Error(`kanban: ${slug}'s worktree has work not committed; commit it or discard it first`);
+    local('worktree', 'remove', '--force', wt);
+  }
+  if (has('rev-parse', '--verify', '-q', `refs/heads/${branch}`)) local('branch', '-q', '-D', branch);
+  has('config', '--remove-section', `branch.${branch}`);
+  const origin = local('remote').split('\n').includes('origin');
+  if (origin && local('ls-remote', '--heads', 'origin', `refs/heads/${branch}`)) local('push', '-q', 'origin', '--delete', branch);
+}
+
+// Each of \`slugs\`' branches deleted (removeBranch), and its \`branch:\` taken out of its front matter
+// in the same push: a ticket set to Won't Do; a branch drawn on by a ticket that has landed
+// (.claude/commands/work.md).
+export function dropped(slugs) {
+  for (const s of slugs) removeBranch(s);
+  for (let i = 0; i < TRIES; i++) {
+    pull();
+    const touched = new Set();
+    setFront(slugs, 'branch', null, touched);
+    if (!touched.size || commitAndPush(`dropped: ${slugs.join(' ')}`, [...touched])) return;
+  }
+  throw new Error(`kanban: could not push ${slugs.join(' ')}'s dropped branches after ${TRIES} tries`);
 }
 
 // The ticket's branch as \`park\` left it, in its front matter: kept, \`branch:\`; dropped, none.
@@ -839,6 +871,7 @@ if (MAIN) {
     else if (cmd === 'assign' && slug && rest.length) setAssigned(slug, rest[0]);
     else if (cmd === 'review' && slug) review(slug, { commit: commitArg, answers: answersArg });
     else if (cmd === 'landed' && slug && commitArg) landed(slug, { commit: commitArg, answers: answersArg });
+    else if (cmd === 'dropped' && slug) dropped([slug, ...rest.filter(a => !a.startsWith('--'))]);
     else if (cmd === 'children' && slug && rest.some(a => !a.startsWith('--'))) setChildren(slug, rest.filter(a => !a.startsWith('--')));
     else if (cmd === 'accepted') for (const s of accepted()) console.log(s);
     else if ((cmd === 'land' || cmd === 'refresh') && slug) {
@@ -852,7 +885,7 @@ if (MAIN) {
         if (c) console.log(`${s}  ${c.station}${c.agent ? ' (agent)' : ''}${c.work ? ` to ${c.work}` : ''}  since ${c.since}  last ${c.last}`);
       }
     } else {
-      console.error('usage: claim.mjs next | claim <slug> | begin <slug> | land <slug> | refresh <slug> | work | touch <slug> | release <slug> | block <slug> [design|paused] [--drop] | unblock <slug> | after <slug> <dep>… [--drop] | assign <slug> <station>|- | review <slug> [--commit <c>] [--answers <slug>…] | landed <slug> --commit <c> [--answers <slug>…] | children <slug> <child>… | accepted | list');
+      console.error('usage: claim.mjs next | claim <slug> | begin <slug> | land <slug> | refresh <slug> | work | touch <slug> | release <slug> | dropped <slug>… | block <slug> [design|paused] [--drop] | unblock <slug> | after <slug> <dep>… [--drop] | assign <slug> <station>|- | review <slug> [--commit <c>] [--answers <slug>…] | landed <slug> --commit <c> [--answers <slug>…] | children <slug> <child>… | accepted | list');
       process.exit(64);
     }
   } catch (e) {
