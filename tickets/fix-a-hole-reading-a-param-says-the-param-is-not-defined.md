@@ -1,5 +1,6 @@
 ---
 created: 2026-12-31
+after: a-subscription-to-a-local-closure-is-not-replayed-when-a-cell-it-reads-changes
 branch: t/fix-a-hole-reading-a-param-says-the-param-is-not-defined
 ---
 # Fix: a hole reading a param says the param "is not defined"
