@@ -9,7 +9,6 @@ fix-a-destructured-op-s-reply-bound-positionally-reads-null-on-erlang-and-rust
 fix-rust-reads-a-cell-s-map-or-list-by-cloning-it
 fix-an-element-typed-reply-or-list-of-element-isn-t-taken-as-an-html-element
 fix-a-lambda-calling-a-writer-through-a-value-is-tagged-as-writing-nothing
-fix-a-public-constant-whose-value-starts-with-a-group-is-read-as-a-function-s-params
 fix-a-subscription-to-an-instance-s-closure-is-unhandled
 fix-erlang-a-cell-param-written-by-a-function-in-its-function-in-a-class-s-handler-errors
 fix-a-ref-param-of-a-list-is-documented-without-its-ref
