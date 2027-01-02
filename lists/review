@@ -38,3 +38,4 @@ fix-a-cell-granted-to-another-file-s-function-fails-as-it-runs
 fix-a-call-through-a-coerced-bind-is-checked-against-its-interface-only-as-a-statement-s-value
 fix-a-public-constant-whose-value-starts-with-a-group-is-read-as-a-function-s-params
 fix-value-is-read-as-a-type
+fix-a-starred-name-beside-a-named-item-in-a-destructure-fails
