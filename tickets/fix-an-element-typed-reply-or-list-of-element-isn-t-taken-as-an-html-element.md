@@ -1,5 +1,6 @@
 ---
 created: 2026-12-31
+after: an-element-bound-as-element-is-refused
 ---
 # Fix: an `Element` reply type, or a `List[Element]`, isn't taken as an `HTML:Element`
 
