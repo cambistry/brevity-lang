@@ -1,5 +1,6 @@
 ---
 created: 2026-12-30
+after: a-dynamic-value-is-read-by-what-it-is
 ---
 # Fix: a value of a function with an inferred reply is typed as replying nothing
 
