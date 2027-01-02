@@ -1,3 +1,4 @@
 wire-values-carry-their-types-in-their-heads
 optimize-and-or-inline-local-self-call-messages
 the-front-end-gives-each-value-its-wire-head
+fix-a-function-value-from-another-actor-or-the-wire-held-as-anything-goes-out-as-text-on-js
