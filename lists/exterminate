@@ -1,3 +1,4 @@
+fix-rust-a-lambda-s-param-is-typed-as-another-function-s-param-of-its-name
 fix-a-coerced-bind-s-reply-is-read-as-a-value-named-by-its-type
 fix-a-cell-passed-bare-to-another-file-s-ref-param-goes-as-its-value
 fix-an-element-s-value-child-of-a-union-is-tagged-with-the-union-s-text
