@@ -35,3 +35,22 @@ rust        ← { id: '2', re: 7, ty: 'Integer', to: 'c' }
 Expect: both reply 7 on every target.
 
 Tests: a runtime test, every target, beside `classes/public_class.test.js`.
+
+## Done
+
+Commit 3ad955951 on `t/fix-a-call-on-self-held-by-a-name-or-passed-as-an-arg-in-its-own-class-fails`.
+
+- **Cause:** js and erlang hold `self` in a class's function as `#<:>`, the instance's own address, which the actor it is replied to translates (js `mine` in `#childSend`, erlang `bv_swap_self_`). It wasn't translated in two places. (1) Held by a name, a call on it (`s.get()`) went to `#<:>` as an address: out on js (`#send`), and to a pid that isn't one on erlang (`bv_child_call_`). (2) Passed up as an arg (`peek(self)`, the file's function), the enclosing actor read `#<:>` as itself. Rust holds an instance's handle (`box/1`), so it worked.
+- **Fix, js** (src/codegen/javascript/classes.js): `#childSend` and `#childFire` take a target of `#<:>` as `this`, and an op's args going to another actor in process carry `this` for our `#<:>` (`#_selfOut`), as the actor holding us holds us. Only a value holding one is copied, with a List's `_ty`. A first version copied every arg and dropped `_ty`, which failed three js tests.
+- **Fix, erlang** (preambles.js): `bv_child_call_(<<"#<:>">>, …)` answers the call here (`bv_answer_own_op_`). `outer_self_send` swaps our `#<:>` in its args for our pid (`bv_swap_self_` walks `{bv_arg, …}`), as the file holds an instance.
+- **Not changed:** on erlang, `self` passed down to an actor the instance holds isn't swapped; that path wasn't probed. js swaps both ways. **Structure:** each runtime translates its own representation of `self`; no shared rule was decided in a codegen.
+- **Tests:** `__tests__/classes/self_held_in_its_class.test.js` (every target): held by a name, passed to the file's function, passed to a lambda of the class's own.
+
+### Probed
+
+| Case | js | erlang | rust |
+|---|---|---|---|
+| `@named`, `@passed`, main | error, error | error, error | 7, 7 |
+| `@named`, `@passed`, branch | 7, 7 | same | same |
+| `self` to a lambda in the class; `s` held twice, then passed | 7; 14 | same | same |
+| `self_held_in_its_class\|public_class`, 4 targets; js; erlang project | 388, 5139, 5139 passed, shuffled | | |
