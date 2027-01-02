@@ -1,5 +1,6 @@
 ---
 created: 2026-12-30
+branch: t/fix-rust-an-actor-cell-in-a-class-s-function-narrowed-to-its-class-doesn-t-build
 ---
 # Fix: rust: an `Actor` cell in a class's function, narrowed to its class, doesn't build
 
