@@ -1,5 +1,6 @@
 ---
 created: 2027-01-02
+after: fix-a-read-of-a-field-a-list-hasn-t-says-only-that-it-has-no-type
 ---
 # Fix: an error in an interpolation's part on a string's later line names the string's first line
 Follow-up of `fix-a-read-of-a-field-a-list-hasn-t-says-only-that-it-has-no-type` (review, 2027-01-02).
