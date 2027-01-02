@@ -1,5 +1,6 @@
 ---
 created: 2026-12-31
+branch: t/fix-a-cell-granted-to-another-file-s-function-fails-as-it-runs
 ---
 # Fix: a cell granted to another file's function fails as it runs
 
