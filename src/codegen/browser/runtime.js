@@ -555,6 +555,8 @@ export async function start(document, { extract, compile, compileOptions = {}, f
         // A reply's one value fills the slot: its value, by its lone tag, or the first of its list.
         if ('re' in elemMsg && elemSubs.has(eid)) {
           const target = elemSubs.get(eid);
+          // Ended, its element off the page: what was on its way says nothing.
+          if (target.ended) return;
           const val = _bv_re_of(eRe, elemMsg.ty)[0];
           if (target.range) {
             // A hole's reply fills its place: an element, a Text, or a List of them, by its tag.
@@ -1279,6 +1281,49 @@ export async function start(document, { extract, compile, compileOptions = {}, f
     return value;
   }
 
+  // An element's hole, `sub` (where its replies go, and `to`, what it reads), subscribed to from
+  // the element's address: a subscription the element keeps by its id.
+  function holeSub(elemSubs, addr, sub) {
+    const subId = `_sub_${++subCounter}`;
+    elemSubs.set(subId, sub);
+    Promise.resolve().then(() => route({ id: subId, op: '$sub', to: sub.to, fr: addr }));
+  }
+
+  // An element taken off the page ends its holes' subscriptions, each with an `$unsub`, so only
+  // what is on the page is told of changes; put back on, each is subscribed to again
+  // (notes/reactive-dom-lifecycle-2026-04-13.md). One observer of the document sees every way a
+  // node leaves it: a slot's nodes replaced, `remove!`, `replace_with!`, a parent taken off. A
+  // node moved in one go is on the page when it's seen, and is left as it is.
+  function eachHeld(node, f) {
+    if (node.nodeType !== 1) return;
+    for (const e of [node, ...node.querySelectorAll('*')]) {
+      const addr = nodeToAddr.get(e);
+      const subs = addr && elemSubsByAddr.get(addr);
+      if (subs?.size) f(addr, subs);
+    }
+  }
+  const endHoles = (addr, subs) => {
+    for (const [id, sub] of subs) if (!sub.ended) {
+      sub.ended = true;
+      route({ id, op: '$unsub', to: sub.to, fr: addr });
+    }
+  };
+  const reopenHoles = (addr, subs) => {
+    for (const [id, sub] of [...subs]) if (sub.ended) {
+      subs.delete(id);
+      delete sub.ended;
+      holeSub(subs, addr, sub);
+    }
+  };
+  if (typeof MutationObserver === 'function') {
+    new MutationObserver((records) => {
+      for (const r of records) {
+        for (const n of r.removedNodes) if (!n.isConnected) eachHeld(n, endHoles);
+        for (const n of r.addedNodes) if (n.isConnected) eachHeld(n, reopenHoles);
+      }
+    }).observe(document, { childList: true, subtree: true });
+  }
+
   // Walk the `new` payload and stamp HTML attributes on the element:
   //   - top-level keys (excluding `children`, `aria`, `data`) → bare attrs;
   //     closure-address values (`#<…>`) become reactive subscriptions instead
@@ -1297,9 +1342,7 @@ export async function start(document, { extract, compile, compileOptions = {}, f
         applyDomAttribute(el, k, parts.join(''));
         v.forEach((p, i) => {
           if (!isHole(p)) return;
-          const subId = `_sub_${++subCounter}`;
-          elemSubs.set(subId, { attrName: k, parts, at: i });
-          Promise.resolve().then(() => route({ id: subId, op: '$sub', to: unbracket(p), fr: addr }));
+          holeSub(elemSubs, addr, { attrName: k, parts, at: i, to: unbracket(p) });
         });
         continue;
       }
@@ -1315,9 +1358,7 @@ export async function start(document, { extract, compile, compileOptions = {}, f
             route({ id: `_evt_${++subCounter}`, op: [[buildEventValue(ev)], selector], to: unbracket(v), fr: addr, 'ty': 'HTML:Event' });
           });
         } else {
-          const subId = `_sub_${++subCounter}`;
-          elemSubs.set(subId, { attrName: k });
-          Promise.resolve().then(() => route({ id: subId, op: '$sub', to: unbracket(v), fr: addr }));
+          holeSub(elemSubs, addr, { attrName: k, to: unbracket(v) });
         }
       } else {
         applyDomAttribute(el, k, v);
@@ -1386,11 +1427,7 @@ export async function start(document, { extract, compile, compileOptions = {}, f
         }
         const textNode = document.createTextNode('');
         el.appendChild(textNode);
-        const subId = `_sub_${++subCounter}`;
-        elemSubs.set(subId, { range: { nodes: [textNode] } });
-        Promise.resolve().then(() => route({
-          id: subId, op: '$sub', to: inner, fr: addr,
-        }));
+        holeSub(elemSubs, addr, { range: { nodes: [textNode] }, to: inner });
         return;
       }
       el.appendChild(document.createTextNode(child));
