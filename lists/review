@@ -36,3 +36,4 @@ fix-erlang-a-class-s-function-destructuring-a-file-level-tuple-binding-doesn-t-b
 fix-a-grant-from-a-class-s-function-to-a-file-instance-s-entry-doesn-t-build
 fix-a-cell-granted-to-another-file-s-function-fails-as-it-runs
 fix-a-call-through-a-coerced-bind-is-checked-against-its-interface-only-as-a-statement-s-value
+fix-a-public-constant-whose-value-starts-with-a-group-is-read-as-a-function-s-params
