@@ -8,7 +8,7 @@
 import { parseTypeTree } from './parser.js';
 import { encodeType, typeScope } from './wire_types.js';
 import { intern } from './type_enc.js';
-import { fileScope, readDocument, documentClassTypes } from './service_doc.js';
+import { fileScope, readDocument, documentClassTypes, writtenDocumentBindings } from './service_doc.js';
 import { parseInterface, parseParamsDocument } from './parser_interface.js';
 import { declaredBind } from './ast.js';
 
@@ -138,7 +138,11 @@ export function encodeAstTypes(ast, remotes = null) {
     if ((node.type === 'Dependency' || node.type === 'Assign') && typeof node.interface === 'string') {
       // The interface as the compiler reads one, its types encoded too.
       node.interfaceDoc = parseInterface(node.interface.replace(/\}\s*\|[^}]*$/, '}'));
-      visit(node.interfaceDoc, sc);
+      // A document written for a dependency names its own types bare, and each is the one the
+      // dependency declares: its address through it (\`./model:Face\`), as a supplied document's is.
+      const doc = node.interfaceDoc;
+      const own = node.type === 'Dependency' && node.path ? writtenDocumentBindings(node.path, doc) : {};
+      visit(doc, Object.keys(own).length ? keyed(sc.binding(own), `${sc.key}#${node.name}`) : sc);
       // `{ … } | A | B`: what its `$as` converts it to.
       const asTypes = (node.interface.match(/\}\s*\|([^}]*)$/)?.[1] ?? '').split('|').map(t => t.trim()).filter(Boolean);
       if (asTypes.length) node.interfaceDoc.__asTypesEnc = asTypes.map(t => encode(t, sc));

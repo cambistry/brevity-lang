@@ -167,6 +167,14 @@ export function fileScope(ast, remoteDocs = {}, classTypes = null) {
   });
 }
 
+// A document written for the dependency at `path` (`use M = "./m" as { … }`, read by
+// parseInterface): each type it declares, named bare inside it, bound to its address through the
+// dependency (`./m:Face`), as a supplied document's is.
+export function writtenDocumentBindings(path, doc) {
+  const names = [...Object.keys(doc.__typeDecls || {}), ...Object.keys(doc.__types || {})];
+  return Object.fromEntries(names.map(n => [n, { address: `${quote(path)}:${quote(n)}`, isClass: !!doc.__types?.[n] }]));
+}
+
 // The classes a service document declares, by address from here (`path`, the
 // service's): each node with a `$new`, the service's own included (a constructor
 // document). An instance's type is its class's address.

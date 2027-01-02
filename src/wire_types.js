@@ -36,6 +36,9 @@ export function typeScope({ types = [], classes = [], services = {}, serviceClas
   return {
     // The same names, read inside the class `name`.
     within: (name) => typeScope({ types, classes, services, serviceClasses, bindings, within: [...within, name], tokensOf, classTypes }),
+    // The same names, with more bound: a document written for a dependency reads its own types
+    // by their addresses through it.
+    binding: (more) => typeScope({ types, classes, services, serviceClasses, bindings: { ...bindings, ...more }, within, tokensOf, classTypes }),
     // The address of the type `path` names. A class's is its instances' type.
     resolve(path) {
       const at = this.resolveAddress(path);
