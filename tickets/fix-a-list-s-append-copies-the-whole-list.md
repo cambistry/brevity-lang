@@ -29,3 +29,7 @@ Expect: an append to a `*List` no other value holds takes O(1), on every target,
 | erlang | unchanged (`++`) | unchanged |
 
 Every reply matched on both, and on every target.
+
+### Readying found
+
+The board's `print` test failed to build on rust (E0500). A passing read borrowed the cell's store while its other arg, an interpolation calling the actor's own function, needed `&mut self`. On rust, a passing read of a List or a Map now holds its other args in `let`s first, except a name, which borrows nothing. `list_in_place.test.js`'s `named!` covers it, and fails without the fix. Filed while probing: `fix-an-own-function-s-integer-reply-as-a-list-function-s-arg-fails-to-build-on-rust` (Exterminate), already on `main`.
