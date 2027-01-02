@@ -1,5 +1,6 @@
 ---
 created: 2026-12-30
+blocked: design
 ---
 # Fix: a value-head clause's reply in a function's tag is a bare union
 
