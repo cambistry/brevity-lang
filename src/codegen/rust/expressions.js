@@ -2260,6 +2260,8 @@ export function rustBindValue(bs, typeEnv, eCtx, indent) {
   if (isTupleTy(t) && v.type === 'Identifier') return { code: `${genRustExpr(v, typeEnv, eCtx)}.clone()`, held: true };
   if (isTupleTy(t) && own) return { code: genRustFnCallExpr(v, typeEnv), held: true };
   if (v.type === 'IfExpr') return { code: genRustIfExpr(v, typeEnv, eCtx, indent, rustType(t)) };
+  // A value \`catch\`: its block's values, each read as the bind's type.
+  if (v.type === 'CatchExpr' && !v.isVoid) return { code: genRustValueCatchExpr(v, typeEnv, t) };
   if (own) return { code: convertFromValue(rustOneOf(v, typeEnv), t) };
   let val = genRustExpr(v, typeEnv, eCtx);
   if ((t === 'Text' || t === 'Blob') && v.type === 'StringLiteral') val += t === 'Blob' ? '.bv_bytes()' : '.to_string()';

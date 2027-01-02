@@ -638,6 +638,13 @@ export function genWhileStatement(ctx, node, indent, counters = { ifIdx: 0 }) {
 function genWhileBody(ctx, body, inner, counters) {
   let code = '';
   for (const s of body) {
+    // A value \`catch\` bound: its block run into a local, then bound, as in a function's body.
+    if (s.type === 'Assign' && s.value?.type === 'CatchExpr' && !s.value.isVoid) {
+      const tmp = `_catch_r${ctx.catchLabelCounter}`;
+      code += genCatchValueIntoTemp(ctx, s.value, inner, counters, tmp) + `\n${inner}const ${jsIdent(s.name)} = ${tmp};`;
+      ctx.ssaScope?.set(s.name, jsIdent(s.name));
+      continue;
+    }
     const catchCode = tryGenCatchOrLabelStmt(ctx, s, inner, counters);
     if (catchCode !== null) { code += catchCode; continue; }
     if (s.type === 'StateAssign') {
