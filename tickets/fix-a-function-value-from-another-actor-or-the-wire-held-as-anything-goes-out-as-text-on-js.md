@@ -21,3 +21,28 @@ idA = (a Anything) -> a
 Its own `%f` tag on every target.
 
 Tests: a runtime test of each on every target.
+
+## Done
+
+Commit 198fa145d on `t/fix-a-function-value-from-another-actor-or-the-wire-held-as-anything-goes-out-as-text-on-js`.
+
+- **Cause:** two paths.
+  - The front end held an arg given to `Anything` as a function value (`argHeld`, `kind: 'lambda'`) only when it was written there or a `&` of a name, never a call's reply of a function's type. rust then held it as a plain String, which is Text.
+  - js's `_bvDyn`, which reads a dynamic value in by its message tag, made an address value only for an actor's tag, so a `%f`-tagged one stayed a string.
+- **Fix:**
+  - src/slot_tags.js `heldAsOf`: any value whose type is a function is held as a function value of that type. This is the front end's rule, taken by every target.
+  - js preambles `_bvDyn`: a string under a `%f` tag is a `BvAddr` carrying that tag, so `_bvTyOf` gives the tag back.
+- **Not this ticket:** `h = { 5 }`, its reply inferred, goes out as `["%f", { re: [] }]` on every target, the direct reply included. That's `fix-a-value-of-a-function-with-an-inferred-reply-is-typed-as-replying-nothing`, in Exterminate. The tests declare `h`'s reply.
+- **Tests:**
+  - `functions/function_value_as_anything.test.js`: another actor's, and one sent in, each with its own `%f` tag, on every target.
+  - `front/values/function_value_held.front.test.js`: a call's reply of a function's type, given to Anything, is held as a function value.
+
+### Probed
+
+| Case | js | erlang | rust |
+|---|---|---|---|
+| `fromA`, on main | escaped Text | `%f` | escaped Text |
+| `inbound` (`#<other:f>` under `%f`), on main | escaped Text | `%f` | `%f` |
+| both, on the branch | `%f`, each its own | same | same |
+| `A.give()` returned directly | `%f` | same | same |
+| tests: the new test on 4 targets; front; js; erlang; rust | 8; 6049; 5138; 5138; 5138 passed, shuffled | | |
