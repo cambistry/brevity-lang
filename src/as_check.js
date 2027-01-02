@@ -979,8 +979,9 @@ export function lowerAs(ast) {
     // `List.size(f())`: a built-in takes the reply as the value it is, read into its type. The
     // function an own one, a local or a value holding one (a param, a capture) alike.
     const oneValueOf = (a) => {
-      const t = ownCall(a) || fnValueCall(a) || instanceRead(a) ? oneTy(a) : undefined;
-      const desc = t !== undefined ? asDescriptor(t, typeDecls) : null;
+      // One replying Anything (\`run(() -> "x")\`, a \`Function\`'s call) is read into Anything.
+      const t = ownCall(a) || fnValueCall(a) || instanceRead(a) ? oneTy(a) ?? (a.ty === 'Anything' ? 'Anything' : undefined) : undefined;
+      const desc = t === 'Anything' ? 'Anything' : t !== undefined ? asDescriptor(t, typeDecls) : null;
       return desc !== null ? asExpr(a, t, desc) : a;
     };
     if (BUILT_IN_METHODS.has(node.type)) {

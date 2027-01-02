@@ -287,7 +287,9 @@ function handleTypedBind_ActorFnCall(s, typeEnv, fnDefs, I, lines, fns) {
             if (fpt) bindings.push(`let ${rustIdent(fp.name)}: ${rustType(fpt)} = ${fargExpr};`);
             else bindings.push(`let ${rustIdent(fp.name)} = ${fargExpr};`);
           }
-          const retCode = genExprResolvingFunctions(inlinedValue(func));
+          // Its value: a literal's text (a \`&str\`) is the String a Text is held as.
+          const value = inlinedValue(func);
+          const retCode = value?.type === 'StringLiteral' ? `${genExprResolvingFunctions(value)}.to_string()` : genExprResolvingFunctions(value);
           if (bindings.length > 0) return `{ ${bindings.join(' ')} ${retCode} }`;
           return retCode;
         }
