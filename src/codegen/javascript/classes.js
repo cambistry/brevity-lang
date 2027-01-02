@@ -1298,6 +1298,9 @@ ${fieldSection ? fieldSection + '\n' : ''}
       // (_receive), as an instance is once it's published. A lambda's (\`#<:one:@0>\`) or a local
       // function's (\`#<:h:g>\`) is answered at its address already, by its arm.
       _bv_message_map(m, (v, t) => {
+        // A cell of ours granted (\`#<:~a>\`, tagged \`*T\` or \`&T\`): its ops are answered at its
+        // address from then on, a write only where it went as \`*\` (notes/granted-entries-2026-12-01.md).
+        if (typeof t === 'string' && (t[0] === '*' || t[0] === '&') && typeof v === 'string' && /^#<:~[^:>\\[]+>$/.test(v) && this.#_cellOut.get(v.slice(3, -1)) !== '*') this.#_cellOut.set(v.slice(3, -1), t[0]);
         if (Array.isArray(t) && t[0] === '%f' && typeof v === 'string' && v.startsWith('#<:') && v.endsWith('>') && !v.slice(3, -1).split(':').pop().startsWith('@') && !${lambdaAtJs}.includes(v.slice(2, -1)) && _bv_cap_key(${armsJs}, v.slice(2, -1), this.#_caps, ${capSitesJs}) === null) this.#_fnOut.add(v.slice(3, -1));
         return v;
       });`}
@@ -1305,6 +1308,7 @@ ${fieldSection ? fieldSection + '\n' : ''}
     } };
   }
 ${actor.name ? '' : `  #_fnOut = new Set()
+  #_cellOut = new Map()
 `}
   constructor(binding) { this.#binding = this.#_withReplyFrom(binding);${mergedActor.requestFields ? ' this.#_reqFrom = binding.reqFrom ?? \':\';' : ''}${actor.name ? ' this.#_encl = binding.chain?.[0] ?? null;' : ''}${actor.name && ctx.readsOuter ? ' this.#outer = binding.outer ?? null; this.#chain = binding.chain ?? (binding.outer ? [binding.outer] : []); this.#_at = binding.at ?? null;' : ''}${ext?.base && !ext.remote ? ' this.#base = binding.base ?? null;' : ''}${ext && !ext.isBlock ? ' this.#_layerCtx = binding.layerCtx ?? null;' : ''} }
 
@@ -2195,6 +2199,14 @@ ${actor.name ? '' : `    // A call through a function value of ours that has lef
         && this.#_fnOut.has(message.to.slice(1)) && (Array.isArray(message.op) ? message.op[message.op.length - 1] : message.op) === message.to.split(':').pop()) {
       const { to: _fnAt, ...call } = message;
       message = { ...call, fr: '__inner', _replyTo: message._replyTo || message.fr };
+    }
+    // An op on a cell of ours that was granted (#_cellOut), at its address: answered as our own, a
+    // write only where the grant was \`*\`.
+    if ('op' in message && typeof message.to === 'string' && typeof message.fr === 'string' && !message.fr.startsWith('__')
+        && this.#_cellOut.has(message.to.slice(1)) && /^:~[^:]+$/.test(message.to)) {
+      const _cop = Array.isArray(message.op) ? message.op[message.op.length - 1] : typeof message.op === 'object' && message.op !== null ? Object.keys(message.op)[0] : message.op;
+      const _reads = _cop === '$get' || _cop === '$sub' || _cop === '$sub.' || _cop === '$unsub';
+      if (_reads || (this.#_cellOut.get(message.to.slice(1)) === '*' && (_cop === '$set' || _cop === '$set.'))) message = { ...message, fr: '__inner', _replyTo: message._replyTo || message.fr };
     }
 `}    // A one-slot tuple in brackets, in an op's args or its tags, is malformed wherever it's going:
     // refused before it's routed, as #dispatch refuses one to us.

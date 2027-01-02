@@ -3611,12 +3611,26 @@ bv_fn_note_msg_(M) ->
 bv_fn_note_({bv_dyn, V, _}, T) -> bv_fn_note_(V, T);
 bv_fn_note_(<<"#<:", R/binary>>, [<<"%f">> | _]) when byte_size(R) > 1 ->
     put({bv_fn_out_, binary:part(R, 0, byte_size(R) - 1)}, true);
+%% A cell of ours granted (\`#<:~a>\`, tagged \`*T\` or \`&T\`): its ops are answered at its address
+%% from then on, a write only where it went as \`*\` (bv_fn_admit_).
+bv_fn_note_(<<"#<:~", R/binary>>, <<G_, _/binary>>) when (G_ =:= $* orelse G_ =:= $&), byte_size(R) > 1 ->
+    Name_ = binary:part(R, 0, byte_size(R) - 1),
+    case binary:match(Name_, [<<":">>, <<"[">>]) =:= nomatch andalso get({bv_cell_out_, Name_}) =/= $* of
+        true -> put({bv_cell_out_, Name_}, G_);
+        false -> ok
+    end;
 bv_fn_note_([<<"%", _/binary>> | _], _) -> ok;
 bv_fn_note_(V, T) when is_list(V), is_list(T), length(V) =:= length(T) -> lists:foreach(fun({X, Y}) -> bv_fn_note_(X, Y) end, lists:zip(V, T));
 bv_fn_note_(V, T) when is_map(V), is_map(T) -> maps:foreach(fun(K, Y) -> case maps:find(K, V) of {ok, X} -> bv_fn_note_(X, Y); error -> ok end end, T);
 bv_fn_note_(_, _) -> ok.
 %% A call at the address of a function of ours whose value has left us: made as one of ours,
 %% its reply going where the call came from.
+bv_fn_admit_(<<":~", Cell_/binary>>, {Op, _}, From) when is_binary(Op), (Op =:= <<"$get">> orelse Op =:= <<"$sub">> orelse Op =:= <<"$sub.">> orelse Op =:= <<"$unsub">> orelse Op =:= <<"$set">> orelse Op =:= <<"$set.">>) ->
+    case get({bv_cell_out_, Cell_}) of
+        $* -> <<"__bv_internal">>;
+        $& when Op =/= <<"$set">>, Op =/= <<"$set.">> -> <<"__bv_internal">>;
+        _ -> From
+    end;
 bv_fn_admit_(<<":", At/binary>>, Op, From) when is_binary(Op) ->
     case get({bv_fn_out_, At}) =:= true andalso lists:last(binary:split(At, <<":">>, [global])) =:= Op of
         true -> <<"__bv_internal">>;

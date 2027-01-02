@@ -3003,6 +3003,11 @@ fn bv_fn_note(v: &Value, t: &Value, out: &mut std::collections::HashSet<String>)
     let own = |a: &str| a.strip_prefix("#<:").and_then(|r| r.strip_suffix('>')).filter(|r| !r.is_empty()).map(String::from);
     match (v, t) {
         (Value::Fn(a, _), _) => { if let Some(r) = own(a) { out.insert(r); } }
+        // A cell of ours granted (\`#<:~a>\`, tagged \`*T\` or \`&T\`): its ops are answered at its
+        // address from then on, a write only where it went as \`*\` (bv_fn_admit), kept as \`*~a\` or \`&~a\`.
+        (Value::String(a), Value::String(g)) if g.starts_with('*') || g.starts_with('&') => {
+            if let Some(r) = own(a).filter(|r| r.starts_with('~') && !r.contains(':') && !r.contains('[')) { out.insert(format!("{}{}", &g[..1], r)); }
+        }
         (Value::String(a), Value::Array(ts)) if ts.first().and_then(|x| x.as_str()) == Some("%f") => { if let Some(r) = own(a) { out.insert(r); } }
         (_, Value::Array(ts)) if ts.first().and_then(|x| x.as_str()).is_some_and(|x| x.starts_with('%')) => {}
         (Value::Array(vs), Value::Array(ts)) if vs.len() == ts.len() => { for (x, y) in vs.iter().zip(ts.iter()) { bv_fn_note(x, y, out); } }
@@ -3012,6 +3017,12 @@ fn bv_fn_note(v: &Value, t: &Value, out: &mut std::collections::HashSet<String>)
 }
 #[allow(dead_code)]
 fn bv_fn_admit(out: &std::collections::HashSet<String>, to: Option<&str>, op: &str) -> bool {
+    // A cell op names its cell after it (\`$get ~a\`).
+    let cop = op.split(' ').next().unwrap_or(op);
+    let reads = matches!(cop, "$get" | "$sub" | "$sub." | "$unsub");
+    if let Some(cell) = to.and_then(|t| t.strip_prefix(':')).filter(|c| c.starts_with('~') && !c.contains(':')) {
+        if reads || matches!(cop, "$set" | "$set.") { return out.contains(&format!("*{}", cell)) || (reads && out.contains(&format!("&{}", cell))); }
+    }
     to.and_then(|t| t.strip_prefix(':')).is_some_and(|at| out.contains(at) && at.rsplit(':').next() == Some(op))
 }
 
