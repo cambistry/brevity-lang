@@ -1,6 +1,6 @@
 ---
 created: 2027-01-01
-branch: t/fix-a-list-cell-refuses-a-set-over-the-wire
+blocked: design
 ---
 # Fix: a List cell answers a `$set` over the wire `unhandled`
 
