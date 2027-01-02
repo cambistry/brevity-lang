@@ -1,5 +1,4 @@
 a-direct-call-passes-values-as-the-program-holds-them
-the-front-end-gives-each-value-its-wire-head
 the-tests-and-fixtures-write-heads-not-ty
 js-writes-and-reads-a-value-s-head
 erlang-writes-and-reads-a-value-s-head
