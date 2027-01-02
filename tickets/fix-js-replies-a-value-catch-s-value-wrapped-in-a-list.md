@@ -1,5 +1,6 @@
 ---
 created: 2026-12-29
+branch: t/fix-js-replies-a-value-catch-s-value-wrapped-in-a-list
 ---
 # Fix: js replies a value catch's value wrapped in a list
 
