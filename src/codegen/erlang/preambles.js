@@ -1882,6 +1882,9 @@ bv_wire_own_tys_(Re, Ty) ->
 %% A child's "me" (#<:>) as one slot of several: its parent swaps in what it knows
 %% the child as, at any depth. The matching ty slot holds :*, "my class".
 bv_swap_self_(<<"#<:>">>, With) -> With;
+%% An op's args (bv_arg_in_): their values.
+bv_swap_self_({bv_arg, P, T}, With) -> {bv_arg, bv_swap_self_(P, With), T};
+bv_swap_self_({bv_varg, P, T}, With) -> {bv_varg, bv_swap_self_(P, With), T};
 bv_swap_self_(L, With) when is_list(L) -> [bv_swap_self_(X, With) || X <- L];
 bv_swap_self_(M, With) when is_map(M) -> maps:map(fun(_, X) -> bv_swap_self_(X, With) end, M);
 bv_swap_self_(V, _) -> V.
@@ -2524,6 +2527,11 @@ bv_inst_call_(_, _, _) -> null.
 %% A call on an instance we hold. One made answering a subscription is a $sub to it, kept
 %% and ended as bv_sub_read_'s are: each later value it publishes evaluates the
 %% subscription again. Any other call is a call.
+%% Our own \`#<:>\` (\`s = self; s.get()\`): answered here, as a call from inside us.
+bv_child_call_(<<"#<:>">>, Op, Payload) ->
+    Ref_ = make_ref(),
+    bv_answer_own_op_(self(), bv_my_class_(), Op, Payload, Ref_),
+    receive {bv_reply, Ref_, Re_} -> Re_; {bv_error, Ref_, _} -> error(bv_call_failed) end;
 bv_child_call_(Pid, Op, Payload) ->
     Id_ = integer_to_binary(bv_next_seq_()),
     case bv_child_sub_(Pid, Op, Payload, Id_) of
@@ -2664,7 +2672,8 @@ outer_self_send(Level, Op, Payload, Silent) ->
     Ref_ = make_ref(),
     case Owner_ of
         Self_ when Self_ =:= self() -> bv_answer_outer_op_(self(), Class_, Op, Payload, Ref_);
-        _ -> Owner_ ! {bv_outer_op, self(), Class_, Op, Payload, Ref_}
+        %% Our \`#<:>\` in its args (\`peek(self)\`) is us, as the actor up there holds us: our pid.
+        _ -> Owner_ ! {bv_outer_op, self(), Class_, Op, bv_swap_self_(Payload, self()), Ref_}
     end,
     case Silent of
         true -> bv_object_pack([]);

@@ -1666,14 +1666,34 @@ ${actor.spawnable ? `
   // \`scope\`: the calling scope, which the child's \`(:fr)\` reads.
   // \`named\`: whether the args' last value is the named ones; the message carries their tags.
   // \`tags\`: the args' tags, where their values don't say them (\`$as\`'s type).
+  // An op's args as they go to another actor in process: our \`#<:>\` (\`self\` held or passed)
+  // is us, as the actor holding us holds us.
+  #_selfOut(op) {
+    if (!Array.isArray(op) || op.length < 2 || !Array.isArray(op[0])) return op;
+    // Only what holds one is copied, a List's tags (\`_ty\`) kept.
+    const holds = (v) => v === '#<:>' || (Array.isArray(v) ? v.some(holds) : !!v && Object.getPrototypeOf(v) === Object.prototype && Object.values(v).some(holds));
+    const out = (v) => {
+      if (v === '#<:>') return this;
+      if (!holds(v)) return v;
+      if (!Array.isArray(v)) return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, out(x)]));
+      const m = v.map(out);
+      if (v._ty !== undefined) Object.defineProperty(m, '_ty', { value: v._ty });
+      return m;
+    };
+    return holds(op[0]) ? [out(op[0]), ...op.slice(1)] : op;
+  }
+
   async #childSend(child, op, scope, named = false, tags = undefined) {
     // An actor held by its address is sent to there.
     if (_bv_is_addr(child)) child = child.address;
+    // Our own \`#<:>\` (\`s = self; s.get()\`) is us.
+    if (child === '#<:>') child = this;
     // A self-return from a remote yields an address, not a handle: \`to\` is
     // the address itself (#out drops the brackets that mark it as a value).
     const ty = tags ?? (Array.isArray(op) && op.length > 1 && Array.isArray(op[0]) ? [BvObject.argsTy(op[0], named)] : undefined);
     // To an address it holds, its args go tagged, as any send's do.
     if (typeof child === 'string') return this.#send(op, child, ty);
+    op = this.#_selfOut(op);
     const id = _bvLocalId();
     return new Promise((resolve, reject) => {
       // A child's self-return arrives untranslated. We're its parent, so the
@@ -1699,8 +1719,9 @@ ${actor.spawnable ? `
   #childFire(child, op, scope, named = false) {
     if (_bv_is_addr(child)) child = child.address;
     const ty = Array.isArray(op) && op.length > 1 && Array.isArray(op[0]) ? [BvObject.argsTy(op[0], named)] : undefined;
-    if (typeof child === 'string') { this.#fire(op, child.startsWith('#<') && child.endsWith('>') ? child.slice(2, -1) : child, ty); return; }
-    const call = _bv_call_op(op, ty);
+    if (typeof child === 'string' && child !== '#<:>') { this.#fire(op, child.startsWith('#<') && child.endsWith('>') ? child.slice(2, -1) : child, ty); return; }
+    if (child === '#<:>') child = this;
+    const call = _bv_call_op(this.#_selfOut(op), ty);
     child._receive({ id: _bvLocalId(), op: call.op, ...(call.ty !== undefined && { ty: call.ty }), fr: '__parent', _route: () => {}, ...(scope !== undefined && { _scope: scope }) });
   }
 
