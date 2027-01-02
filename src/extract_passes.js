@@ -224,16 +224,23 @@ function liveReads(actor) {
 }
 
 // The first name of `names` an expression reads, outside a function of its own.
+// The first of \`names\` an expression reads, a lambda in it included, less the names the lambda
+// binds itself.
 function firstNameIn(expr, names) {
   let found = null;
-  const walk = (node) => {
+  const walk = (node, outer) => {
     if (found || !node || typeof node !== 'object') return;
-    if (Array.isArray(node)) { node.forEach(walk); return; }
-    if (node.type === 'Function') return;
-    if ((node.type === 'Identifier' || node.type === 'RefRead') && names.has(node.name)) { found = node.name; return; }
-    for (const k of Object.keys(node)) if (k !== 'type') walk(node[k]);
+    if (Array.isArray(node)) { node.forEach(n => walk(n, outer)); return; }
+    if (node.type === 'Function') {
+      const own = boundIn(node);
+      const inner = new Set([...outer].filter(n => !own.has(n)));
+      for (const k of Object.keys(node)) if (k !== 'type') walk(node[k], inner);
+      return;
+    }
+    if ((node.type === 'Identifier' || node.type === 'RefRead') && outer.has(node.name)) { found = node.name; return; }
+    for (const k of Object.keys(node)) if (k !== 'type') walk(node[k], outer);
   };
-  walk(expr);
+  walk(expr, names);
   return found;
 }
 
@@ -422,6 +429,9 @@ export function synthesizeTemplateClosures(ast) {
             else if (c.expr.type === 'Identifier' && pureThunks.has(c.expr.name)) node.children[i] = pureThunks.get(c.expr.name);
             else if (!hasRefRead(c.expr)) node.children[i] = { type: 'value', expr: c.expr };
             else {
+              // Followed live, it's a hole, and reads only its actor's state.
+              const local = firstNameIn(c.expr, locals);
+              if (local) throw new Error(`A node slot that reads a cell is followed live, and it reads '${local}', a name local to where it's written: a live slot reads only its actor's state`);
               const name = '@' + counter++;
               synthesized.push({
                 type: 'FunctionDecl',
@@ -450,6 +460,10 @@ export function synthesizeTemplateClosures(ast) {
           if (c && c.type === 'interp') {
             if (c.expr.type === 'closure_ref') { node.children[i] = c.expr; continue; }
             if (closureNamed(c.expr)) { node.children[i] = { type: 'closure_ref', name: c.expr.name }; continue; }
+            // A hole reads only its actor's state (notes/live-text-parts-2026-12-06.md): a name of
+            // where it's written, a param or a local, is read once, by a '#{ }' outside it.
+            const local = firstNameIn(c.expr, locals);
+            if (local) throw new Error(`A '{{ }}' hole reads '${local}', a name local to where it's written: a hole reads only its actor's state, and '#{ ${local} }' reads it once`);
             if (hasRefRead(c.expr)) {
               const name = '@' + counter++;
               synthesized.push({
