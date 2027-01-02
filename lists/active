@@ -10,3 +10,4 @@ the-page-takes-its-elements-and-live-texts
 a-send-is-checked-against-its-shape
 the-type-forms-take-the-equals-prefix
 fix-erlang-a-class-s-function-destructuring-a-file-level-tuple-binding-doesn-t-build
+fix-a-grant-from-a-class-s-function-to-a-file-instance-s-entry-doesn-t-build
