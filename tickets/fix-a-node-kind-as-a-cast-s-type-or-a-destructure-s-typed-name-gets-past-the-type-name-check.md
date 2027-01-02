@@ -1,5 +1,6 @@
 ---
 created: 2027-01-02
+after: fix-value-is-read-as-a-type
 ---
 # Fix: a node kind as a cast's type or a destructure's typed name gets past the type-name check
 Follow-up of `fix-value-is-read-as-a-type` (review, 2027-01-02).
