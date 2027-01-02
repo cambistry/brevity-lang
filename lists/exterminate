@@ -14,7 +14,6 @@ fix-erlang-a-cell-param-written-by-a-function-in-its-function-in-a-class-s-handl
 fix-a-ref-param-of-a-list-is-documented-without-its-ref
 fix-a-function-value-a-nested-class-hands-out-to-its-enclosing-class-can-t-be-called
 fix-a-line-delimited-list-or-tuple-takes-an-entry-not-alone-on-its-line
-fix-an-overload-s-class-clause-doesn-t-take-an-instance-of-a-subclass
 fix-self-in-an-inherited-function-is-typed-by-the-base-class
 fix-erlang-a-call-on-a-self-carried-out-of-a-lambda-fails
 fix-a-call-on-self-held-by-a-name-or-passed-as-an-arg-in-its-own-class-fails
