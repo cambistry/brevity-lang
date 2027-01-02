@@ -1114,8 +1114,13 @@ function _matchTypes(types, named, positional, requiredPos, rest = false) {
       return entriesOf(actual[2], expected[2]);
     }
     if (Array.isArray(expected) && !tagged(expected)) return entriesOf(actual, expected);
-    // A function is tagged with its signature (\`['%f', sig]\`): the same one, or any for \`Function\`.
-    if (Array.isArray(actual) && actual[0] === '%f') return expected === 'Function' || JSON.stringify(actual) === JSON.stringify(expected);
+    // A function is tagged with its signatures (\`['%f', sig…]\`): the same ones, or any for \`Function\`.
+    // One that writes nothing fills a slot of one that may: each signature else the same.
+    if (Array.isArray(actual) && actual[0] === '%f') {
+      const sigFits = (a, e) => (a?.writes === e?.writes || (a?.writes === false && e?.writes === true)) && JSON.stringify({ ...a, writes: null }) === JSON.stringify({ ...e, writes: null });
+      return expected === 'Function' || JSON.stringify(actual) === JSON.stringify(expected)
+        || (Array.isArray(expected) && expected[0] === '%f' && actual.length === expected.length && actual.every((s, i) => i === 0 || sigFits(s, expected[i])));
+    }
     const key = _bv_type_name(actual);
     // \`*\` expects an actor, any actor: one no \`new\` built (\`*\`), or one tagged
     // with its maker's address (\`:C\`, \`./svc:C\`), which isn't a type's.

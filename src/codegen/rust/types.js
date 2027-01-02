@@ -41,9 +41,18 @@ const TAG_MATCHES_FN = `fn tag_matches(tag: &Value, expected: &str) -> bool {
     if expected.contains('|') && !expected.starts_with('[') && !tag.is_string() { return expected.split('|').any(|m| tag_matches(tag, m.trim())); }
     // A \`&Text\` param takes live text's parts: a List, each a Text or a hole.
     if expected == "&Text" && bv_is_list_tag(tag) && bv_list_el(tag).is_none() { return bv_list_tags(tag).iter().all(|x| x == "Text" || x == "&Text"); }
-    // A function is tagged with its signature (["%f", sig]): the same one, or any for Function.
+    // A function is tagged with its signatures (["%f", sig…]): the same ones, or any for Function.
+    // One that writes nothing fills a slot of one that may: each signature else the same.
     if tag.get(0).and_then(|h| h.as_str()) == Some("%f") {
-        return expected == "Function" || bv_from_str(expected).map(|e| &e == tag).unwrap_or(false);
+        let sig_fits = |a: &Value, e: &Value| a == e || (a.get("writes") == Some(&Value::Bool(false)) && e.get("writes") == Some(&Value::Bool(true)) && {
+            let mut w = a.clone();
+            if let Some(o) = w.as_object_mut() { o.insert("writes".to_string(), Value::Bool(true)); }
+            &w == e
+        });
+        return expected == "Function" || bv_from_str(expected).map(|e| match (tag.as_array(), e.as_array()) {
+            (Some(ts), Some(es)) if es.first().and_then(|h| h.as_str()) == Some("%f") && ts.len() == es.len() => ts.iter().zip(es).skip(1).all(|(a, e)| sig_fits(a, e)),
+            _ => false,
+        }).unwrap_or(false);
     }
     // A tagged form or a shape, as its JSON text (notes/wire-tagged-forms-2026-11-24.md).
     if expected.starts_with('[') {

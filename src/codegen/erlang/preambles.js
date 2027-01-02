@@ -3754,9 +3754,18 @@ bv_entry_of_(A, E) when is_map(E) ->
         lists:all(fun({K, V}) -> case maps:find(K, A) of {ok, X} -> type_member_of(X, V); error -> false end end, maps:to_list(E));
 bv_entry_of_(A, E) -> type_member_of(A, E).
 
-%% A function is tagged with its signature ([<<"%f">>, Sig]): the same one, or any for Function.
-bv_fn_tag_fits_([<<"%f">> | _] = Actual, Expected) -> Actual =:= Expected orelse Expected =:= <<"Function">>;
+%% A function is tagged with its signatures ([<<"%f">>, Sig...]): the same ones, or any for Function.
+%% One that writes nothing fills a slot of one that may: each signature else the same.
+bv_fn_tag_fits_([<<"%f">> | As] = Actual, Expected) ->
+    Actual =:= Expected orelse Expected =:= <<"Function">> orelse
+        case Expected of
+            [<<"%f">> | Es] when length(Es) =:= length(As) -> lists:all(fun({A, E}) -> bv_fn_sig_fits_(A, E) end, lists:zip(As, Es));
+            _ -> false
+        end;
 bv_fn_tag_fits_(_, _) -> false.
+bv_fn_sig_fits_(A, E) when is_map(A), is_map(E) ->
+    A =:= E orelse (maps:get(<<"writes">>, A, undefined) =:= false andalso maps:get(<<"writes">>, E, undefined) =:= true andalso A#{<<"writes">> => true} =:= E);
+bv_fn_sig_fits_(_, _) -> false.
 
 match_types(Message, Pairs) ->
     case maps:find(<<"ty">>, Message) of

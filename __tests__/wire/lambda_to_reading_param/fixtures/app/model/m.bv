@@ -16,3 +16,8 @@ c *Integer = 0
   return S.w!(&g!)
 }
 @c = () -> c
+@fileWriting! = () : Integer -> S.w!(() -> { return 4 })
+@localReading! = () : Integer -> {
+  g = () -> 9
+  return S.w!(&g)
+}
