@@ -100,6 +100,25 @@ describe('several values bound to a bind of one — compile errors', () => {
   });
 });
 
+// One named value is a tuple, not one value (decision 7): given to a built-in, as a bind refuses it.
+describe("a call replying one named value, as a built-in's arg — compile errors", () => {
+  it("an own function's, given to size", () => {
+    expect(() => compileTree(`
+      topN = (x Text) : (k: Text) -> { return k: Text.before(x, ":") }
+      @namedTop = (l Text) -> Text.size(topN(l))
+    `)).toThrow("'topN()' replies k: Text, and this takes one value (line 3)");
+  });
+
+  it("a local's, given to size", () => {
+    expect(() => compileTree(`
+      @named = (l Text) -> {
+        keyOf = (x Text) : (k: Text) -> { return k: Text.before(x, ":") }
+        return Text.size(keyOf(l))
+      }
+    `)).toThrow("'keyOf()' replies k: Text, and this takes one value (line 4)");
+  });
+});
+
 describe('a call that may reply none, where one value is wanted — compile errors', () => {
   const f = 'f = (c Boolean) -> { if (c) { return 5 } }';
 

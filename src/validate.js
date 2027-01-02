@@ -2753,6 +2753,7 @@ function checkTypedValues(ast) {
     if ((n.type === 'SetStatement' || n.type === 'ActorFieldSet') && !n.updateOp) oneValue(n.value);
     if (n.type === 'BinaryExpr') { oneValue(n.left); oneValue(n.right); }
     if (BUILT_IN_CALLS.has(n.type)) (n.args || []).forEach(oneValue);
+    if (n.type === 'SizeExpr') oneValue(n.arg);
     // An \`over\`'s or a \`reduce\`'s List, and a \`reduce\`'s start.
     if (n.type === 'OverExpr' || n.type === 'ReduceExpr') { oneValue(n.collection); oneValue(n.initial); }
     // A call claimed one value's type in place (\`f(c) as Integer\`) is still one value or none.
