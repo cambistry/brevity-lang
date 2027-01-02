@@ -1,5 +1,6 @@
 ---
 created: 2026-12-31
+branch: t/fix-a-comparison-of-an-integer-and-a-text-compiles
 ---
 # Fix: a comparison of an Integer and a Text compiles
 
