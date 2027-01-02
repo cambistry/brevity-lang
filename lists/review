@@ -26,3 +26,4 @@ fix-a-hole-in-an-over-lambda-gives-names-both-a-hole-and-a-function
 fix-a-hole-reading-a-param-says-the-param-is-not-defined
 fix-a-field-of-a-written-document-s-term-on-an-untyped-bind-has-no-type
 fix-a-comparison-of-an-integer-and-a-text-compiles
+fix-a-removed-element-s-holes-keep-their-subscriptions
