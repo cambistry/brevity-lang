@@ -983,6 +983,15 @@ describe('effect arrows in signatures', () => {
       { remotes: [{ path: 'Logger', service: { public: { log: [{ args: ['Text'], writes: true }] } } }] });
     expect(output).toBeTruthy();
   });
+
+  it('a foreign silent function destructured from its use needs no dot in its name', () => {
+    const { output } = compileSource(`
+      use :log = "Logger"
+      @go. = { log("x")... }
+    `,
+      { remotes: [{ path: 'Logger', service: { public: { log: [{ args: ['Text'], writes: true }] } } }] });
+    expect(output).toBeTruthy();
+  });
 });
 
 describe('effect enforcement', () => {

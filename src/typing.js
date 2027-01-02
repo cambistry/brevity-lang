@@ -997,7 +997,12 @@ class Typer {
     if (!d && b?.name === CLASS_SELF) { named(); return CLASS_SELF; }
     // A builtin type's name, called (`Text("a")`, `Integer(7)`): a value of it.
     if (!d && BUILTIN_TYPE_NAMES.has(callee?.name)) { named(); return callee.name; }
-    if (d && this.members.has(d)) { this.args(e.args, [], ctx); return collapse(docReply(this.members.get(d))); }
+    if (d && this.members.has(d)) {
+      this.args(e.args, [], ctx);
+      // One that never replies (`log (Text) => .`) is a silent call, as a dotted call of it is.
+      if (this.members.get(d)?.every?.(sig => sig.noReply)) set(e, 'silentCall', true);
+      return collapse(docReply(this.members.get(d)));
+    }
     if (d && this.memberClasses.has(d)) { named(); return this.memberClasses.get(d); }
     if (d?.type === 'Dependency') { this.args(e.args, [], ctx); return d.path ?? 'Actor'; }
     if (d?.type === 'TypeDecl') { named(); return `:${d.name}`; }

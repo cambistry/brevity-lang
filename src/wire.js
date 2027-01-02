@@ -290,6 +290,20 @@ export function receiverDoc(call, remotesParsed = {}) {
   return walkServices(remotesParsed[root.name], members).doc;
 }
 
+// Each member a dependency destructures (`use :fi = "./svc"`), by its local name: its document's
+// signatures, where the document is known.
+export function destructuredMembers(ast, remotesParsed) {
+  const out = new Map();
+  for (const d of ast.dependencies || []) {
+    for (const x of d.destructures || []) {
+      if (x.isClass || x.discard) continue;
+      const local = x.local ?? x.name;
+      if (local) out.set(local, remotesParsed?.[d.name]?.[x.remote ?? x.name]);
+    }
+  }
+  return out;
+}
+
 // How a call's receiver reads in source: `Svc.s` for `Svc.s.get()`.
 export function receiverLabel(call) {
   if (call?.to?.label) return call.to.label;

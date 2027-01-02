@@ -607,6 +607,20 @@ describe('effect enforcement', () => {
     `, { remotes: [{ path: 'Svc', service: { public: { sort: [{ args: ['Integer'], re: [':*'], writes: true }] } } }] })).toThrow(/'@go' writes/);
   });
 
+  it('a foreign writer destructured from its use counts, by its arrow, as when called dotted', () => {
+    expect(() => compileTree(`
+      use :sort = "Svc"
+      @go = (n Integer) -> sort(n)
+    `, { remotes: [{ path: 'Svc', service: { public: { sort: [{ args: ['Integer'], re: ['Integer'], writes: true }] } } }] })).toThrow(/'@go' writes \(sort\(…\)\)/);
+  });
+
+  it('a foreign reader destructured from its use is no write', () => {
+    expect(() => compileTree(`
+      use :get = "Svc"
+      @go! = (n Integer) -> get(n)
+    `, { remotes: [{ path: 'Svc', service: { public: { get: [{ args: ['Integer'], re: ['Integer'], writes: false }] } } }] })).toThrow(/'@go!' never writes/);
+  });
+
   it('a `->` param rejects a writing function', () => {
     expect(() => compileTree(`
            a *Integer = 0

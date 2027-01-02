@@ -25,6 +25,8 @@ const script = `
   count *Integer = 0
 
   @logged. = { Log.note("hi")... }
+  use :tell = "./tell" as { tell (Text) => . }
+  @told. = { tell("hi")... }
 
   term Note(text: Text)
   @each. = {
@@ -71,6 +73,13 @@ describe('use', () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'logged.', fr: 'c' } },
       { output: { id: '1', op: { 'note.': 'hi' }, ty: 'Text', to: './log', fr: ':logged.' } },
+    );
+  });
+
+  it('an op destructured from its use, silent by its document, launched', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'told.', fr: 'c' } },
+      { output: { id: '1', op: { tell: 'hi' }, ty: 'Text', to: './tell', fr: ':told.' } },
     );
   });
 

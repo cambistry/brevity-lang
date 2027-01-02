@@ -47,7 +47,7 @@ import { rejectUnusedValues, lineOf } from './unused_values.js';
 import { rejectPrependValues } from './prepends.js';
 import { refuseUntypedEmptyLists } from './empty_lists.js';
 import { checkEmptyBlocks } from './empty_blocks.js';
-import { lowerRemoteCalls, resolveLoweredCall, receiverDoc, receiverLabel, remoteMember } from './wire.js';
+import { lowerRemoteCalls, resolveLoweredCall, receiverDoc, receiverLabel, remoteMember, destructuredMembers } from './wire.js';
 
 
 // The name a subscription's target starts from: \`a\` in \`sub a\`, \`sub a.val\`, \`sub a[k]\`.
@@ -1748,6 +1748,9 @@ function validateProgram(ast, options = {}) {
   // A prepend is a write, never a value: refused where one stands, before anything types it.
   rejectPrependValues(ast);
   // ── Every value and binding typed (src/typing.js) ───────────────────────
+  // A launch's callee named as it's typed: its silent dot given back where the plain name is the
+  // silent one.
+  settleElidedDots(ast, remotesParsed);
   // An element's type first: its document's, what the calls that reply one take.
   markElementTypes(ast, remotesParsed);
   // A file binding of an actor, typed by it, as the typer reads it.
@@ -2293,7 +2296,6 @@ function validateProgram(ast, options = {}) {
   }
 
   checkPublishedParams(ast);
-  settleElidedDots(ast, remotesParsed);
   lowerBareMemberCalls(ast, remotesParsed);
   // Every remote call's address, worked out once for every target.
   lowerRemoteCalls(ast, remotesParsed);
@@ -3039,9 +3041,11 @@ function typeLambdaParams(ast) {
 // a foreign function its doc marks silent (`write (Text) => .`, called
 // `Log.write(m)...`), and a local or param holding a silent function value.
 function settleElidedDots(ast, remotesParsed) {
+  const members = destructuredMembers(ast, remotesParsed);
   const strip = (call) => {
     if (call.type === 'DotCallExpr') call.method = call.method.slice(0, -1);
-    else call.callee = { ...call.callee, name: call.callee.name.slice(0, -1) };
+    // In place: the callee keeps its binding.
+    else call.callee.name = call.callee.name.slice(0, -1);
     delete call.elidedDot;
   };
   for (const actor of ast.actors || []) {
@@ -3056,7 +3060,8 @@ function settleElidedDots(ast, remotesParsed) {
           if (doc && !doc[node.method] && doc[plain]) strip(node);
         } else if (node.type === 'FunctionCallExpr') {
           const name = node.callee.name;
-          if (!fnNames.has(name) && locals.has(name.slice(0, -1))) strip(node);
+          const plain = name.slice(0, -1);
+          if (!fnNames.has(name) && (locals.has(plain) || (!members.has(name) && members.get(plain)?.some?.(sig => sig.silent)))) strip(node);
         }
       }
       if (node.type === 'Function' || node.type === 'FunctionDecl') {
@@ -3084,6 +3089,7 @@ function settleElidedDots(ast, remotesParsed) {
 // to a silent name (`x.ping.()`) is fire-and-forget (`...`), and a
 // `...` call names a silent (or bang) member.
 function checkSilentCallForm(ast, remotesParsed = {}) {
+  const members = destructuredMembers(ast, remotesParsed);
   const calleeName = (call) => call.type === 'DotCallExpr' ? call.method
     : call.callee?.type === 'Identifier' ? call.callee.name : null;
   const shown = (call) => call.type === 'DotCallExpr'
@@ -3094,10 +3100,19 @@ function checkSilentCallForm(ast, remotesParsed = {}) {
     if (node.type === 'LaunchStatement' || ((node.type === 'ExprStatement' || node.type === 'ImplicitReturn') && node.ellipsis)) {
       const call = node.type === 'LaunchStatement' ? node.call : node.expr;
       const name = calleeName(call);
-      // A foreign function's name is literal, so its doc can say it's silent instead.
-      const docSilent = call.type === 'DotCallExpr' && receiverDoc(call, remotesParsed)?.[call.method]?.some?.(sig => sig.silent);
+      // A foreign function's name is literal, so its doc can say it's silent instead: a dependency's
+      // called dotted, or a member it destructures.
+      const docSigs = call.type === 'DotCallExpr' ? receiverDoc(call, remotesParsed)?.[call.method]
+        : call.type === 'FunctionCallExpr' ? members.get(name) : null;
+      const docSilent = !!docSigs?.some?.(sig => sig.silent);
       if (name && !call.silentField && !docSilent && !name.endsWith('.') && !name.endsWith('!')) {
         throw new Error(`'${shown(call)}' returns a value; '...' needs a silent '${name}.'`);
+      }
+      // A destructured member called with its dot elided (\`fi(n)...\`) that isn't silent: the
+      // plain name is the member, and it replies.
+      const plain = call.elidedDot && name?.endsWith('.') ? name.slice(0, -1) : null;
+      if (plain && call.type === 'FunctionCallExpr' && !members.has(name) && members.has(plain)) {
+        throw new Error(`'${plain}' returns a value; '...' needs a silent '${plain}.'`);
       }
       // A launched call doesn't wait for a reply, whatever made it silent.
       if (call.type === 'DotCallExpr') call.launched = true;
@@ -3111,6 +3126,10 @@ function checkSilentCallForm(ast, remotesParsed = {}) {
     // Nothing would answer a wait for it either.
     if (node.type === 'DotCallExpr' && !launched && receiverDoc(node, remotesParsed)?.[node.method]?.some?.(sig => sig.silent)) {
       throw new Error(`'${shown(node)}' is silent — call it '${shown(node).replace(/\.$/, '')}(…)...' (fire-and-forget)`);
+    }
+    // So can a member a dependency's use destructures (\`use :log = "./svc"\`).
+    if (node.type === 'FunctionCallExpr' && !launched && node.callee?.type === 'Identifier' && members.get(node.callee.name)?.some?.(sig => sig.silent)) {
+      throw new Error(`'${node.callee.name}' is silent — call it '${node.callee.name.replace(/\.$/, '')}(…)...' (fire-and-forget)`);
     }
     for (const v of Object.values(node)) if (v && typeof v === 'object') visit(v, false);
   };

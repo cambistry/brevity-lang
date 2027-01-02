@@ -5,7 +5,7 @@
 // whether it rests on a `~>`, are computed to a fixed point across the file first.
 // Design: notes/mutation-suffix-2026-10-31.md.
 
-import { receiverDoc, receiverLabel } from './wire.js';
+import { receiverDoc, receiverLabel, destructuredMembers } from './wire.js';
 import { fnArrow, fnReply, fnSignature, showReply, ownNames } from './type_enc.js';
 import { _addr_quote as quote } from './codegen/wire_tokens.js';
 import { resolveSuperclassChain } from './subclass.js';
@@ -99,6 +99,14 @@ export function checkEffects(ast, remotesParsed = {}) {
   const typeAt = (t) => typesAt.get(t);
   const classes = classesByName(ast);
   const dependencyNames = new Set((ast.dependencies || []).map(d => d.name));
+  // Each member a dependency destructures, its document's signatures; one its document leaves
+  // untracked (\`__untracked\`) has none, as a dotted call of it counts none.
+  const members = destructuredMembers(ast, remotesParsed);
+  for (const d of ast.dependencies || []) {
+    for (const x of d.destructures || []) {
+      if (remotesParsed[d.name]?.__untracked?.includes(x.remote ?? x.name)) members.delete(x.local ?? x.name);
+    }
+  }
   const claimedByActor = purportedFunctions(ast);
   const typeNameOf = typeNamer(ast);
   // The classes or dependencies a receiver of a type is of (src/receiver_classes.js).
@@ -326,6 +334,13 @@ export function checkEffects(ast, remotesParsed = {}) {
       const own = scope.ownCallsByReach ? ownFunction(name) : null;
       if (own) {
         if (reach.get(own)) scope.write(`${name}(…)`);
+        return;
+      }
+      // A member a dependency destructures: its document says, as a dotted call's does.
+      const sigs = members.get(name);
+      if (Array.isArray(sigs)) {
+        if (sigs.some(s => s.effect === 'purported')) scope.mightWrite();
+        if (sigs.some(s => s.effect === 'write')) scope.write(`${name}(…)`);
         return;
       }
       if (isSuffixed(name) && !untrackedNames.has(name.replace(/^@/, ''))) scope.write(/^__clauses\d+!$/.test(name) ? 'a clause of an overload in parens' : `${name}(…)`);

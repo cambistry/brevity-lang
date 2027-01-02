@@ -357,6 +357,8 @@ export function resolveNames(program) {
         // (validate.js, settleElidedDots).
         if (node.elidedDot && node.callee?.type === 'Identifier' && !scope.kind(node.callee.name)) {
           check(node.callee.name.slice(0, -1), scope, node.callee);
+          // Bound as the plain name, which it is once its dot is settled (validate.js).
+          point(node.callee, scope.binding(node.callee.name.slice(0, -1)));
           visit(node.args, scope);
           return;
         }
