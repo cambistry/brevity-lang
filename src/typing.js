@@ -26,7 +26,7 @@ import { returnsOnlySelf } from './chains.js';
 import { assignable } from './assignable.js';
 import { lineOf } from './unused_values.js';
 import {
-  intern, fnOf, isFn, fnSignature, fnSignatures, isShape, isNamedEntries, ownNames, ownPath, isInstance, isList, listElement,
+  intern, fnOf, isFn, fnSignature, fnSignatures, isShape, isNamedEntries, ownNames, ownPath, isInstance, isList, isMap, listElement,
   genericOf, members, replyUnionOf, isUnion, show, isRun, runType, hasRun, slotAt, slotOf,
   optionalOf,
 } from './type_enc.js';
@@ -1370,10 +1370,11 @@ class Typer {
       return ts.some(x => x === undefined) ? undefined : collapse(joinReplies(ts.map(x => intern([x]))));
     }
     const ty = this.fieldTy(t, e.property);
-    // A field of a scalar, refused where it's read, whatever holds it: a scalar has none. (A term's
-    // undeclared field is refused saying what the term has, src/validate.js.)
-    if (ty === undefined && members(t).every(m => FIELDLESS.has(m))) {
-      const shown = show(t);
+    // A field of a scalar, a List or a Map, or one a tuple hasn't, refused where it's read, whatever
+    // holds it: a scalar, a List and a Map have none. (A term's undeclared field is refused saying
+    // what the term has, src/validate.js.)
+    if (ty === undefined && members(t).every(m => FIELDLESS.has(m) || isList(m) || isMap(m) || isShape(m))) {
+      const shown = isShape(t) ? `tuple ${show(t)}` : show(t);
       const of = e.object.type === 'Identifier' || e.object.type === 'RefRead' ? e.object.name : '(…)';
       const line = lineOf(e);
       throw new Error(`'${of}.${e.property}': ${/^[AEIOU]/.test(shown) ? 'an' : 'a'} ${shown} has no field '${e.property}'${line !== undefined ? ` (line ${line})` : ''}`);

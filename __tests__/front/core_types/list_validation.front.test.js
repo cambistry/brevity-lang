@@ -81,6 +81,60 @@ describe('a field read on a value of a built-in type', () => {
   });
 });
 
+// A List, a Map and a tuple have no field of a name they haven't either, refused as a scalar's is,
+// wherever the read stands.
+describe('a field read on a List, a Map or a tuple', () => {
+  it('a List\'s, as a reply', () => {
+    expect(() => compileTree(`
+      @go = (l List[Integer]) -> {
+        return l.size
+      }
+    `)).toThrow("'l.size': a List[Integer] has no field 'size' (line 3)");
+  });
+
+  it('a List\'s, in an untyped bind', () => {
+    expect(() => compileTree(`
+      @go = (l List[Integer]) -> {
+        v = l.nope
+        return 1
+      }
+    `)).toThrow("'l.nope': a List[Integer] has no field 'nope' (line 3)");
+  });
+
+  it('a List\'s, as an arg', () => {
+    expect(() => compileTree(`
+      @go = (l List[Integer]) : Integer -> {
+        return List.size(l.nope)
+      }
+    `)).toThrow("'l.nope': a List[Integer] has no field 'nope' (line 3)");
+  });
+
+  it('a List\'s, in an interpolation, on its line', () => {
+    expect(() => compileTree(`
+      @go = (l List[Integer]) : Text -> {
+        return "n: #{l.nope}"
+      }
+    `)).toThrow("'l.nope': a List[Integer] has no field 'nope' (line 3)");
+  });
+
+  it('a Map\'s, as a reply', () => {
+    expect(() => compileTree(`
+      @go = (m Map[Text, Integer]) -> {
+        return m.nope
+      }
+    `)).toThrow("'m.nope': a Map[Text, Integer] has no field 'nope' (line 3)");
+  });
+
+  it('a tuple\'s it hasn\'t, a reply\'s', () => {
+    expect(() => compileTree(`
+      two = () -> (a: 1, b: "x")
+      @go = () -> {
+        return two().c
+      }
+    `)).toThrow("'(…).c': a tuple (a: Integer, b: Text) has no field 'c' (line 4)");
+  });
+});
+
 // A List's element is one value (notes/tuple-is-the-supertype-of-terms-2026-12-19.md): values
 // written together, or a function's several, aren't one; a term is.
 describe('a List of tuples', () => {

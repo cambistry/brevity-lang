@@ -354,11 +354,14 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       throw e;
     }
   };
+  // Whether the tokens read are on the file's lines: its own, or a part lexed apart given them
+  // (an interpolation's).
+  const linesKnown = () => tokens === fileTokens || tokens.fileLines === true;
   // A name's node keeps the line it was read on (`loc`), for the errors about it
   // (src/names.js). Passes that walk the tree skip `loc`.
   const located = (make) => (...args) => {
     const node = make(...args);
-    const line = tokens === fileTokens ? tokens[pos - 1]?.line : undefined;
+    const line = linesKnown() ? tokens[pos - 1]?.line : undefined;
     if (line !== undefined) node.loc = { line };
     return node;
   };
@@ -366,7 +369,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   // A type declaration's line, for the errors about it; not enumerable, so no doc or contract holds it.
   AST.typeDecl = (...args) => {
     const node = ASTNodes.typeDecl(...args);
-    const line = tokens === fileTokens ? tokens[pos - 1]?.line : undefined;
+    const line = linesKnown() ? tokens[pos - 1]?.line : undefined;
     if (line !== undefined) Object.defineProperty(node, 'loc', { value: { line }, configurable: true, enumerable: false, writable: true });
     return node;
   };
@@ -374,7 +377,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   // token of its name that starts a line.
   AST.refDecl = (name, ...rest) => {
     const node = ASTNodes.refDecl(name, ...rest);
-    if (tokens !== fileTokens) return node;
+    if (!linesKnown()) return node;
     const bare = String(name).replace(/^[@#]/, '');
     for (let i = pos - 1; i >= 0; i--) {
       const t = tokens[i];
@@ -574,7 +577,8 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   // sub-parse trick as parseDomChildren above.
   // A string with a `{{ }}` hole is live: the closure `{ "…" }` of the whole string, whose
   // `#{ }` parts are its snapshots (notes/live-text-holes-2026-12-05.md).
-  function buildInterpolatedString(rawParts) {
+  // \`line\`: the string's, so an error in a part names the file's line.
+  function buildInterpolatedString(rawParts, line) {
     if (rawParts.some(p => p.kind === 'live')) {
       const str = AST.interpolatedString(rawParts.map(p => p.kind === 'text' ? p
         : { kind: 'expr', expr: parseSource(p.source), ...(p.kind === 'expr' ? { snapshot: true } : {}) }));
@@ -585,6 +589,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       const savedTokens = tokens;
       const savedPos = pos;
       tokens = lexApart(p.source);
+      if (line !== undefined) { for (const t of tokens) if (t.line !== undefined) t.line += line - 1; tokens.fileLines = true; }
       pos = 0;
       try {
         // One value, with the \`as T\` it may carry (\`"#{b as Text}"\`), as an arg's.
@@ -603,7 +608,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   // Use anywhere a string-valued primary expression is accepted.
   function consumeStringExpr() {
     const tok = take();
-    if (tok.type === 'INTERP_STRING') return buildInterpolatedString(tok.parts);
+    if (tok.type === 'INTERP_STRING') return buildInterpolatedString(tok.parts, tok.line);
     return AST.stringLiteral(tok.value);
   }
 
@@ -3707,7 +3712,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       } else if (tok.type === 'STRING') {
         result = AST.stringLiteral(tok.value );
       } else if (tok.type === 'INTERP_STRING') {
-        result = buildInterpolatedString(tok.parts);
+        result = buildInterpolatedString(tok.parts, tok.line);
       } else if (tok.type === 'LBRACKET') {
         const elements = [];
         const listOpen = pos;
