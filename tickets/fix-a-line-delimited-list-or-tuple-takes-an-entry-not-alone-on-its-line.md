@@ -1,5 +1,6 @@
 ---
 created: 2026-12-30
+blocked: design
 ---
 # Fix: a line-delimited list or tuple takes an entry that isn't alone on its line
 
