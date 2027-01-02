@@ -49,3 +49,4 @@ fix-a-remote-actor-bound-again-at-file-level-fails-its-calls
 fix-a-builtin-s-arg-that-is-a-call-given-a-lambda-fails-as-it-runs-on-js-and-erlang
 fix-an-overload-s-class-clause-doesn-t-take-an-instance-of-a-subclass
 fix-erlang-a-call-on-a-self-carried-out-of-a-lambda-fails
+fix-a-call-on-self-held-by-a-name-or-passed-as-an-arg-in-its-own-class-fails
