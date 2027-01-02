@@ -1,5 +1,6 @@
 ---
 created: 2027-01-02
+branch: t/fix-rust-a-lambda-s-failed-check-reaches-its-caller-as-its-message-not-as-error
 ---
 # Fix: rust: a lambda's failed check reaches its caller as its message, not as `error`
 
