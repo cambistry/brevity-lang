@@ -3,3 +3,4 @@ the-lowered-tree-marks-each-direct-call
 own-function-calls-are-direct
 js-calls-a-lambda-directly
 the-type-forms-take-the-equals-prefix
+rust-calls-a-direct-call-directly
