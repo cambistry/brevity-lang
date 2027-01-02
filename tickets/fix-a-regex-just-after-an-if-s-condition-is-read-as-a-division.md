@@ -1,5 +1,6 @@
 ---
 created: 2026-12-30
+after: fix-a-pattern-that-may-be-a-text-or-a-regex-fails-as-it-runs
 branch: t/fix-a-regex-just-after-an-if-s-condition-is-read-as-a-division
 ---
 # Fix: a regex just after an `if`'s condition is read as a division
