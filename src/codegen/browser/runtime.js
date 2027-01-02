@@ -590,7 +590,12 @@ export async function start(document, { extract, compile, compileOptions = {}, f
           }));
           return;
         }
-        if (typeof eopName !== 'string' || !isPublicOp(eopName)) return;
+        // An op it has no answer for (an `$as`, a name it hasn't) is refused, as any actor's is: a
+        // caller waiting on it is told, never left waiting.
+        const unhandled = () => {
+          if (eid !== undefined && typeof eopName === 'string') Promise.resolve().then(() => route({ id: eid, ex: { [eopName]: 'unhandled' }, fr: addr, to: efrom }));
+        };
+        if (typeof eopName !== 'string' || !isPublicOp(eopName)) { unhandled(); return; }
         // Mutators end with `!`. They mutate the DOM and reply with `self`,
         // so the caller can chain. Dispatched before the accessor pyramid
         // so that mutator names don't collide with accessor names sharing
@@ -649,7 +654,7 @@ export async function start(document, { extract, compile, compileOptions = {}, f
         const type = tagOwn[accessorName]
           || ELEMENT_PROP_ACCESSORS[accessorName]
           || ELEMENT_ACCESSORS[accessorName];
-        if (!type) return;
+        if (!type) { unhandled(); return; }
         let value;
         if (type === 'aria') {
           value = hasAnyAriaAttribute(el) ? hostAddress(registerAriaSubRep(el)) : null;

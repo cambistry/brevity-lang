@@ -1939,6 +1939,21 @@ describe('HTML element runtime — service side', () => {
       await page.evaluate(() => new Promise(r => setTimeout(r, 0)));
       expect(inbox).toEqual([]); // no reply, no DOM write
     });
+
+    it('an op it has no answer for, an `$as` or a name it hasn\'t, is refused: unhandled', async () => {
+      const page = await loadPage(html);
+      const dom = await page.connectActor('HTML:div');
+      await dom.sendAsync({ id: 'n', op: '$new' });
+      const elementAddr = dom.posts[0].re;
+      const inbox = [];
+      await page.register('__t_el_unhandled', m => inbox.push(m));
+      await page.send({ id: 'a', op: { $as: 'Text | Element' }, ty: 'Type', to: elementAddr.slice(2, -1), fr: '__t_el_unhandled' });
+      await page.send({ id: 'b', op: 'no_such', to: elementAddr.slice(2, -1), fr: '__t_el_unhandled' });
+      expect(inbox).toEqual([
+        { id: 'a', ex: { $as: 'unhandled' }, fr: elementAddr.slice(2, -1), to: '__t_el_unhandled' },
+        { id: 'b', ex: { no_such: 'unhandled' }, fr: elementAddr.slice(2, -1), to: '__t_el_unhandled' },
+      ]);
+    });
   });
 
   describe('Selector queries', () => {

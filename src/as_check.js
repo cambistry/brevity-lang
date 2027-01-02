@@ -61,10 +61,13 @@ const mentionsAnything = (t) => t === 'Anything' || (Array.isArray(t) ? t.some(m
   : t && typeof t === 'object' ? Object.values(t).some(mentionsAnything) : false);
 const known = (s) => s !== undefined && !mentionsAnything(s);
 
-function covers(t, s) {
+// Whether every value of \`s\` is one of \`t\`'s: each member is one \`t\` has, or a class whose
+// ancestors include one (\`supertypes\`, a class instance's type to its ancestors' types): an
+// \`HTML:a\` is an \`HTML:Element\`.
+function covers(t, s, supertypes = () => []) {
   if (!known(s)) return false;
   const want = members(t);
-  return members(s).every(m => want.includes(m));
+  return members(s).every(m => want.includes(m) || supertypes(m).some(a => want.includes(a)));
 }
 
 const rendersAs = (s) => RENDERS[s === null ? 'null' : s];
@@ -100,7 +103,9 @@ function checkActorRenderable(s, typeDecls) {
   }
 }
 
-export function lowerAs(ast) {
+// \`supertypes\`: a class instance's type to its ancestors' types, the file's classes and its
+// dependencies' (src/validate.js inClasses).
+export function lowerAs(ast, supertypes = () => []) {
   const typeDecls = new Map([...buildTypeTable(ast).values()].map(e => [e.key, e]));
   // A class of this file, as a type: an instance of it.
   const ownInstance = (t) => isInstance(t) && !!ownPath(t);
@@ -205,7 +210,7 @@ export function lowerAs(ast) {
     if ((e?.type !== 'Identifier' && e?.type !== 'RefRead') || members_.has(e.name)) return null;
     if (t === undefined || t === 'Anything' || isShapeEnc(t)) return null;
     const held = localTypes.get(e.name) ?? e.ty ?? env.get(e.name) ?? actorCells.get(e.name);
-    if (held !== undefined && held !== 'Anything' && covers(t, held)) return null;
+    if (held !== undefined && held !== 'Anything' && covers(t, held, supertypes)) return null;
     // \`Actor\` holds any actor as it is.
     if (t === 'Actor' && (heldActor(held) || held === 'Actor' || isActorSource(e) || localChildren.has(e.name))) return null;
     // A union with an actor among its members (\`One | Text\`): asked when the value is one as it runs.
@@ -231,7 +236,7 @@ export function lowerAs(ast) {
     if (isActorSource(expr)) return desc;
     const s = valueTy(expr);
     if (!isRemoteCall(expr)) checkRenderable(t, s, expr, typeDecls);
-    return covers(t, s) && !isRemoteCall(expr) ? null : desc;
+    return covers(t, s, supertypes) && !isRemoteCall(expr) ? null : desc;
   };
 
   // A Type can come back as the whole reply (`return x: 1, y: 2`), so its check
@@ -367,7 +372,7 @@ export function lowerAs(ast) {
   // another actor's call, and an \`if\` whose branches may give one.
   const ASKS = new Set(['FunctionCallExpr', 'DotCallExpr', 'IfExpr']);
   const asksActor = (e, t) => ASKS.has(e?.type) && !isCtorCall(e) && t !== undefined && t !== 'Anything' && !isShapeEnc(t)
-    && ((held) => mayHoldActor(held) && !covers(t, held) && t !== held)(e.ty ?? valueTy(e));
+    && ((held) => mayHoldActor(held) && !covers(t, held, supertypes) && t !== held)(e.ty ?? valueTy(e));
   // Whether the value bound from a call that may reply an actor is wholly one: then it's asked as one.
   const wholly = (e) => heldActor(e.ty ?? valueTy(e));
 

@@ -1,3 +1,4 @@
+import { domDocument } from '../../../src/codegen/browser/runtime.js';
 import { compileTree, functionIn, printContract } from '../helpers.js';
 
 // `n T = c`, `c` a name that may hold an actor: its value lowered once (src/as_check.js), an `as`
@@ -148,5 +149,18 @@ describe('a typed bind of a name that may hold an actor', () => {
 
   it("a cell set from an own call: an Anything cell takes the reply's one value, a typed one checks it", () => {
     expect([printContract(setOf('c')), printContract(setOf('d')), printContract(setOf('d').value)]).toEqual(['c sole value', 'd', 'as Integer "Integer"']);
+  });
+});
+
+// A value of a dependency's class is one of each of its ancestors (the HTML document's `a` is an
+// `Element`): taken as a type that holds one of them, it's bound as it is, never asked.
+describe("a value of a class, taken as a type that holds one of its ancestors", () => {
+  const tree = compileTree(`
+    use :Element, :a = HTML
+    @f = (v Text) : Text | Element -> if (Text.starts_with(v, "h")) <a href="#{v}">#{v}</a> else v
+  `, { remotes: [{ path: 'HTML', service: domDocument }] });
+
+  it('an if of an a and a Text, the reply Text | Element: not asked', () => {
+    expect(functionIn(tree, '@f').body.filter(s => s.type === 'Assign' && s.value?.type === 'AsExpr' && s.value.ask)).toEqual([]);
   });
 });

@@ -2452,7 +2452,7 @@ function validateProgram(ast, options = {}) {
   // there is its one value as any tuple's slot's is. Marked again below, on the nodes lowered.
   markTupleIfs(ast);
   // Last, so every check above reads `as` as written.
-  lowerAs(ast);
+  lowerAs(ast, inClasses(actorByName).supertypes);
   lowerBranchOrder(ast);
   lowerBodyValues(ast);
   refuseSilentMaps(ast);

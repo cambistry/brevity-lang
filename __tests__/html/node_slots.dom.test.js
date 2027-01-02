@@ -131,3 +131,25 @@ describe('HTML handlers and holes — numbered by their place', () => {
     `)).not.toThrow();
   });
 });
+
+// A slot's value of a union (`Text | Element`) is whichever arm it is: an element goes in as
+// itself, a Text as its text.
+describe('HTML node slots of a union', () => {
+  const page = `<html><head>
+    <script type="module" src="/src/codegen/browser/brevity.js"></script>
+    <script type="text/brevity" src="/either.bv"></script>
+    </head><body></body></html>`;
+  const either = `use document
+use :Element, :a, :span, :div = HTML
+f = (v Text) : Text | Element -> if (Text.starts_with(v, "h")) <a href="#{v}">#{v}</a> else v
+body = document.body()
+body.append!(<div id="one"><span>{ f("hi") }</span></div>)
+body.append!(<div id="each">{ over(["hi", "xi"]) (s Text) -> <span>{ f(s) }</span> }</div>)
+`;
+
+  it('an element the one value, and a Text and an element each in its slot', async () => {
+    const p = await loadPage(page, { sources: { '/either.bv': either } });
+    expect(await inner(p, 'one')).toBe('<span><a href="hi">hi</a></span>');
+    expect(await inner(p, 'each')).toBe('<span><a href="hi">hi</a></span><span>xi</span>');
+  });
+});
