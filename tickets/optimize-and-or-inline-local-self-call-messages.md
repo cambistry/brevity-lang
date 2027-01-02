@@ -32,6 +32,7 @@ The steps are its children, in order. Each target's step can land on its own onc
 | baseline (2027-01-01) | js | off | 2774 | 5967 | 6271 / 32907 | 37 / 39 / 11036 / 8 | 350 / 590 / 159 | 18.6% + 14.4% of 2240 ms |
 | baseline (2027-01-01) | erlang | off | 2788 | 1304 | 2813 / 3909 | waits on `fix-an-empty-text-pattern-fails-on-erlang` | | |
 | baseline (2027-01-01) | rust | off | 3073 | 1245 | 2150 / 5328 | waits on `fix-the-rust-board-faults-as-list-ticket-on-the-live-board` | | |
+| baseline, the board fixed (2027-01-01) | rust | off | 38372 (cold) | 953 | 19756 / 86235 | 20 / 2 / 11012 / 8 | 204 / 30 / 171 | |
 | mid, own calls direct (2027-01-01) | js | on | 2786 | 3711 | 4015 / 26567 | 18 / 20 / 11036 / 8 | 262 / 404 / 159 | `#_direct` 8.0%; messages 4.7% of 1165 ms |
 | lambdas direct (2027-01-01) | js | off | 2783 | 7154 | 7458 / 33313 | 39 / 42 / 11048 / 8 | 396 / 629 / 171 | of 2395 ms |
 | lambdas direct (2027-01-01) | js | on | 2808 | 4184 | 4488 / 26813 | 20 / 22 / 11048 / 8 | 295 / 447 / 171 | `#_directAs` 9.0% of 1352 ms |
