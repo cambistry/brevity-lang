@@ -72,42 +72,55 @@ op: { "$as": ["Type", "Integer"] }                        a Type value
 Integer, Decimal and Float by their lexeme (`4`, `4.0`, `4e0`; 12-09), Text, Boolean and `null`. No
 change in `op` or `re` for these.
 
-### A reference is headed by its type
+### A receiver is headed `"&"` (the user, 2027-01-02)
 
-**An address is a value, not a type** (the user): `#<…>` says where, never what. A reference is headed by
-its type like any other value, even where the address names a class:
+Supersedes this note's "A reference is headed by its type" and "a function value is headed by its `=f`".
 
-```
-re: [":~Box", "#<:~Box:1>"]     an instance of Box
-re: ["File", "#<File:1>"]       a File
-re: ["*Text", "#<:[k]>"]        a cell of Text
-re: ["*", "#<:>"]               an actor
-```
-
-### A head may be a type form; a function value is headed by its `=f`
-
-**A head is a type, and a type may be a form** (the user). A function value is headed by its profile:
+A value a message can be sent to (an actor, an instance, a function value, a cell) is a **receiver**, and its
+head says that and no more: whether a message is valid to send is decided in the front end, so a target needs
+to know only that a value is a receiver. Function calls are in principle asynchronous, so a function value is a
+receiver as an actor is.
 
 ```
-re: [["=f", { "args": "Integer", "re": "Integer", "writes": false }], "#<:~g>"]
+["&", ":~g"]                                   a function value
+["&", ":"]                                     an actor held by interface, a singleton
+["&", ":[k]"]                                  a cell
+["&", ":Box"]                                  the class Box, a receiver: what `new` is sent to
+[["&", ":Box"], ":Box:1"]                      an instance Box made
+[[["&", ":Box"], "Cache:1"], "/service.bv:1:1"]   an instance made by an instance Box made
+[["List", ["&", ":Box"]], ":Box:1", ":Box:2"]
 ```
 
-The receiver reads the value by its head, as it reads `ty` today.
+- **`"&"` is one reserved name,** not a prefix: `"&ns"` and `"&Tool"` are ordinary names, unquoted. `&` is
+  Brevity's reference (`&g`), and leaves `*` its source meaning (a cell, an actor's body).
+- **An instance's head is its maker, written as the maker's own value.** In a head a receiver reads as "made
+  by" (the type encoding's rule: a class's address is its instances' type). It nests: an instance made by an
+  instance is headed by that instance's value. An address need not lie under its maker's
+  (`/service.bv:1:1` under `Cache:1`): the lineage is in the head, never read off the address. A bare `"&"` is
+  a receiver whose maker isn't given.
+- **The service document writes a receiver alike** (the user: the wire as consistent with the document as can
+  be): an instance of Box is `["&", ":Box"]` in `args`, `re` and a term's definition; `Actor` and an interface
+  `"&"`.
+- **A maker known only at run time** (a factory made dynamic) is not in this pass: a head's maker is a class of
+  the program or a dependency, decided statically.
+- **`#<…>` goes** with Text's `\#<` escape, in each runtime's child: every address stands under a receiver
+  head, so a bare string is never one (as `to` and `fr` are already bare).
+- **Self's class `:*`** in a reply is unchanged here (Open 3).
 
 ### A head may take its element's type (the user)
 
 A container's head may be `[Container, ElementType]`: its second position types each element that follows. Each
 element is then written as its frame's operands, the head supplied: several in brackets, one bare (as a tuple's
-one slot is), a scalar bare as everywhere. `[["List", ":Box"], "#<:Box:1>"]` is `["List", [":Box", "#<:Box:1>"]]`.
+one slot is), a scalar bare as everywhere. `[["List", ["&", ":Box"]], ":Box:1"]` is `["List", [["&", ":Box"], ":Box:1"]]`.
 
 ```
 term Type(Integer, Integer)
 
 [["List", ":Type"], [1, 2], [3, 4]]              ["List", [":Type", 1, 2], [":Type", 3, 4]]
 [["List", "Integer"], 1, 2, 3]
-[["List", ["List", "Integer"]], [1, 2], [3]]
+[["List", ["List", "Integer"]], [1, 2], 3]   one operand bare: a List of one
 [["List", ":Type"]]                              an empty List of Type
-[["List", ":Box"], "#<:Box:1>", "#<:Box:2>"]     each a [":Box", …]
+[["List", ["&", ":Box"]], ":Box:1", ":Box:2"]   each a [["&", ":Box"], …]
 [["List", ":P"], 2, 3]                           term P(Integer): each a [":P", …]
 [["Map", ["=", "Text", "Integer"]], ["a", 1], ["b", 2]]
 [["Map", "="], ["a", [":Point", 1, 2]], [1, true]]
@@ -132,7 +145,7 @@ term Type(Integer, Integer)
 - **A tuple's slots' types supply each slot's head:** under `["Map", ["=", "Text", ":Point"]]` an entry is
   `["a", [1, 2]]`, its second slot `[":Point", 1, 2]`. Deeper levels, as they come.
 - **Narrowing:** where a slot's or an element's type isn't one type (`Anything`, a union, an optional), its value
-  keeps its own head: `[["List", "Anything"], 1, [":Point", 1, 2], false, [":Box", "#<:Box:1>"]]`. In the Map
+  keeps its own head: `[["List", "Anything"], 1, [":Point", 1, 2], false, [["&", ":Box"], ":Box:1"]]`. In the Map
   above, `["a", [":Point", 1, 2]]` is narrowed in its value slot.
 - **A Map takes one parameter, its entry type:** any type of two positional slots, a tuple's or a term's.
   `term Pair(Anything, Anything?)` makes `Map[Pair]`, `[["Map", ":Pair"], [1, 2]]`. An entry read from it is a
@@ -232,3 +245,5 @@ op: ["=ops", "", { "inc!": 5 }, ["=", 1, 2]]
    whose one value is `"done"`, and the light enum `["=or", ["=", "done"], ["=", "closed"]]`. Under this
    note that is a one-slot tuple, malformed; a literal type is a type, and needs a form of its own.
 2. **`[]` at the top of `op`** once `""` is the empty op with no args: the same call, or malformed.
+3. **Self's class `:*`,** a reply that is the receiver itself: `:*` as it stands, or `["&", ":*"]` with the
+   receivers.
