@@ -10,3 +10,4 @@ the-page-takes-its-elements-and-live-texts
 a-send-is-checked-against-its-shape
 the-type-forms-take-the-equals-prefix
 fix-a-local-writer-replied-as-a-value-goes-out-with-no-address-on-js-and-erlang
+fix-erlang-a-class-s-function-destructuring-a-file-level-tuple-binding-doesn-t-build
