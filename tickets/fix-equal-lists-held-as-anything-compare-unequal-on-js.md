@@ -1,5 +1,6 @@
 ---
 created: 2026-12-30
+branch: t/fix-equal-lists-held-as-anything-compare-unequal-on-js
 ---
 # Fix: equal Lists held as Anything compare unequal on js
 
