@@ -1,5 +1,6 @@
 ---
 created: 2026-12-31
+branch: t/fix-a-public-constant-whose-value-starts-with-a-group-is-read-as-a-function-s-params
 ---
 # Fix: a public constant whose value starts with a group is read as a function's params
 
