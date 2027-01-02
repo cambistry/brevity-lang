@@ -1,5 +1,6 @@
 ---
 created: 2026-12-30
+after: two-function-values-share-an-address-or-have-none
 ---
 # Fix: a function value a nested class hands out to its enclosing class can't be called on js and rust
 
