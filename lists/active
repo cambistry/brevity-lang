@@ -10,3 +10,4 @@ the-page-takes-its-elements-and-live-texts
 a-send-is-checked-against-its-shape
 the-type-forms-take-the-equals-prefix
 fix-a-field-of-a-written-document-s-term-on-an-untyped-bind-has-no-type
+fix-a-removed-element-s-holes-keep-their-subscriptions
