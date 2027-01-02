@@ -1,5 +1,6 @@
 ---
 created: 2026-12-31
+branch: t/fix-a-class-s-hole-reading-the-file-s-cell-reads-it-once
 ---
 # Fix: a class's hole reading the file's cell reads it once
 
