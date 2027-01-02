@@ -392,7 +392,7 @@ function erlEachCall(ctx, fnExpr, to, args, list) {
   const callArg = erlCallArgTyped(ctx, args.map((code, i) => [null, code, tags[i]]));
   const send = ctx.selfSendPrefix ? `${ctx.selfSendPrefix}_self_send` : 'self_send';
   if (unused) return `begin _ = ${send}(${to}, ${callArg}), null end`;
-  let shape = fnExpr.type === 'FnRef' && ctx.actorFnNames.has(fnExpr.name) ? fnExpr.replyShape : null;
+  let shape = fnExpr.type === 'FnRef' && fnExpr.reaches === 'function' && ctx.actorFnNames.has(fnExpr.name) ? fnExpr.replyShape : null;
   if (fnExpr.type === 'Function') {
     // Ending in a call of a function that can reply self (a writer: src/call_types.js), its value
     // is that reply, which may hold nothing.
@@ -1003,6 +1003,8 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
   }
 
   if (expr.type === 'FnRef') {
+    // A value in scope (a param, a class's construction param): what it holds (src/names.js reaches).
+    if (expr.reaches === 'value' && expr.read) return genExpr(ctx, expr.read, typeEnv, sCtx);
     // As a value, a function reference is its address (\`#<:~f>\`), as a lambda's is; a call
     // through it reaches the function (self_send).
     if (ctx.actorFnNames.has(expr.name)) return erlRootedFn(ctx, fnAddressOf(expr.name));

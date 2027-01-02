@@ -634,6 +634,8 @@ export function genExpr(ctx, expr) {
   if (expr.type === 'NullLiteral')    return 'null';
   if (expr.type === 'BoolLiteral')    return expr.value ? 'true' : 'false';
   if (expr.type === 'FnRef') {
+    // A value in scope (a param, a class's construction param): what it holds (src/names.js reaches).
+    if (expr.reaches === 'value' && expr.read) return genExpr(ctx, expr.read);
     // One of the actor's own functions: a call of it a call to us, and the value its address and
     // signature (_bvFn), as it goes out bare (src/validate.js lowerFnRefReplies).
     if (ctx.actorFnNames.has(expr.name)) {

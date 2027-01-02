@@ -1413,6 +1413,8 @@ ${subRegLines.join('\n')}
         ${awaitUnlessSilent('send_id')}
     }`;
   }
+  // A value in scope (a param, a class's construction param): what it holds (src/names.js reaches).
+  if (expr.type === 'FnRef' && expr.reaches === 'value' && expr.read) return genRustExpr(expr.read, typeEnv, eCtx);
   // As a value, a function reference is its address (\`#<:~f>\`), as a lambda's is.
   if (expr.type === 'FnRef' && G.ctx.actorFnNames.has(expr.name)) {
     return rustOwnFn(fnAddressOf(expr.name));
@@ -1732,7 +1734,7 @@ ${subRegLines.join('\n')}
     }`;
     }
     // Handle FnRef (actor function) — call the fn method for each element
-    if (fn.type === 'FnRef' && G.ctx.actorFnNames.has(fn.name)) {
+    if (fn.type === 'FnRef' && fn.reaches === 'function' && G.ctx.actorFnNames.has(fn.name)) {
       const fnName = rustIdent(fn.name);
       return `{ let mut _result = Vec::new(); if let Some(_arr) = ${coll}.as_array() { for _el in _arr { let _s = BvObject { positional: vec![_el.clone()], named: BvNamed::new() }; _result.push(self.${fnName}_fn(&_s)${rustOne()}); } } Value::Array(_result) }`;
     }
@@ -1815,7 +1817,7 @@ ${subRegLines.join('\n')}
     const init = expr.initial ? genRustExpr(expr.initial, typeEnv, eCtx) : 'Value::Null';
     let fn = expr.fn;
     // Handle FnRef (actor function) — call the fn method with (acc, item) for each element
-    if (fn.type === 'FnRef' && G.ctx.actorFnNames.has(fn.name)) {
+    if (fn.type === 'FnRef' && fn.reaches === 'function' && G.ctx.actorFnNames.has(fn.name)) {
       const fnName = rustIdent(fn.name);
       if (expr.initial) {
         const initVal = forceJsonWrap(init);
