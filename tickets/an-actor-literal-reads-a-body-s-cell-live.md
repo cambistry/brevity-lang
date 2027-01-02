@@ -1,5 +1,6 @@
 ---
 created: 2026-12-22
+blocked: design
 ---
 # An actor literal should read a body's cell live
 
