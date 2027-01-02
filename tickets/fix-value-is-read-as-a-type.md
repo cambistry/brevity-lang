@@ -1,5 +1,6 @@
 ---
 created: 2026-12-31
+branch: t/fix-value-is-read-as-a-type
 ---
 # Fix: `value` is read as a type
 
