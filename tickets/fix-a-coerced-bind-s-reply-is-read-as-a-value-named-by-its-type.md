@@ -1,5 +1,6 @@
 ---
 created: 2027-01-02
+after: fix-a-coercion-s-interface-is-read-by-another-syntax-at-file-and-class-level
 ---
 # Fix: a coerced bind's reply is read as a value named by its type
 
