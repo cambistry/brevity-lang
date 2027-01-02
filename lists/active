@@ -10,3 +10,4 @@ the-page-takes-its-elements-and-live-texts
 a-send-is-checked-against-its-shape
 the-type-forms-take-the-equals-prefix
 fix-a-handler-s-local-function-granted-a-file-cell-from-a-lambda-fails
+fix-a-class-s-own-cell-granted-to-a-function-fails
