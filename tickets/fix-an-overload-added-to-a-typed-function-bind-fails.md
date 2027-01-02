@@ -1,5 +1,6 @@
 ---
 created: 2026-12-29
+branch: t/fix-an-overload-added-to-a-typed-function-bind-fails
 ---
 # Fix: an overload added to a typed function bind fails: erlang doesn't build it, and js fails calling one whose first clause has a default
 
