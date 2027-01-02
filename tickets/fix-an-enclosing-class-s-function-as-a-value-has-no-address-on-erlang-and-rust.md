@@ -40,3 +40,7 @@ of its own to put under. rust's chain is alike.
   reaching that actor's instance.
 
 Tests: a runtime test of each row on every target.
+
+## Waits on
+
+`a-class-can-t-use-the-file-s-function-as-a-value` (Accepted, not landed): it marks the reference (`FnRef.outerFn`) that this ticket's erlang and rust work reads, and js's address comes from it. On `main` d105e0bb2 none of it is there. The ticket's example fails on every target: js and erlang reply `error` to `called` and `mapped`, js errors on `outer` and erlang replies `#<:~A:1:~N:1:~k>` (under N, not A), and rust doesn't build (`no method named k_fn`).
