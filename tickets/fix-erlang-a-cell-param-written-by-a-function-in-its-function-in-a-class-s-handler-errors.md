@@ -1,5 +1,6 @@
 ---
 created: 2026-12-31
+after: a-body-s-cell-written-by-a-function-it-passes-fails-in-two-places
 ---
 # Fix: erlang: a cell param written by a function in its function, in a class's handler, errors
 
