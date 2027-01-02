@@ -55,3 +55,4 @@ fix-a-launched-call-on-a-coerced-actor-in-a-lambda-goes-out-on-the-wire
 fix-rust-a-lambda-in-a-class-s-function-given-an-instance-as-anything-doesn-t-build
 fix-a-write-from-outside-an-actor-to-one-of-its-private-cells-compiles-and-is-lost
 the-type-forms-take-the-equals-prefix
+fix-markup-s-interpolation-of-a-call-replying-several-values-or-none-shows-object-object
