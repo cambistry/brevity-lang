@@ -73,6 +73,10 @@ const script = String.raw`
   Box = () -> *{
     @who = { return "private" }
     @pair = { return (self, 5) }
+    @lambdaPair = {
+      g = () -> (self, 5)
+      return ...g()
+    }
     @get = { return 7 }
   }
 
@@ -89,6 +93,21 @@ const script = String.raw`
     (a, k) = b.pair()
     v Integer = a.get()
     return (v, k)
+  }
+
+  \ A self carried out of a lambda, in a reply forwarded whole: the caller gets the actor it called.
+  @viaLambda = {
+    b = Box()
+    (a, k) = b.lambdaPair()
+    v Integer = a.get()
+    return v + k
+  }
+
+  @coerced = {
+    b = Box()
+    (a, k) = b.lambdaPair()
+    v Integer = (a as Box).get()
+    return v + k
   }
 
   @localWho = {
@@ -467,6 +486,15 @@ describe('self as one of several return values', () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'localPair', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: [7, 5], to: 'c' }) },
+    );
+  });
+
+  it('in process: a self carried out of a lambda is the actor it called', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'viaLambda', fr: 'c' } },
+      { output: { id: '1', re: 12, ty: 'Integer', to: 'c' } },
+      { input: { id: '2', op: 'coerced', fr: 'c' } },
+      { output: { id: '2', re: 12, ty: 'Integer', to: 'c' } },
     );
   });
 });

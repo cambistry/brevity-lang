@@ -1882,6 +1882,9 @@ bv_wire_own_tys_(Re, Ty) ->
 %% A child's "me" (#<:>) as one slot of several: its parent swaps in what it knows
 %% the child as, at any depth. The matching ty slot holds :*, "my class".
 bv_swap_self_(<<"#<:>">>, With) -> With;
+%% A Tuple as held (bv_object_pack): its values and its named ones'.
+bv_swap_self_({Pos, Named}, With) when is_list(Pos), is_list(Named) ->
+    {bv_swap_self_(Pos, With), [{K, bv_swap_self_(X, With)} || {K, X} <- Named]};
 bv_swap_self_(L, With) when is_list(L) -> [bv_swap_self_(X, With) || X <- L];
 bv_swap_self_(M, With) when is_map(M) -> maps:map(fun(_, X) -> bv_swap_self_(X, With) end, M);
 bv_swap_self_(V, _) -> V.
