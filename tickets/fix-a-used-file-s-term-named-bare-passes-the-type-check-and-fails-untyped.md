@@ -1,5 +1,6 @@
 ---
 created: 2026-12-31
+branch: t/fix-a-used-file-s-term-named-bare-passes-the-type-check-and-fails-untyped
 ---
 # Fix: a used file's term named bare passes the type check, then fails untyped
 
