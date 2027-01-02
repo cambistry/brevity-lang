@@ -267,6 +267,17 @@ export async function loadTestPage(html, opts = {}) {
     // A reply that comes later than a send's two ticks (a read over the network): wait for it,
     // then drain.
     drain,
+    // What reached the test's addresses, drained until \`done()\` holds of it: a reply later than any
+    // fixed wait, as a service's that loads its library at its first call. It fails after \`ms\`.
+    async drainUntil(done, ms = 10000) {
+      const deadline = Date.now() + ms;
+      for (;;) {
+        await drain();
+        if (done()) return;
+        if (Date.now() > deadline) throw new Error(`drainUntil: not done after ${ms} ms`);
+        await new Promise(r => setTimeout(r, 10));
+      }
+    },
     async register(id, handler) {
       handlers.set(id, handler);
       await page.evaluate(i => globalThis.__bv_test__.register(i), id);
@@ -274,6 +285,8 @@ export async function loadTestPage(html, opts = {}) {
     // Pass-through to Playwright's page.evaluate so tests can assert against
     // the real HTML directly, rather than routing queries back through brevity.
     evaluate: (fn, ...args) => page.evaluate(fn, ...args),
+    // Until \`fn\` holds in the page (an element set by a reply later than any fixed wait).
+    waitFor: (fn, arg) => page.waitForFunction(fn, arg, { timeout: 10000 }),
     async connectActor(address) {
       const testAddr = `__connect_${address}`;
       const posts = [];

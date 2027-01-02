@@ -28,15 +28,14 @@ document.body().append!(shown)
 `;
 
 const sources = { '/md.bv': md };
-const settle = (page) => page.evaluate(() => new Promise(r => setTimeout(r, 100)));
+// Markdown loads its converter at its first call, so a reply waits on that, however long it takes.
 
 describe('browser Markdown — html', () => {
   it('replies a text\'s HTML: headings, emphasis, code, lists and tables', async () => {
     const page = await loadPage(html, { sources });
     const actor = await page.connectActor('/md');
     await actor.sendAsync({ id: '1', op: { html: '## Then\n\n**a** *b* `c \\\\ d`\n\n- e\n- f\n\n| g |\n|---|\n| h |\n' }, ty: 'Text' });
-    await settle(page);
-    await page.drain();
+    await page.drainUntil(() => actor.posts.length > 0);
     expect(actor.posts).toEqual([{
       id: '1',
       re: '<h2>Then</h2>\n<p><strong>a</strong> <em>b</em> <code>c \\\\ d</code></p>\n<ul>\n<li>e</li>\n<li>f</li>\n</ul>\n<table>\n<thead>\n<tr>\n<th>g</th>\n</tr>\n</thead>\n<tbody><tr>\n<td>h</td>\n</tr>\n</tbody></table>\n',
@@ -50,7 +49,7 @@ describe('browser Markdown — html', () => {
     const page = await loadPage(html, { sources });
     const actor = await page.connectActor('/md');
     await actor.sendAsync({ id: '1', op: { 'show!': '<script>window.ran = 1</script>\n\n<img src="x" onerror="window.ran = 2"> [a](javascript:window.ran=3) <b>bold</b>' }, ty: 'Text' });
-    await settle(page);
+    await page.waitFor(() => document.getElementById('shown').innerHTML !== '');
     expect(await page.evaluate(() => [document.getElementById('shown').innerHTML, window.ran ?? null]))
       .toEqual(['<p><img src="x"> <a>a</a> <b>bold</b></p>\n', null]);
   });
