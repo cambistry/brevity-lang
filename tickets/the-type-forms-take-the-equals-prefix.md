@@ -110,3 +110,59 @@ Steps before readying again:
 3. The tests and host documents: the script's `=t` rewrite redone as `[name, param]`.
 4. Its commit amended (a fixup), the probes of Lists and Maps rerun, the Probed table updated.
 
+
+## Answered (2027-01-01)
+
+Fixed in the child's one commit, amended. A document and a function type write a generic in the note's grammar:
+
+| Source | Written |
+|---|---|
+| `List[Integer]` | `["List", "Integer"]` |
+| `List[List[Integer]]` | `["List", ["List", "Integer"]]` |
+| `List[(Integer, Text)]` | `["List", ["=", "Integer", "Text"]]` |
+| `Map[Text, Integer]` | `["Map", ["=", "Text", "Integer"]]` |
+| `Map[Integer, List[Pt]]` | `["Map", ["=", "Integer", ["List", ":Pt"]]]` |
+| `List[Integer]?` | `["=opt", ["=or", ["List", "Integer"], null]]` |
+| a bare `Map` (`@any *Map = {}`) | `["Map", ["=", "Anything", ["=or", "Anything", null]]]`: source's bare Map is that type |
+| a `[]` reply | `["List", "Anything"]` |
+
+Read back the same way; `["Map", "="]` reads as a Map whose entry says none. An array in a type's place that is no
+type is refused where it's read: `["=t", "List", ["Integer"]]` ("… is no type"), `["Map", "Text"]` ("a Map's
+parameter is its entry's type, a tuple's").
+
+Two departures from the steps above, for the user to confirm:
+1. **Inside the compiler a generic keeps `genericOf`'s form** (`["=t", name, params]`), as a shape keeps its
+   entry list: an internal `["List", "Integer"]` would read as the shape (List, Integer) in the ~70 passes that
+   take an untagged array for a shape. The wire's grammar is crossed in one place, src/type_enc.js (`wireType`,
+   `typeOfWire`), where a profile's `args`/`re` and a term's definition are written and read, as the tuple form is.
+2. **`ty` is unchanged** (step 2 not done): its List and Map tags (`["=t", "List", T]`, by position) go whole in
+   each runtime's child, which writes heads; renaming them first would be redone there at once. A function value's
+   tag is its `=f`, so it carries the new grammar inside it.
+
+Host documents rewritten: the board's station, git and terminal; the wire host's dir and command (each keeps its
+`ty` List tag beside it, `TEXTS`, and writes `TEXTS_TYPE` in its document); the DOM's. Front tests added in
+`__tests__/front/types/type_forms.front.test.js` ("a generic in a service document", "… read back").
+
+### Probed (js, erlang, rust alike; rust's outbound send carries its `fr`, as on `main`)
+
+```brevity
+sum = (xs List[Integer]) -> List.size(xs)
+keys = (m Map[Text, Integer]) -> 1
+@fl = () -> &sum
+@fm = () -> &keys
+@call = (f (List[Integer]) -> (Integer)) -> { return ...f([1, 2]) }
+```
+```
+→ { id: '1', op: 'fl', fr: 'c' }
+← { id: '1', re: '#<:~sum>', ty: ['=f', { args: ['List', 'Integer'], re: 'Integer', writes: false }], to: 'c' }
+→ { id: '2', op: 'fm', fr: 'c' }
+← { id: '2', re: '#<:~keys>', ty: ['=f', { args: ['Map', ['=', 'Text', 'Integer']], re: 'Integer', writes: false }], to: 'c' }
+→ { id: '3', op: { call: '#<c:~k>' }, ty: ['=f', { args: ['List', 'Integer'], re: 'Integer', writes: false }], fr: 'c' }
+← { id: '1', op: { '~k': [1, 2] }, ty: ['=t', 'List', ['Integer', 'Integer']], to: 'c:~k' }
+→ { id: '4', op: { call: '#<c:~k>' }, ty: ['=f', { args: ['=t', 'List', ['Integer']], re: 'Integer', writes: false }], fr: 'c' }
+← { id: '4', ex: { call: 'unhandled' }, to: 'c' }
+```
+
+A List reply and a List arg are unchanged (`ty: ['=t', 'List', [...]]`, by position). Readied: the six main projects
+27,351 of 27,355, the 4 failing in three erlang suites on harness timeouts (the machine slept: 6,877 s and 13,728 s
+suites), which pass alone (18 of 18); wire 272, board 375.
