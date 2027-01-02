@@ -1,5 +1,6 @@
 ---
 created: 2027-01-02
+after: fix-a-list-function-given-a-value-that-isn-t-a-list-is-typed-anything
 ---
 # Fix: a List function given a term or a Map compiles
 Follow-up of `fix-a-list-function-given-a-value-that-isn-t-a-list-is-typed-anything` (review, 2027-01-02).
