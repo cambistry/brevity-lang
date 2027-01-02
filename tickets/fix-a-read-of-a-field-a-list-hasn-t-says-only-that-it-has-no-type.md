@@ -1,5 +1,6 @@
 ---
 created: 2026-12-31
+branch: t/fix-a-read-of-a-field-a-list-hasn-t-says-only-that-it-has-no-type
 ---
 # Fix: a read of a field a List hasn't, in a reply or an untyped bind, says only that it has no type
 
