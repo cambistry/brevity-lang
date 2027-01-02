@@ -338,10 +338,11 @@ function genRustPublicFnCode({ name, params, body: rawBody, actorDef, emptyOverl
             const tmpVar = `_pvfn_${precomputeIdx++}`;
             const callExpr = genRustExpr(expr, typeEnv);
             // Convert Value to scalar type for use in binary expressions
-            const convert = convertFromValue(callExpr, expectedType);
+            // Read into the call's own type: the expression it stands in converts it further.
+            const convert = convertFromValue(callExpr, heldTy(expr) ?? expectedType);
             lines.push(`                let ${tmpVar} = ${convert};`);
-            // Unconverted, it is the reply's Value.
-            markPrecomputed(expr, tmpVar, convert === callExpr);
+            // Unconverted, it is the reply's Value; converted, a local of the type expected.
+            markPrecomputed(expr, tmpVar, convert === callExpr, convert === callExpr ? undefined : heldTy(expr) ?? expectedType);
             return;
           }
         }
@@ -1063,10 +1064,11 @@ function genRustChildPublicFnCode(fn, eCtx, classTypes = new Map(), isPublic = f
         if (G.ctx.actorFnNames.has(calleeName)) {
           const tmpVar = `_pvfn_${precomputeIdx++}`;
           const callExpr = genRustExpr(expr, typeEnv);
-          const convert = convertFromValue(callExpr, expectedType);
+          // Read into the call's own type: the expression it stands in converts it further.
+          const convert = convertFromValue(callExpr, heldTy(expr) ?? expectedType);
           lines.push(`                let ${tmpVar} = ${convert};`);
-          // Unconverted, it is the reply's Value.
-          markPrecomputed(expr, tmpVar, convert === callExpr);
+          // Unconverted, it is the reply's Value; converted, a local of the type expected.
+          markPrecomputed(expr, tmpVar, convert === callExpr, convert === callExpr ? undefined : heldTy(expr) ?? expectedType);
           return;
         }
       }
