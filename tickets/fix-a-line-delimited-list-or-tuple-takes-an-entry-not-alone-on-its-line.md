@@ -63,3 +63,15 @@ clause a line.
 
 Tests: `front` tests of the refusal in each group, and of the comma and one-a-line forms compiling. State the
 rule, not a list of spellings (memory/testing.md).
+
+## Blocked
+
+Waits on the user's answer to the ticket's first Decide. Its second is answered: notes/commas-or-line-breaks-2026-12-29.md refuses a mixed group (`[1, 2` then `3]`), and the parser already does (src/parser.js `listItems`, "Expected ',' at the end of the line").
+
+**Question:** in a group whose entries a line break divides, may the closing bracket stand on the last entry's line (`    2]`, `    (y D) -> y.a())`)?
+- **A (leaning):** no. Each entry stands alone on its line, the brackets included: `[1` then `2]` is refused at both ends, and the one-a-line form is `[` / `1` / `2` / `]`. One rule, the same at the opener and the closer.
+- **B:** yes. Only the opener must end its line, and `[` / `1` / `2]` is valid. It's closer to how much of the code and tests write a clause group, and it's still unambiguous.
+
+Either way, an entry beside the opening bracket (`[1` then `2`) is refused, as the ticket says.
+
+**Done:** nothing on a branch. **Next:** in `listItems`, once a group's separator is line breaks, refuse an entry on the opener's line (and under A, a closer on the last entry's line), in one place for every bracketed group. Fix the tests and docs that write the refused form, including `clauses_taking_an_instance.test.js` on `t/a-held-actor-is-reached-wherever-it-is-held`, then write the `front` tests the ticket names.
