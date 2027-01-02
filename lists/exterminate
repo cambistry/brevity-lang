@@ -20,7 +20,6 @@ fix-a-value-of-a-function-with-an-inferred-reply-is-typed-as-replying-nothing
 fix-a-typed-bind-of-a-capturing-overload-in-parens-is-no-value
 fix-an-enclosing-class-s-function-as-a-value-has-no-address-on-erlang-and-rust
 fix-the-mutation-test-compiles-to-js-once-per-target-project
-fix-an-overload-added-to-a-typed-function-bind-fails
 fix-js-refuses-a-value-catch-bound-in-a-loop-s-body
 fix-js-replies-a-value-catch-s-value-wrapped-in-a-list
 fix-a-local-function-s-name-rebound-is-unchecked
