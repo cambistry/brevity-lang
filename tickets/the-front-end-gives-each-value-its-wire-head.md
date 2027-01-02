@@ -25,7 +25,11 @@ args, a reply, a send's args, a published cell, a subscription's push.
    `[["Map", ["=", "Text", "Integer"]], ["a", 1]]`; each element drops its own head. Narrowing is in this pass: an
    element or slot of `Anything`, a union or an optional keeps its own head
    (`[["List", "Anything"], 1, [":Point", 1, 2]]`); `["Map", "="]` a map of anything. Every other non-scalar is
-   headed wherever it stands (a tuple's slot, a named value, a term's field).
+   headed wherever it stands (a tuple's slot, a named value, a term's field). The head is the **declared**
+   type, decided statically; an element is its frame's operands, one bare (`[["List", ":Box"], "#<:Box:1>"]`,
+   `[["List", ":P"], 2, 3]`); a tuple's slots' types supply each slot's head (`["Map", ["=", "Text", ":Point"]]`:
+   `["a", [1, 2]]`). A slot takes its type's subtypes (Integer < Decimal, Integer < Float). The note's "Where a type
+   is read" and "A slot takes its type's subtypes".
 3. **A slot of a union or `Anything`** takes its head from its value at run time, among the members the tree
    lists; a scalar member and `null` bare.
 4. **References:** today's `ty` string at the head: `[":Box", "#<:Box:1>"]`, `["*", "#<:>"]`, `["*Text", "#<:[k]>"]`;
