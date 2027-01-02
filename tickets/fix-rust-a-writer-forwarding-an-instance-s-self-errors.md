@@ -1,5 +1,6 @@
 ---
 created: 2026-12-30
+branch: t/fix-rust-a-writer-forwarding-an-instance-s-self-errors
 ---
 # Fix: rust: a writer forwarding an instance's self errors
 
