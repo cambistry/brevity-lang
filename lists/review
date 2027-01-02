@@ -5,3 +5,4 @@ js-calls-a-lambda-directly
 the-type-forms-take-the-equals-prefix
 rust-calls-a-direct-call-directly
 fix-rust-runs-an-overload-s-decimal-clause-for-an-integer-held-as-anything
+fix-a-comparison-of-an-integer-and-a-text-compiles
