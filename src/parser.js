@@ -335,6 +335,31 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   let tokens = foldSelfClass(joined).slice();
   // A source lexed apart within the file (a handler's, a hole's) is read as the file's tokens
   // are: its own cells' writes joined (\`@a <- v\`), \`self::class\` folded.
+  // A cell's function's args after the cell, in the parens they're written in: a function that
+  // takes nothing more is called bare or with empty parens (\`t.upper\`, \`t.upper()\`,
+  // notes/zero-arity-calls-2026-11-06.md). Parens written give its other args, their count its own.
+  const cellCallArgs = (args, cell, method, [min, max]) => {
+    if (peek().type !== 'LPAREN') return args;
+    consume();
+    if (peek().type !== 'RPAREN') {
+      args.push(parseArgValue());
+      while (peek().type === 'COMMA') { consume(); args.push(parseArgValue()); }
+    }
+    expect('RPAREN');
+    const [lo, hi] = [min - 1, max - 1];
+    if (args.length - 1 < lo || args.length - 1 > hi) throw new Error(`'${cell}.${method}' takes ${lo === hi ? lo : `${lo} to ${hi}`} argument${hi === 1 ? '' : 's'}, got ${args.length - 1}`);
+    return args;
+  };
+  // A sort: natural order, or by a function given it, a key (one param) or a comparator (two), as
+  // a trailing block or \`&f\`. Stable. \`bang\`: a cell's \`sort!\`, its write of its List.
+  const sortNode = (args, bang = false) => {
+    if (args.length === 1) return AST.listMethodExpr('sort', args, { bang });
+    if (args.length !== 2) throw new Error("'sort' takes a list, and a function to sort it by");
+    requireFunctionRef(args[1], 'sort');
+    const fn = args[1];
+    // A reference's params are counted by its type (src/typing.js).
+    return { type: 'SortByExpr', list: args[0], fn, byKey: fn.type === 'Function' ? sortsByKey((fn.params || []).length) : null, ...(bang && { bang }) };
+  };
   const lexApart = (source) => {
     const { tokens: own, written } = joinOwnCellWrites(tokenizeApart(source));
     for (const name of written) ownCellWrites.add(name);
@@ -867,7 +892,11 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   // The bang's validity (same-type return) is enforced at the method-parse site by
   // assertBangValidRef; by the time we reach this rewrite the bang is known good.
   const pushExprOrBang = (body, expr) => {
-    if (expr.bang && expr.args[0]?.type === 'RefRead') {
+    if (expr.type === 'SortByExpr' && expr.bang) {
+      const sorted = { ...expr };
+      delete sorted.bang;
+      body.push(AST.setStatement(expr.list.name, sorted));
+    } else if (expr.bang && expr.args[0]?.type === 'RefRead') {
       if (expr.type === 'TextMethodExpr') {
         body.push(AST.setStatement(expr.args[0].name, AST.textMethodExpr(expr.method, expr.args)));
       } else if (expr.type === 'BlobMethodExpr') {
@@ -3859,14 +3888,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         // or a comparator (two), as a trailing block or `&f`. Stable.
         const args = parseCallArgs();
         appendTrailingBlocks(args, true);
-        if (args.length === 1) result = AST.listMethodExpr('sort', args);
-        else {
-          if (args.length !== 2) throw new Error("'sort' takes a list, and a function to sort it by");
-          requireFunctionRef(args[1], 'sort');
-          const fn = args[1];
-          // A reference's params are counted by its type (src/typing.js).
-          result = { type: 'SortByExpr', list: args[0], fn, byKey: fn.type === 'Function' ? sortsByKey((fn.params || []).length) : null };
-        }
+        result = sortNode(args);
       } else if (result.type === 'Identifier' && result.name === 'List' && !isBang && LIST_FUNCTIONS.has(cleanMethod) && peek().type === 'LPAREN') {
         result = parseListFunction(cleanMethod);
       } else if (result.type === 'Identifier' && result.name === 'List' && !isBang && LIST_METHODS.has(cleanMethod) && peek().type === 'LPAREN') {
@@ -3876,13 +3898,10 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         assertBangValidRef('List', cleanMethod, isBang, LIST_METHODS);
         const info = LIST_METHODS.get(cleanMethod);
         const args = [result];
-        if (info.arity[0] > 1 && peek().type === 'LPAREN') {
-          consume(); // LPAREN
-          args.push(parseArgValue());
-          while (peek().type === 'COMMA') { consume(); args.push(parseArgValue()); }
-          expect('RPAREN');
-        }
-        result = AST.listMethodExpr(cleanMethod, args, { bang: isBang });
+        cellCallArgs(args, result.name, cleanMethod, info.arity);
+        if (cleanMethod === 'sort') appendTrailingBlocks(args, true);
+        // A cell's sort is its List's, by a function given it too.
+        result = cleanMethod === 'sort' ? sortNode(args, isBang) : AST.listMethodExpr(cleanMethod, args, { bang: isBang });
       } else if (result.type === 'Identifier' && result.name === 'Map' && !isBang && mapFunction(cleanMethod) && peek().type === 'LPAREN') {
         const args = parseNamespaceArgs(`Map.${cleanMethod}`);
         const [min, max] = MAP_METHODS.get(cleanMethod).arity;
@@ -3894,46 +3913,27 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         assertBangValidRef('Map', cleanMethod, isBang, MAP_METHODS);
         const [min, max] = MAP_METHODS.get(cleanMethod).arity;
         const args = [result];
-        if (min > 1) {
-          expect('LPAREN');
-          args.push(parseArgValue());
-          while (peek().type === 'COMMA') { consume(); args.push(parseArgValue()); }
-          expect('RPAREN');
-        }
+        if (min > 1 && peek().type !== 'LPAREN') expect('LPAREN');
+        cellCallArgs(args, result.name, cleanMethod, [min, max]);
         if (args.length < min || args.length > max) throw new Error(`'${result.name}.${cleanMethod}' takes ${min - 1 === max - 1 ? min - 1 : `${min - 1} to ${max - 1}`} arguments, got ${args.length - 1}`);
         result = AST.mapMethodExpr(cleanMethod, args, { bang: isBang });
       } else if (result.type === 'RefRead' && refType(result.name) === 'Blob' && BLOB_METHODS.has(cleanMethod)) {
         assertBangValidRef('Blob', cleanMethod, isBang, BLOB_METHODS);
         const info = BLOB_METHODS.get(cleanMethod);
         const args = [result];
-        if (info.arity[0] > 1 && peek().type === 'LPAREN') {
-          consume(); // LPAREN
-          args.push(parseArgValue());
-          while (peek().type === 'COMMA') { consume(); args.push(parseArgValue()); }
-          expect('RPAREN');
-        }
+        cellCallArgs(args, result.name, cleanMethod, info.arity);
         result = AST.blobMethodExpr(cleanMethod, args, { bang: isBang });
       } else if (result.type === 'RefRead' && refType(result.name) === 'GraphemeText' && GRAPHEME_TEXT_METHODS.has(cleanMethod)) {
         assertBangValidRef('GraphemeText', cleanMethod, isBang, GRAPHEME_TEXT_METHODS);
         const info = GRAPHEME_TEXT_METHODS.get(cleanMethod);
         const args = [result];
-        if (info.arity[0] > 1 && peek().type === 'LPAREN') {
-          consume(); // LPAREN
-          args.push(parseArgValue());
-          while (peek().type === 'COMMA') { consume(); args.push(parseArgValue()); }
-          expect('RPAREN');
-        }
+        cellCallArgs(args, result.name, cleanMethod, info.arity);
         result = cleanMethod === 'size' ? AST.sizeExpr(result) : AST.graphemeTextMethodExpr(cleanMethod, args, { bang: isBang });
       } else if (result.type === 'RefRead' && TEXT_METHODS.has(cleanMethod)) {
         assertBangValidRef('Text', cleanMethod, isBang, TEXT_METHODS);
         const info = TEXT_METHODS.get(cleanMethod);
         const args = [result];
-        if (info.arity[0] > 1 && peek().type === 'LPAREN') {
-          consume(); // LPAREN
-          args.push(parseArgValue());
-          while (peek().type === 'COMMA') { consume(); args.push(parseArgValue()); }
-          expect('RPAREN');
-        }
+        cellCallArgs(args, result.name, cleanMethod, info.arity);
         result = cleanMethod === 'size' ? AST.sizeExpr(result) : AST.textMethodExpr(cleanMethod, args, { bang: isBang });
       } else if (result.type === 'Identifier' && (result.name === 'Math' || result.name === 'Integer' || result.name === 'Float' || result.name === 'Decimal') && MATH_METHODS.has(cleanMethod) && (peek().type === 'LPAREN' || MATH_METHODS.get(cleanMethod).arity[0] === 0)) {
         // Math.method(args), Integer/Float/Decimal.to_*() — functional syntax
@@ -3949,12 +3949,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         // refvar.method() — dot-method on numeric ref cell
         const info = MATH_METHODS.get(cleanMethod);
         const args = [result];
-        if (info.arity[0] > 1 && peek().type === 'LPAREN') {
-          consume(); // LPAREN
-          args.push(parseArgValue());
-          while (peek().type === 'COMMA') { consume(); args.push(parseArgValue()); }
-          expect('RPAREN');
-        }
+        cellCallArgs(args, result.name, cleanMethod, info.arity);
         result = AST.mathMethodExpr(cleanMethod, args);
       } else if (peek().type === 'LPAREN') {
         const args = parseSendArgs();
