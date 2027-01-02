@@ -13,9 +13,16 @@ describe('an instance\'s List reply, put in a reply\'s field', () => {
       @keys = { List.map(@es) (e Entry) -> { e.key } }
       @n *Integer = start
       @two = { return 2 }
+      @none = { List.filter(@es) (e Entry) -> { false } }
     }
     b = Box(1)
     mine *List[Entry] = [Entry(key: "m", time: 2)]
+    boxes *List[Box] = [Box(3)]
+    @heldInIf = (c Boolean) -> {
+      held = List.at(boxes, 0) as Box
+      r List[Entry] = if (c) held.get() else held.none()
+      return (n: List.size(r), x: r)
+    }
     @viaGet = { return (x: b.get()) }
     @viaKeys = { return (x: b.keys()) }
     @fileCell = { return (x: mine) }
@@ -122,6 +129,15 @@ describe('an instance\'s List reply, put in a reply\'s field', () => {
       { output: { id: '2', re: { x: 'a' }, ty: { x: ['%t', 'List', 'Text'] }, to: 'c' } },
       { input: { id: '3', op: 'fileCell', fr: 'c' } },
       { output: { id: '3', re: { x: { key: 'm', time: 2 } }, ty: { x: ['%t', 'List', ':Entry'] }, to: 'c' } },
+    );
+  });
+
+  it('of an instance taken from a cell, bound through an if as its List type: a List of one and an empty one', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: { heldInIf: true }, ty: 'Boolean', fr: 'c' } },
+      { output: { id: '1', re: { n: 1, x: { key: 'a', time: 3 } }, ty: { n: 'Integer', x: ['%t', 'List', ':Entry'] }, to: 'c' } },
+      { input: { id: '2', op: { heldInIf: false }, ty: 'Boolean', fr: 'c' } },
+      { output: { id: '2', re: { n: 0, x: [] }, ty: { n: 'Integer', x: ['%t', 'List'] }, to: 'c' } },
     );
   });
 

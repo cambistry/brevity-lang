@@ -2265,9 +2265,9 @@ export function rustBindValue(bs, typeEnv, eCtx, indent) {
   if ((t === 'Text' || t === 'Blob') && v.type === 'StringLiteral') val += t === 'Blob' ? '.bv_bytes()' : '.to_string()';
   // A read of another actor sent and waited on here: its reply's one value.
   if (waitedRead(v) && !isFieldRead(val)) return { code: convertFromValue(`BvObject::pack(&${val})${rustOne()}`, t) };
-  // A call on an instance: its reply's one value, read as the bind's type; a bind held as a
-  // Value keeps the reply whole (one forwarded).
-  if (instancePackedReplies.has(v)) return { code: rustType(t) === 'Value' ? val : convertFromValue(`{ let _r = ${val}; BvObject::pack(&_r)${rustOne()} }`, t) };
+  // A call on an instance: its reply's one value, read as the bind's type; a bind of a tuple keeps
+  // the reply whole.
+  if (instancePackedReplies.has(v)) return { code: isTupleTy(t) ? val : convertFromValue(`{ let _r = ${val}; BvObject::pack(&_r)${rustOne()} }`, t) };
   // A call on another actor waits for its reply, whose one value takes the bind's type; a field
   // of a value is read as it is.
   const fieldOfData = v.type === 'DotAccessExpr' && isDataType(heldTy(v.object));
