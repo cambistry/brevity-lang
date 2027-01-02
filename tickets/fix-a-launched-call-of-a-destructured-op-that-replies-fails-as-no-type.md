@@ -1,5 +1,6 @@
 ---
 created: 2027-01-01
+branch: t/fix-a-launched-call-of-a-destructured-op-that-replies-fails-as-no-type
 ---
 # Fix: a launched call of a destructured op that replies fails as "No type for this Identifier"
 
