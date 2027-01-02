@@ -1,5 +1,6 @@
 ---
 created: 2027-01-02
+after: fix-value-is-read-as-a-type
 ---
 # Fix: a coercion's interface types aren't checked as type names
 Found reviewing `fix-value-is-read-as-a-type` (2027-01-02).
