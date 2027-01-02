@@ -1,5 +1,6 @@
 ---
 title: "Fix: a `*List`'s `append!` copies the whole List, so building one is quadratic"
+branch: t/fix-a-list-s-append-copies-the-whole-list
 ---
 # Fix: a `*List`'s `append!` copies the whole List, so building one is quadratic
 
