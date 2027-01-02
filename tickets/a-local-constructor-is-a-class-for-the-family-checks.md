@@ -24,3 +24,7 @@ a name the source can't write). Nothing makes `mk`, `F` or `G` a class:
 - `k mk`, `mk::x` and the like resolve where `mk` is in scope, `k F` taking what `F` built,
   and `k G` the union of its paths' instances; refused for an actor from elsewhere; a runtime
   test on every target and compile tests for the refusals.
+
+## Waits on
+
+`an-actor-literal-after-an-arrow-in-a-local-function-an-arg-a-return-or-an-if-doesn-t-parse` (blocked on design, 2027-01-02). That branch builds the literal's class (`Lit__N`) that this ticket's family checks resolve.

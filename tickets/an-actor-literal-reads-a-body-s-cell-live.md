@@ -26,3 +26,7 @@ constructor params, passed by value (`src/actor_literals.js`).
 - **Decide (central design, asked before building):** the cell outlives the call and is read from
   another actor (another process on erlang). How it's addressed (beside
   `notes/addresses-are-rooted-at-the-file-2026-12-19.md`) is the question.
+
+## Blocked
+
+Design (2027-01-02). The ticket's Expect holds the question: the cell outlives its call and is read from another actor (on erlang, another process). How is it addressed, beside `notes/addresses-are-rooted-at-the-file-2026-12-19.md`? Its origin, `an-actor-literal-after-an-arrow-in-a-local-function-an-arg-a-return-or-an-if-doesn-t-parse`, is parked on design too.
