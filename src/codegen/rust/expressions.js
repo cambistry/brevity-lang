@@ -1090,7 +1090,9 @@ ${subRegLines.join('\n')}
   }
   // A Map literal, and a Map's function: each operand a Value, as a List literal's elements are.
   if (expr.type === 'MapLiteral') {
-    const pairs = expr.entries.map(e => `(${rustAsValue(e.key, typeEnv, eCtx)}, ${rustAsValue(e.value, typeEnv, eCtx)})`);
+    // Each entry's key and value held as the tree says (src/slot_tags.js \`entriesHeld\`; rustHeldArg).
+    const held = (e, h) => rustHeldArg(h, e, rustAsValue(e, typeEnv, eCtx));
+    const pairs = expr.entries.map((e, i) => `(${held(e.key, expr.entriesHeld?.[i]?.[0])}, ${held(e.value, expr.entriesHeld?.[i]?.[1])})`);
     return `bv_map_new(vec![${pairs.join(', ')}])`;
   }
   if (expr.type === 'MapMethodExpr') {
@@ -1112,7 +1114,8 @@ ${subRegLines.join('\n')}
     if (expr.elements.length === 0) return 'json!([])';
     // Each element is a Value. Not `json!([…])`: it reads an element's leading `{` (a
     // construction's block) as an object literal.
-    const elems = expr.elements.map(e => rustAsValue(e, typeEnv, eCtx));
+    // Each held as the tree says (src/slot_tags.js \`elementsHeld\`; rustHeldArg).
+    const elems = expr.elements.map((e, i) => rustHeldArg(expr.elementsHeld?.[i], e, rustAsValue(e, typeEnv, eCtx)));
     return `Value::Array(vec![${elems.join(', ')}])`;
   }
   if (expr.type === 'DotCallExpr') {

@@ -32,7 +32,7 @@ import { isOutside } from './call_to.js';
 import { resolveSuperclassChain } from './subclass.js';
 import { heldTy, nameTy, isTupleTy, bindTy, mayBeTuple } from './shape_holds.js';
 import { replyFieldsOf } from './call_types.js';
-import { isFn, isOverload, isInstance, isList, listElement, isUnion, isNamedEntries } from './type_enc.js';
+import { isFn, isOverload, isInstance, isList, listElement, isMap, mapKey, mapValue, isUnion, isNamedEntries } from './type_enc.js';
 import { takesIndex } from './list_methods.js';
 import { withoutNull } from './type_infer.js';
 
@@ -228,6 +228,21 @@ export function tagSlots(ast) {
         n.argHeld = n.args.map(a => (a?.type === 'NamedArgsBag'
           ? Object.fromEntries(Object.entries(a.fields).map(([k, v]) => [k, heldAsOf(fnNamed, paramAt(decl, k), v)]))
           : heldAsOf(fnNamed, paramAt(decl, i++), a)));
+      }
+    }
+    // A List or Map literal bound to a slot whose values are Anything or a union: each element, and
+    // each entry's key and value, held as what it is, as an arg is (\`elementsHeld\`, \`entriesHeld\`).
+    if (n.type === 'Assign' && (n.value?.type === 'ListLiteral' || n.value?.type === 'MapLiteral')) {
+      const t = withoutNull(bindTy(n));
+      const fnNamed = fnReach(ast, actor);
+      const held = (ty, e) => heldAsOf(fnNamed, { ty }, e);
+      if (n.value.type === 'ListLiteral' && isList(t) && n.value.elementsHeld === undefined) {
+        const hs = n.value.elements.map(e => held(listElement(t), e));
+        if (hs.some(h => h)) n.value.elementsHeld = hs;
+      }
+      if (n.value.type === 'MapLiteral' && isMap(t) && n.value.entriesHeld === undefined) {
+        const hs = n.value.entries.map(e => [held(mapKey(t), e.key), held(mapValue(t), e.value)]);
+        if (hs.some(h => h[0] || h[1])) n.value.entriesHeld = hs;
       }
     }
     if (n.type === 'DotCallExpr' && Array.isArray(n.args)) {

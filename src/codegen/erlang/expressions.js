@@ -857,10 +857,13 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
   }
 
   // A Map literal: its entries, keyed by each key's value (brevity_map_new).
-  if (expr.type === 'MapLiteral') return `brevity_map_new([${expr.entries.map(e => `{${genExprScalar(ctx, e.key, typeEnv, sCtx)}, ${genExprScalar(ctx, e.value, typeEnv, sCtx)}}`).join(', ')}])`;
+  // Each element, each entry's key and value, held as the tree says (src/slot_tags.js \`elementsHeld\`,
+  // \`entriesHeld\`; erlHeldArg).
+  const heldValue = (e, held) => erlHeldArg(ctx, held, e, genExprScalar(ctx, e, typeEnv, sCtx));
+  if (expr.type === 'MapLiteral') return `brevity_map_new([${expr.entries.map((e, i) => `{${heldValue(e.key, expr.entriesHeld?.[i]?.[0])}, ${heldValue(e.value, expr.entriesHeld?.[i]?.[1])}}`).join(', ')}])`;
   if (expr.type === 'ListLiteral') {
     if (expr.elements.length === 0) return '[]';
-    const elems = expr.elements.map(e => genExprScalar(ctx, e, typeEnv, sCtx));
+    const elems = expr.elements.map((e, i) => heldValue(e, expr.elementsHeld?.[i]));
     return `[${elems.join(', ')}]`;
   }
 

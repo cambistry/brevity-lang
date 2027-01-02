@@ -867,10 +867,13 @@ export function genExpr(ctx, expr) {
     return `${obj}.positional[${expr.index}]`;
   }
   // A Map literal: its entries, keyed by each key's native value (runtime/map.js).
-  if (expr.type === 'MapLiteral') return `_bv_map([${(expr.entries || []).map(e => `[${genValue(ctx, e.key)}, ${genValue(ctx, e.value)}]`).join(', ')}])`;
+  // Each element, each entry's key and value, held as the tree says (src/slot_tags.js \`elementsHeld\`,
+  // \`entriesHeld\`): a function value as one (jsLambdaArg).
+  const heldValue = (e, held) => (held?.kind === 'lambda' ? jsLambdaArg(ctx, held, e) : genValue(ctx, e));
+  if (expr.type === 'MapLiteral') return `_bv_map([${(expr.entries || []).map((e, i) => `[${heldValue(e.key, expr.entriesHeld?.[i]?.[0])}, ${heldValue(e.value, expr.entriesHeld?.[i]?.[1])}]`).join(', ')}])`;
   if (expr.type === 'ListLiteral') {
     if (expr.elements.length === 0) return '_List.empty';
-    return `_List.from([${expr.elements.map(e => genValue(ctx, e)).join(', ')}])`;
+    return `_List.from([${expr.elements.map((e, i) => heldValue(e, expr.elementsHeld?.[i])).join(', ')}])`;
   }
   if (expr.type === 'ObjectLiteral') {
     return genExpr(ctx, { ...expr, type: 'ObjectConstructor' });

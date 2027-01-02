@@ -66,6 +66,11 @@ export function printContract(node) {
     // A call of a function: what it replies.
     case 'FunctionCallExpr':
       return `${node.callee?.name ?? '(call)'}()${sentTo(node)}${replies(node)}${node.argTags?.length ? `, args tagged ${argTagsOf(node.argTags)}` : ''}${node.argHeld?.some(h => h !== null && (h.kind !== undefined || Object.values(h).some(Boolean))) ? `, args held ${node.argHeld.map(h => (h === null ? '-' : h.kind !== undefined ? printHeld(h) : `{ ${Object.entries(h).map(([k, u]) => `${k}: ${u ? printHeld(u) : '-'}`).join(', ')} }`)).join(', ')}` : ''}${node.heldTag ? `, replies tagged ${printSlotTag({ positional: true, slotTag: node.heldTag })}` : ''}`;
+    // A List or Map literal: what each element, each entry's key and value, is held as.
+    case 'ListLiteral':
+      return `[…]${node.elementsHeld ? `, elements held ${node.elementsHeld.map(h => (h ? printHeld(h) : '-')).join(', ')}` : ''}`;
+    case 'MapLiteral':
+      return `{ … }${node.entriesHeld ? `, entries held ${node.entriesHeld.map(([k, v]) => `${k ? printHeld(k) : '-'} => ${v ? printHeld(v) : '-'}`).join(', ')}` : ''}`;
     // A member call: the address it is sent to, and its op.
     case 'DotCallExpr':
       return `.${node.method}()${sentTo(node)}${node.replyAs === undefined ? '' : `, read as ${JSON.stringify(node.replyAs)}`}`;

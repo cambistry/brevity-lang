@@ -62,6 +62,10 @@ export const CONTRACT = {
   // A construction sent (`$new`): the tag of the new actor it replies (`heldTag`). A call of an own
   // function: what each arg given to a param of Anything or a union is held as (`argHeld`).
   FunctionCallExpr: { replyShape: 'functions/call_replies.front.test.js', replyOrSelf: 'functions/call_replies.front.test.js', to: 'functions/call_to.front.test.js', op: 'functions/call_to.front.test.js', argTags: 'values/slot_tags.front.test.js' , heldTag: 'values/slot_tags.front.test.js', argHeld: 'values/slot_tags.front.test.js' },
+  // A List or Map literal bound to a slot whose values are Anything or a union: what each element,
+  // and each entry's key and value, is held as (\`elementsHeld\`, \`entriesHeld\`; src/slot_tags.js).
+  ListLiteral: { elementsHeld: 'values/collection_held.front.test.js' },
+  MapLiteral: { entriesHeld: 'values/collection_held.front.test.js' },
   // A member call's and a member read's reply, read as its type's tag where it's one type (\`replyAs\`).
   DotCallExpr: { to: 'functions/call_to.front.test.js', op: 'functions/call_to.front.test.js', replyAs: 'values/slot_tags.front.test.js' },
   // An address (a call's `to`, src/call_to.js and src/wire.js; a sub-service's value, `wireAddress`):
