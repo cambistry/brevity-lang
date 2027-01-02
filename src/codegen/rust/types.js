@@ -424,7 +424,8 @@ fn bv_value_fits(v: Option<&Value>, t: &str) -> bool {
         "Integer" => matches!(v, Value::Int(_)),
         "Text" => v.is_string(),
         "Boolean" => v.is_boolean(),
-        "Float" | "Decimal" => v.is_number(),
+        // An Integer is no Decimal here, as on every target: \`as\` converts one (bv_as_try).
+        "Float" | "Decimal" => v.is_f64(),
         "null" => v.is_null(),
         "List" => v.is_array() || v.is_null(),
         other => match bv_source_key(other) {

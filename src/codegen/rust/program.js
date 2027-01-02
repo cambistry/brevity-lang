@@ -2611,7 +2611,9 @@ ${hasDotCallAwait ? `        // One of another actor's (\`#<x:~g>\`, notes/funct
             Some(at) => ${G.ctx.readsOuter ? 'bv_lambda_arm(&bv_class_key(self.state_owner.split_once(\'/\').map(|(c, _)| c).filter(|c| *c != "self").unwrap_or("")), at).or_else(|| bv_lambda_arm("", at))' : 'bv_lambda_arm("", at)'}.unwrap_or_else(|| at.strip_prefix(':').unwrap_or(at)),
             None => op_name,
         };
-        let (re, ty, _handled) = self.handle_op(op_name, msg, payload, "__self", "");
+        let (re, ty, handled) = self.handle_op(op_name, msg, payload, "__self", "");
+        // A call no function of its name takes (no clause its args fit) fails, as one from outside does.
+        if !handled { panic!("{}: no function of this name takes these args", op_name); }
         // A typed value comes back as the program holds it, never in its wire form: one of named
         // values alone would read as named values.
         let re = match (re, ty.as_ref()) { (Some(r), Some(t)) => bv_unwire_reply(&r, t), (r, _) => r.unwrap_or(Value::Null) };
