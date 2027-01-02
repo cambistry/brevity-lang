@@ -56,6 +56,14 @@ describe('a pointer — repointed, called, set and granted', () => {
       if (cur == null) { return 0, 0 }
       return cur.get(), late.a()
     }
+    @Pub = (n Integer) -> *{
+      @get = () -> { return n }
+    }
+    pub *@Pub = @Pub(1)
+    @pubRepoint! = {
+      *pub <- @Pub(2)
+      return pub.get()
+    }
   `;
 
   // After a function, \`name = *T(…)\` is still a cell's construction, not a class.
@@ -69,6 +77,11 @@ describe('a pointer — repointed, called, set and granted', () => {
 
   it("a bare write to a local is the actor's set", async () => {
     await expectBehavior(script, { input: { id: '2', op: 'localSet', fr: 'c' } }, { output: { id: '2', ty: 'Integer', re: 9, to: 'c' } });
+  });
+
+  // A public class's pointer, \`*@Pub\`, as a private one's.
+  it("repointing a state cell of a public class's", async () => {
+    await expectBehavior(script, { input: { id: '1', op: 'pubRepoint!', fr: 'c' } }, { output: { id: '1', ty: 'Integer', re: 2, to: 'c' } });
   });
 
   it('repointing a state cell', async () => {

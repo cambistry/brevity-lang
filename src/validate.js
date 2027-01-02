@@ -595,12 +595,18 @@ const receiverOf = (s) => ({ type: 'Identifier', name: s.name, ...(s.loc && { lo
 
 function lowerPointerWrites(ast) {
   const byName = new Map((ast.actors || []).filter(a => a.name).map(a => [a.name, a]));
+  // A public class (\`@Box\`, the actor \`Box__pub\` here) by its selector: its instance is \`:Box\`,
+  // a private one's \`:~Box\`.
+  const bySelector = new Map((ast.actors || []).filter(a => a.isPublic && a.selector).map(a => [a.selector, a]));
   const classOf = (t) => {
     if (t === undefined) return null;
     for (const m of encMembers(t)) {
       if (!isInstance(m)) continue;
       const names = ownNames(m);
-      if (names?.length === 1 && byName.has(names[0])) return byName.get(names[0]);
+      if (names?.length !== 1) continue;
+      const pub = typeof m === 'string' && !m.startsWith(':~') ? bySelector.get(names[0]) : undefined;
+      if (pub) return pub;
+      if (byName.has(names[0])) return byName.get(names[0]);
     }
     return null;
   };
