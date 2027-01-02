@@ -1,5 +1,6 @@
 ---
 created: 2026-12-30
+branch: t/fix-a-write-from-outside-an-actor-to-one-of-its-private-cells-compiles-and-is-lost
 ---
 # Fix: a write from outside an actor to one of its private cells compiles and is lost
 
