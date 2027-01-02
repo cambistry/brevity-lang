@@ -1,4 +1,3 @@
 wire-values-carry-their-types-in-their-heads
-fix-a-comparison-of-an-integer-and-a-text-compiles
 optimize-and-or-inline-local-self-call-messages
 the-front-end-gives-each-value-its-wire-head
