@@ -2,7 +2,6 @@ a-direct-call-keeps-what-a-message-means
 the-lowered-tree-marks-each-direct-call
 own-function-calls-are-direct
 js-calls-a-lambda-directly
-fix-a-hole-reading-a-param-says-the-param-is-not-defined
 fix-markup-s-interpolation-of-a-call-replying-several-values-or-none-shows-object-object
 fix-a-ref-of-a-class-s-param-holding-a-function-reaches-no-value-or-another-of-its-name
 fix-a-function-value-from-another-actor-or-the-wire-held-as-anything-goes-out-as-text-on-js
