@@ -16,7 +16,6 @@ fix-a-function-value-a-nested-class-hands-out-to-its-enclosing-class-can-t-be-ca
 fix-a-line-delimited-list-or-tuple-takes-an-entry-not-alone-on-its-line
 fix-self-in-an-inherited-function-is-typed-by-the-base-class
 fix-the-bv-board-s-sync-tests-of-a-configured-remote-and-of-q-fail-under-the-full-run
-fix-a-lambda-that-writes-nothing-given-to-another-file-s-writing-param-errors
 fix-a-value-of-a-function-with-an-inferred-reply-is-typed-as-replying-nothing
 fix-a-typed-bind-of-a-capturing-overload-in-parens-is-no-value
 fix-an-enclosing-class-s-function-as-a-value-has-no-address-on-erlang-and-rust
