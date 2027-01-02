@@ -1,5 +1,6 @@
 ---
 created: 2027-01-01
+blocked: design
 ---
 # The front end should give each value its wire head
 
