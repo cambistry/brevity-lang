@@ -51,19 +51,20 @@ Built-in and application types alike. The head is a type's name or address (`"Li
 `"svc:T"`) or a type form (below).
 
 ```
-op: { "sum": ["List", 1, 2, 3] }                          a List[Integer]
+op: { "sum": [["List", "Integer"], 1, 2, 3] }            a List[Integer] (below: a head takes its element's type)
 op: { "move!": [":Coords", { "x": 1.5e0, "y": 2.5e0 }] }  a term with named fields
 re: [":Point", 2, 3]                                      a term with positional fields
 re: [":Dot"]                                              a term of no fields
-re: ["Map", ["=", "a", 1], ["=", "b", 0]]                 a Map, each entry a pair
+re: [["Map", ["=", "Text", "Integer"]], ["a", 1], ["b", 0]]   a Map[Text, Integer], each entry a pair
 re: ["Blob", "aGVs"]                                      a Blob: base64 is a string, not a Text
 op: { "$as": ["Type", "Integer"] }                        a Type value
 ```
 
-- **Wire says what is travelling, not what could:** no generics in a value. A List of Points is
-  `["List", [":Point", 1, 2], [":Point", 3, 4]]`; an empty List is `["List"]`.
+- **A container's head may take its element's type,** and its elements then drop their own heads: "A head
+  may take its element's type", below. A plain `"List"` head is `["List", "Anything"]`: each element is
+  headed by itself, `["List", [":Point", 1, 2], [":Point", 3, 4]]`.
 - **A relative head is relative to whoever answers** (12-24): unchanged.
-- **The List and the tuple no longer look alike:** `{ "sum": ["List", 1, 2, 3] }` is one arg,
+- **The List and the tuple no longer look alike:** `{ "sum": [["List", "Integer"], 1, 2, 3] }` is one arg,
   `{ "sum": ["=", 1, 2, 3] }` three.
 
 ### Scalars travel bare
@@ -93,9 +94,51 @@ re: [["=f", { "args": "Integer", "re": "Integer", "writes": false }], "#<:~g>"]
 
 The receiver reads the value by its head, as it reads `ty` today.
 
+### A head may take its element's type (the user)
+
+A container's head may be `[Container, ElementType]`: its second position types each element that follows. Each
+element is then written as a value of that type with its head left off; a scalar is bare, as everywhere.
+
+```
+term Type(Integer, Integer)
+
+[["List", ":Type"], [1, 2], [3, 4]]              ["List", [":Type", 1, 2], [":Type", 3, 4]]
+[["List", "Integer"], 1, 2, 3]
+[["List", ["List", "Integer"]], [1, 2], [3]]
+[["List", ":Type"]]                              an empty List of Type
+[["Map", ["=", "Text", "Integer"]], ["a", 1], ["b", 2]]
+[["Map", "="], ["a", [":Point", 1, 2]], [1, true]]
+```
+
+| Head | Each element is | Written |
+|---|---|---|
+| `["List", ":Type"]` | a `Type` | `[1, 2]`: `[":Type", 1, 2]` |
+| `["List", "Integer"]` | an Integer | `1` |
+| `["Map", ["=", "Text", "Integer"]]` | a tuple (Text, Integer) | `["a", 1]` |
+| `["Map", "="]` | a tuple of any slots | `["a", [":Point", 1, 2]]` |
+| `["Map", ":Pair"]` | a `Pair` | `[1, 2]`: `[":Pair", 1, 2]` |
+
+- **The type types the grouping as well as the slots** (the user): a Map's entry type is a tuple's slots' types,
+  `["=", "Text", "Integer"]`, not its key's and value's beside each other. A bare `"="` says "a tuple", its slots'
+  types not given: `["Map", "="]` is `Map[Anything?, Anything?]`, the vernacular map of anything, not one to
+  encourage. A Map's entry type is a fourth place a tuple's slots' types stand, beside `args`, `re` and a term's
+  definition.
+- **Narrowing:** where a slot's or an element's type isn't one type (`Anything`, a union, an optional), its value
+  keeps its own head: `[["List", "Anything"], 1, [":Point", 1, 2], false, [":Box", "#<:Box:1>"]]`. In the Map
+  above, `["a", [":Point", 1, 2]]` is narrowed in its value slot.
+- **A Map takes one parameter, its entry type:** any type of two positional slots, a tuple's or a term's.
+  `term Pair(Anything, Anything?)` makes `Map[Pair]`, `[["Map", ":Pair"], [1, 2]]`. An entry read from it is a
+  `Pair`, and the Map behaves as any Map. A term with a named field is no entry type. `Map[Text, Integer]` is
+  shorthand for `Map[(Text, Integer)]`. `Map[Pair]` in Brevity's source is not in this pass.
+- **The Map's key types** (Text and Integer, `map-and-collection-literals-2026-12-26.md`, "Keys") are a constraint
+  of the implementation so far, not of the wire: an entry type's first slot isn't held to them here.
+
 ## Type forms take `=` for `%` (the user)
 
-`%t`, `%or`, `%opt`, `%f` become `=t`, `=or`, `=opt`, `=f`, in messages and the service document alike.
+`%or`, `%opt`, `%f`, `%many` become `=or`, `=opt`, `=f`, `=many`, in messages and the service document alike.
+`%t` goes: a generic type is written as its head is, its name then its parameter (above), so `List[Integer]` is
+`["List", "Integer"]` and `Map[Text, Integer]` is `["Map", ["=", "Text", "Integer"]]`, in documents, `args`, `re` and
+heads alike. An array in a type's position headed by a type's name is that type with its parameter.
 An address segment led by `=` is quoted.
 
 **A tuple isn't a type** (the user). Types strung together in a tuple mint no type: a term does. So
