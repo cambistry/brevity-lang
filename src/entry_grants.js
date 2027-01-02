@@ -142,7 +142,7 @@ export function lowerEntryGrants(program) {
             if (writes && q.grant !== '*') throw new Error(`'${shownGrant(g)}' grants writes, and '${c.object.name}.${c.method}''s param ${idx + 1} isn't a '*' param`);
             if (!writes && q.grant !== '&') throw new Error(`'${shownGrant(g)}' grants reads, and '${c.object.name}.${c.method}''s param ${idx + 1} isn't a '&' param`);
             const grantOf = { sigil: q.grant, of: q.typeEnc };
-            a.expr = g.type === 'EntryGrant' ? { type: 'EntryAddress', object: g.object, key: g.key, grantOf } : { type: 'CellAddress', name: g.name, grantOf };
+            a.expr = g.type === 'EntryGrant' ? { type: 'EntryAddress', object: g.object, read: { type: 'Identifier', name: g.object }, key: g.key, grantOf } : { type: 'CellAddress', name: g.name, grantOf };
           });
           return;
         }
@@ -178,7 +178,7 @@ export function lowerEntryGrants(program) {
           if (!takesAddresses.has(fn)) return; // a local ref, shared in place
           const grantOf = { sigil: writes ? '*' : '&', of: p.grant?.of ?? p.typeEnc };
           let addr;
-          if (a.type === 'EntryGrant') addr = { type: 'EntryAddress', object: a.object, key: a.key, grantOf };
+          if (a.type === 'EntryGrant') addr = { type: 'EntryAddress', object: a.object, read: { type: 'Identifier', name: a.object }, key: a.key, grantOf };
           else if (held.has(a.name)) return; // passed on: the address, once viaAddress has run
           else if (cells.has(a.name)) addr = { type: 'CellAddress', name: a.name, grantOf };
           else throw new Error(`'${shownGrant(a)}': '${name}' takes an address, and a local ref has none: grant it to a function declared in its body`);
@@ -194,4 +194,24 @@ export function lowerEntryGrants(program) {
     callSites(actor.constructorBody, new Map(), new Set());
     for (const fn of takesAddresses) viaAddress(fn);
   }
+}
+
+// Who an entry's address is under (\`c[k]\` granted, \`#<:~C:1:[k]>\`), by its object's binding, once
+// its reads are marked (src/outer_reads.js): an instance of one of the file's classes held by the
+// actor granting it is named by that actor (\`held\`); one read from an enclosing actor, or any other
+// actor value, is its address already.
+export function settleEntryHolders(program) {
+  const classes = new Set((program.actors || []).map(a => a.name).filter(Boolean));
+  const seen = new Set();
+  const visit = (n) => {
+    if (!n || typeof n !== 'object' || seen.has(n)) return;
+    seen.add(n);
+    if (Array.isArray(n)) { n.forEach(visit); return; }
+    if (n.type === 'EntryAddress') {
+      const ty = n.read?.binding?.ty;
+      n.held = !n.read?.outer && typeof ty === 'string' && classes.has(ty.replace(/^:~?/, ''));
+    }
+    for (const k in n) if (k !== 'loc' && k !== 'binding' && n[k] && typeof n[k] === 'object') visit(n[k]);
+  };
+  for (const actor of program.actors || []) visit(actor);
 }

@@ -1960,10 +1960,8 @@ ${subRegLines.join('\n')}
   // relative to us as \`self\` is (\`#<:~count>\`). An instance of one of our classes is named by
   // us (bv_wire_own); any other actor value is its address already.
   if (expr.type === 'EntryAddress') {
-    const v = genRustExpr({ type: 'Identifier', name: expr.object }, typeEnv, eCtx);
-    const t = rustNameTy(expr) ?? (G.ctx.currentActor?.stateVarDecls || []).find(d => d.name === expr.object)?.ty;
-    const ours = typeof t === 'string' && (G.ctx.program?.actors || []).some(a => a.name && a.name === t.replace(/^:~?/, ''));
-    const at = ours ? `self.bv_wire_own(&bv_val(${v}.clone()))` : `bv_val(${v}.clone())`;
+    const v = genRustExpr(expr.read, typeEnv, eCtx);
+    const at = expr.held ? `self.bv_wire_own(&bv_val(${v}.clone()))` : `self.bv_rooted(&bv_val(${v}.clone()))`;
     return `json!(format!("#<{}:{}>", bv_addr_to(bv_addr_str(&${at})), bv_addr_quote(&format!("[{}]", ${genRustExpr(expr.key, typeEnv, eCtx)}))))`;
   }
   if (expr.type === 'CellAddress') return `json!(${JSON.stringify(`#<:${wireLabel(expr.name)}>`)})`;

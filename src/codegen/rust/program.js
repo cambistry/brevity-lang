@@ -2035,6 +2035,18 @@ ${[...(fileClassNeedsSelfPool ? ['            "self" => self.self_instances.get(
         }
     }
 
+    // An actor of the file held as itself (one read from an enclosing actor, an in-process handle,
+    // \`c/1\`): its address as the file names it, published as it leaves (bv_wire_own); any other
+    // value as it is.
+    #[allow(dead_code)]
+    fn bv_rooted(&mut self, v: &Value) -> Value {
+        match v {
+${publishesClasses ? `            Value::Actor(..) => self.bv_wire_own(v),
+            Value::String(h) if !h.starts_with('#') && self.state_of(h).is_some() => self.bv_wire_own(&bv_actor(h.clone())),
+` : ''}            _ => v.clone(),
+        }
+    }
+
     // A class subscribing to a cell of an actor it's declared in, level actors up the
     // chain. The file's subscribers are cell_subs; a class's are in its actor's state.
     // An entry from "__inst:class:id:slot" is an instance's callback (bv_inst_sub_at).

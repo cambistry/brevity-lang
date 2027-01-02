@@ -27,6 +27,7 @@ import { lowerPublicClassCalls, addConstructHandlers } from './public_classes.js
 import { resolveTypePaths, checkTypeClassConflicts } from './type_paths.js';
 import { lowerOwnCellWrites } from './published_cells.js';
 import { markOuterReads, enclosingChain } from './outer_reads.js';
+import { settleEntryHolders } from './entry_grants.js';
 import { resolveNames, point, boundAs } from './names.js';
 import { isHiddenOverload } from './fn_arms.js';
 import { typeProgram, typed } from './typing.js';
@@ -2388,6 +2389,8 @@ function validateProgram(ast, options = {}) {
   lowerParamScope(ast);
   lowerOwnCellWrites(ast);
   markOuterReads(ast);
+  // An entry's address: whether the actor granting it names its object (src/entry_grants.js).
+  settleEntryHolders(ast);
   typeHoleReplies(ast);
   checkNullableUses(ast);
   // Once every call is typed: a lambda's params, from where it's passed.

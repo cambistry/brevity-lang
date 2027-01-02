@@ -74,6 +74,10 @@ export const CONTRACT = {
     late: 'functions/call_to.front.test.js', reply: 'functions/call_to.front.test.js' },
   // A read or write of an enclosing actor's cell: its address (src/call_to.js).
   Identifier: { to: 'functions/call_to.front.test.js' },
+  // A granted entry's address (\`c[k]\`, src/entry_grants.js): its object read as any name is
+  // (\`read\`, an enclosing actor's by its \`to\`), and whether the actor granting it holds that
+  // object, an instance of one of the file's classes, and so names it (\`held\`).
+  EntryAddress: { read: 'operators/entry_address.front.test.js', held: 'operators/entry_address.front.test.js' },
   // A read of a cell written in place that keeps nothing of its Map (`passing`, src/in_place_writes.js).
   RefRead: { to: 'functions/call_to.front.test.js', passing: 'core_types/in_place_writes.front.test.js' },
   // A \`*Map\` cell's write of its own value in place (`inPlace`, src/in_place_writes.js).

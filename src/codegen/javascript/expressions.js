@@ -1347,13 +1347,10 @@ export function genExpr(ctx, expr) {
   // A granted address (src/entry_grants.js): an actor's entry, \`c:[k]\`, or a cell of ours,
   // relative to us as \`self\` is (\`#<:~count>\`).
   if (expr.type === 'EntryAddress') {
-    // An instance of one of our classes is named by us (#_wireOwn); any other actor value is
-    // its address already.
-    const v = genExpr(ctx, { type: 'Identifier', name: expr.object });
-    const t = nameTy(expr) ?? (ctx.currentActor?.stateVarDecls || []).find(d => d.name === expr.object)?.ty
-      ?? (ctx.currentActor?.initBody || []).find(s => s?.type === 'StateAssign' && s.name === expr.object)?.value?.callee?.name;
-    const ours = typeof t === 'string' && (ctx.program?.actors || []).some(a => a.name && a.name === t.replace(/^:~?/, ''));
-    return `('#<' + _addr_unbracket(${ours ? `this.#_wireOwn(${v})` : v}) + ':' + _addr_quote('[' + ${genExpr(ctx, expr.key)} + ']') + '>')`;
+    // An instance we hold is named by us (#_wireOwn, \`held\`, src/entry_grants.js); any other actor
+    // value is its address already.
+    const v = genExpr(ctx, expr.read);
+    return `('#<' + _addr_unbracket(${expr.held ? `this.#_wireOwn(${v})` : `_bv_rooted(${v})`}) + ':' + _addr_quote('[' + ${genExpr(ctx, expr.key)} + ']') + '>')`;
   }
   if (expr.type === 'CellAddress') return JSON.stringify(`#<:${wireLabel(expr.name)}>`);
   if (expr.type === 'ActorValue') return JSON.stringify(expr.declaredAddress);

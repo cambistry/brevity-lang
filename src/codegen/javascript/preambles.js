@@ -624,6 +624,17 @@ const _bvHoldsActor = (v) => _bv_is_addr(v) || (typeof v === 'string' && v.start
   || (v != null && typeof v === 'object' && typeof v._receive === 'function');
 // A function value: the function, its address and its signature's tag beside it, under
 // \`Symbol.for\`'s mark; on the wire, its address (_bv_sorted).
+// An actor of the file held as itself (one read from an enclosing actor): its address as the file's
+// actor names it, published as it leaves (_wireName), else from the file's root (_rootPath); any
+// other value as it is.
+const _bv_rooted = (v) => {
+  if (v == null || typeof v !== 'object' || typeof v._rootPath !== 'function') return v;
+  let root = v;
+  while (root._enclosing?.()) root = root._enclosing();
+  if (root !== v && typeof root._wireName === 'function') return root._wireName(v);
+  const at = v._rootPath();
+  return typeof at === 'string' ? '#<' + at + '>' : v;
+};
 const _bvFn = (f, address, ty) => Object.defineProperty(f, Symbol.for('bv.fn'), { value: { address, ty } });
 // A reply tagged with a type (a dependency's tag spelled with its local name, an unknown
 // authority, one this program declares too) comes in as the type the caller expects, each field

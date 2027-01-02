@@ -5,6 +5,7 @@ import { wireLabel, intrinsicArm } from '../wire_labels.js';
 // cells, make a call to one of its dependencies, and take note of a class waiting on
 // a reply from the wire. `loop` is the wait to go back to.
 const serveClasses = (loop) => `{bv_outer_get, OFrom_, OKey_, ORef_} -> bv_answer_outer_(OFrom_, OKey_, ORef_), ${loop};
+        {bv_wire_name, NFrom_, NPid_, NRef_} -> NFrom_ ! {bv_reply, NRef_, bv_wire_own_(NPid_)}, ${loop};
         {bv_outer_sub, SFrom_, SKey_, SId_, SRef_} -> bv_answer_outer_sub_(SFrom_, SKey_, SId_, SRef_), ${loop};
         {bv_outer_unsub, UFrom_, UKey_, UId_} -> bv_answer_outer_unsub_(UFrom_, UKey_, UId_), ${loop};
         {bv_outer_op, PFrom_, PClass_, POp_, PPayload_, PRef_} -> bv_answer_outer_op_(PFrom_, PClass_, POp_, PPayload_, PRef_), ${loop};
@@ -1406,6 +1407,18 @@ bv_inst_get_(Pid, Key) when is_pid(Pid) ->
     Pid ! {bv_get, self(), Key, Ref_},
     receive {bv_reply, Ref_, V_} -> V_ after 5000 -> null end;
 bv_inst_get_(_, _) -> null.
+%% An actor of the file held as itself (one read from an enclosing actor, a pid): its address as
+%% the file names it, published as it leaves (bv_wire_own_, asked of the file by a class's
+%% process); any other value as it is.
+bv_rooted_(Pid) when is_pid(Pid) ->
+    case bv_outer_() of
+        Self_ when Self_ =:= self() -> bv_wire_own_(Pid);
+        File_ ->
+            Ref_ = make_ref(),
+            File_ ! {bv_wire_name, self(), Pid, Ref_},
+            receive {bv_reply, Ref_, V_} -> V_ end
+    end;
+bv_rooted_(V) -> V.
 %% A handler's exception, which its caller gets as \`ex\`: told on stderr too, one line of JSON
 %% after \`bv-fault \`, for a host to keep (wire's fault log): the module, the op, the message
 %% and why, with the stack.

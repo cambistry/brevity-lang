@@ -72,6 +72,9 @@ export function printContract(node) {
     // A member read: its member, and the tag its reply is read as.
     case 'DotAccessExpr':
       return `.${node.property}${node.replyAs === undefined ? '' : `, read as ${JSON.stringify(node.replyAs)}`}`;
+    // A granted entry's address: its object's read, and whether the granting actor names it.
+    case 'EntryAddress':
+      return `${printContract(node.read)}[…]${node.held ? ', held' : ''}`;
     // A read or write of an enclosing actor's cell: the address it is sent to.
     // A read of a cell written in place: \`passing\` where it keeps nothing of its Map.
     case 'Identifier': case 'RefRead':

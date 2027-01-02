@@ -1229,7 +1229,9 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
   // A granted address (src/entry_grants.js): an actor's entry, \`c:[k]\`, or a cell of ours,
   // relative to us as \`self\` is (\`#<:~count>\`).
   // A child of ours (a pid) is named by us (bv_wire_own_); any other actor value is its address.
-  if (expr.type === 'EntryAddress') return `iolist_to_binary([<<"#<">>, bv_to_addr_(bv_wire_own_(${genExpr(ctx, { type: 'Identifier', name: expr.object }, typeEnv, sCtx)})), <<":">>, bv_entry_token_(${genExpr(ctx, expr.key, typeEnv, sCtx)}), <<">">>])`;
+  // An instance we hold is named by us (bv_wire_own_, \`held\`, src/entry_grants.js); any other
+  // actor value is its address already.
+  if (expr.type === 'EntryAddress') return `iolist_to_binary([<<"#<">>, bv_to_addr_(${expr.held ? `bv_wire_own_(${genExpr(ctx, expr.read, typeEnv, sCtx)})` : `bv_rooted_(${genExpr(ctx, expr.read, typeEnv, sCtx)})`}), <<":">>, bv_entry_token_(${genExpr(ctx, expr.key, typeEnv, sCtx)}), <<">">>])`;
   if (expr.type === 'CellAddress') return erlString(`#<:${wireLabel(expr.name)}>`);
   if (expr.type === 'ActorValue') return erlString(expr.declaredAddress);
   // One of the actor's own functions as a value (src/validate.js lowerFnRefReplies).

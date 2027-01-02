@@ -2116,6 +2116,10 @@ ${homeExt ? homeExt.methods : ''}${publishesClasses ? `  // An actor made by \`#
     return b ? ':' + b.addr : null;
   }
 
+  // An actor of ours as the wire names it, published as it leaves (#_wireOwn): an instance a class
+  // of ours read from us, granting its entry (_bv_rooted).
+  _wireName(v) { return this.#_wireOwn(v); }
+
   #_bornAs(v) {
     if (this.#_addrOf.has(v)) return { addr: this.#_addrOf.get(v), tag: this.#_tyOf.get(v) };
     if (this.#_bornAddr.has(v)) return this.#_bornAddr.get(v);

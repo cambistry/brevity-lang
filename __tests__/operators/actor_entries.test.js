@@ -184,6 +184,12 @@ const made = String.raw`
 
     \ Granted to another file.
     @go! = (k Text) -> { Svc.put!(*c[k], "v") }
+    \ The same, from a class's function: the entry is the file's instance's.
+    K = () -> *{
+      @k! = (k Text) -> { Svc.put!(*c[k], "v") }
+    }
+    kk = K()
+    @inClass! = (k Text) -> { kk.k!(k) }
 `;
 
 // \`c[k]\` on an actor this one made reads the entry through its \`@[key]\`, and
@@ -290,6 +296,14 @@ describe('an actor\'s entry granted to another file', () => {
       { output: { id: '1', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '2', op: 'written', fr: 'c' } },
       { output: { id: '2', re: 'g=g!+v', ty: ['%t', 'List', 'Text'], to: 'c' } },
+    );
+  });
+  it("from a class's function, goes as the file's instance's address", async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: { 'inClass!': 'g' }, ty: 'Text', fr: 'c' } },
+      { output: { id: '1', op: { 'put!': ['#<:~C:1:[g]>', 'v'] }, ty: ['*Text', 'Text'], to: './svc', fr: ':~K:1:k!' } },
+      { input: { id: 's1', op: '$get', to: ':~C:1:[g]', fr: './svc' } },
+      { output: { id: 's1', re: 'g!', ty: 'Text', to: './svc', fr: ':~C:1:[g]' } },
     );
   });
 });

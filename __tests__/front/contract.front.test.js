@@ -139,6 +139,8 @@ describe("the tree's contract", () => {
     'Address.held': [{ type: 'DotCallExpr', method: 'm', to: { kind: 'value', name: 'p', path: [] } }, (n) => { n.to = { ...n.to, held: true }; }],
     'Address.reply': [{ type: 'DotCallExpr', method: 'm', to: { kind: 'value', path: [] } }, (n) => { n.to = { ...n.to, reply: true }; }],
     'Identifier.to': [{ type: 'Identifier', name: 'k' }, set('to', { kind: 'static', name: 'k', owner: 'Other' })],
+    'EntryAddress.read': [{ type: 'EntryAddress', read: { type: 'Identifier', name: 'c' } }, set('read', { type: 'Identifier', name: 'd' })],
+    'EntryAddress.held': [{ type: 'EntryAddress', read: { type: 'Identifier', name: 'c' } }, set('held', true)],
     'RefRead.to': [{ type: 'RefRead', name: 'k' }, set('to', { kind: 'static', name: 'k', owner: 'Other' })],
     'OuterSet.to': [{ type: 'OuterSet', name: 'k' }, set('to', { kind: 'static', name: 'k', owner: 'Other' })],
     'ActorSetStatement.receiver': [{ type: 'ActorSetStatement', name: 'b', receiver: { type: 'Identifier', name: 'b' } }, (n) => { n.receiver = { type: 'Identifier', name: 'b', to: { kind: 'static', name: 'b', owner: null, up: 1 } }; }],
