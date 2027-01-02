@@ -1,5 +1,6 @@
 ---
 created: 2026-12-30
+branch: t/fix-a-function-value-from-another-actor-or-the-wire-held-as-anything-goes-out-as-text-on-js
 ---
 # Fix: a function value from another actor or the wire, held as Anything, goes out as Text on js
 
