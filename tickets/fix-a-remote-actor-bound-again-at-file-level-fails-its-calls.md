@@ -1,5 +1,6 @@
 ---
 created: 2026-12-30
+branch: t/fix-a-remote-actor-bound-again-at-file-level-fails-its-calls
 ---
 # Fix: a remote actor bound again at file level fails its calls on rust, and sends them with no `fr` on js
 
