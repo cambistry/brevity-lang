@@ -1,3 +1,4 @@
+rust-runs-a-silent-self-call-up-to-its-first-wait
 a-hole-that-reads-no-cell-is-warned
 a-direct-call-passes-values-as-the-program-holds-them
 the-tests-and-fixtures-write-heads-not-ty

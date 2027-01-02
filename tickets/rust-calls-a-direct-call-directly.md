@@ -14,3 +14,7 @@ A silent self-call keeps decision 3 on rust too, direct or a message: today it r
 ## Claimed (2027-01-02)
 
 Its waits are dropped at claim. `the-lowered-tree-marks-each-direct-call` is a sibling in Review on the epic's one branch. `fix-the-rust-board-faults-as-list-ticket-on-the-live-board` (Accepted, not landed) holds only the rust board's profile: the board faults there without it, so the on/off row on the board is taken once it lands. The suite runs both ways meanwhile.
+
+## Decision 3 on rust (the user, 2027-01-02)
+
+A silent self-call's fault is isolated in this step: the callee ends, the caller goes on, with the switch on and off. Running a silent self-call only up to its first wait, then letting the caller go on, is option A: rust's code that may wait is made resumable, in `rust-runs-a-silent-self-call-up-to-its-first-wait` (To Do), after the epic. A function that never waits stays a plain synchronous direct call. This step tests the fault half.
