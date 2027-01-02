@@ -1,5 +1,6 @@
 ---
 created: 2027-01-01
+after: fix-a-text-or-element-reply-in-a-child-slot-hangs-the-page
 ---
 # Fix: an element's value child of a union is tagged with the union's text
 
