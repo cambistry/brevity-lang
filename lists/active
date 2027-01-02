@@ -9,5 +9,4 @@ a-subscription-and-a-relay-reach-their-subscriber
 the-page-takes-its-elements-and-live-texts
 a-send-is-checked-against-its-shape
 the-type-forms-take-the-equals-prefix
-fix-value-is-read-as-a-type
 fix-a-starred-name-beside-a-named-item-in-a-destructure-fails
