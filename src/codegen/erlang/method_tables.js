@@ -56,16 +56,16 @@ export const ERL_BLOB_METHODS = {
   'replace':     ({ s, expr, genArg }) => {
     const rep = genArg(2);
     if (expr.args[1].type === 'RegexLiteral') return `re:replace(${s}, ${genArg(1)}, ${rep}, [global, {return, binary}])`;
-    return `binary:replace(${s}, ${genArg(1)}, ${rep}, [global])`;
+    return `bv_replace_all_(${s}, ${genArg(1)}, ${rep}, blob)`;
   },
   'replace_first': ({ s, expr, genArg }) => {
     const rep = genArg(2);
     if (expr.args[1].type === 'RegexLiteral') return `re:replace(${s}, ${genArg(1)}, ${rep}, [{return, binary}])`;
-    return `binary:replace(${s}, ${genArg(1)}, ${rep})`;
+    return `bv_replace_first_(${s}, ${genArg(1)}, ${rep})`;
   },
   'split':       ({ s, expr, genArg }) => {
     if (expr.args[1].type === 'RegexLiteral') return `re:split(${s}, ${genArg(1)}, [{return, binary}])`;
-    return `binary:split(${s}, ${genArg(1)}, [global])`;
+    return `bv_split_(${s}, ${genArg(1)}, blob)`;
   },
   'lines':       ({ s }) => `binary:split(${s}, [<<$\\n>>, <<$\\r, $\\n>>], [global])`,
   'concat':      ({ s, genArg }) => { const b2 = genArg(1); return `<<${wrapBin(s)}/binary, ${wrapBin(b2)}/binary>>`; },
@@ -131,16 +131,16 @@ export const ERL_TEXT_METHODS = {
   'replace':     ({ s, expr, genArg }) => {
     const rep = genArg(2);
     if (expr.args[1].type === 'RegexLiteral') return `re:replace(${s}, ${genArg(1)}, ${rep}, [global, {return, binary}])`;
-    return `binary:replace(${s}, ${genArg(1)}, ${rep}, [global])`;
+    return `bv_replace_all_(${s}, ${genArg(1)}, ${rep}, text)`;
   },
   'replace_first': ({ s, expr, genArg }) => {
     const rep = genArg(2);
     if (expr.args[1].type === 'RegexLiteral') return `re:replace(${s}, ${genArg(1)}, ${rep}, [{return, binary}])`;
-    return `binary:replace(${s}, ${genArg(1)}, ${rep})`;
+    return `bv_replace_first_(${s}, ${genArg(1)}, ${rep})`;
   },
   'split':       ({ s, expr, genArg }) => {
     if (expr.args[1].type === 'RegexLiteral') return `re:split(${s}, ${genArg(1)}, [{return, binary}])`;
-    return `binary:split(${s}, ${genArg(1)}, [global])`;
+    return `bv_split_(${s}, ${genArg(1)}, text)`;
   },
   'lines':       ({ s }) => `binary:split(${s}, [<<$\\n>>, <<$\\r, $\\n>>], [global])`,
   'concat':      ({ s, genArg }) => { const t2 = genArg(1); return `<<${wrapBin(s)}/binary, ${wrapBin(t2)}/binary>>`; },
@@ -193,16 +193,16 @@ export const ERL_GRAPHEME_METHODS = {
   'replace':     ({ s, expr, genArg }) => {
     const rep = genArg(2);
     if (expr.args[1].type === 'RegexLiteral') return `re:replace(${s}, ${genArg(1)}, ${rep}, [global, {return, binary}])`;
-    return `binary:replace(${s}, ${genArg(1)}, ${rep}, [global])`;
+    return `bv_replace_all_(${s}, ${genArg(1)}, ${rep}, grapheme)`;
   },
   'replace_first': ({ s, expr, genArg }) => {
     const rep = genArg(2);
     if (expr.args[1].type === 'RegexLiteral') return `re:replace(${s}, ${genArg(1)}, ${rep}, [{return, binary}])`;
-    return `binary:replace(${s}, ${genArg(1)}, ${rep})`;
+    return `bv_replace_first_(${s}, ${genArg(1)}, ${rep})`;
   },
   'split':       ({ s, expr, genArg }) => {
     if (expr.args[1].type === 'RegexLiteral') return `re:split(${s}, ${genArg(1)}, [{return, binary}])`;
-    return `binary:split(${s}, ${genArg(1)}, [global])`;
+    return `bv_split_(${s}, ${genArg(1)}, grapheme)`;
   },
   'lines':       ({ s }) => `binary:split(${s}, [<<$\\n>>, <<$\\r, $\\n>>], [global])`,
   'concat':      ({ s, genArg }) => { const g2 = genArg(1); return `<<${wrapBin(s)}/binary, ${wrapBin(g2)}/binary>>`; },

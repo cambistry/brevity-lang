@@ -326,6 +326,25 @@ function _bv_text_after(t, needle) {
 function _bv_graphemes(s) {
   return [...new Intl.Segmenter().segment(s)].map(g => g.segment);
 }
+// A pattern the program gives may be "". Split on, it gives the value's units (a Text's scalars,
+// a grapheme Text's graphemes, a Blob's bytes), none for an empty value. Replaced, it goes before
+// each unit and at the end.
+function _bv_scalars(s) { return [...s]; }
+function _bv_split(s, p, units) { return p === '' ? units(s) : s.split(p); }
+function _bv_replace_all(s, p, r, units) { return p === '' ? units(s).map(u => r + u).join('') + r : s.replaceAll(p, r); }
+function _bv_blob_split(b, p) {
+  if (p.length === 0) return Array.from(b, x => Uint8Array.of(x));
+  return _bv_dec.decode(b).split(_bv_dec.decode(p)).map(t => _bv_enc.encode(t));
+}
+function _bv_blob_replace_all(b, p, r) {
+  if (p.length === 0) {
+    const out = [];
+    for (const x of b) out.push(...r, x);
+    out.push(...r);
+    return Uint8Array.from(out);
+  }
+  return _bv_enc.encode(_bv_dec.decode(b).replaceAll(_bv_dec.decode(p), _bv_dec.decode(r)));
+}
 function _bv_grapheme_index_of(s, needle) {
   const idx = s.indexOf(needle);
   if (idx === -1) return -1;

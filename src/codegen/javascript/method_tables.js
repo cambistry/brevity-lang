@@ -53,12 +53,11 @@ export const JS_BLOB_METHODS = {
   'trim_end':    ({ s }) => bytesOf(`${textOf(s)}.trimEnd()`),
   'replace':     ({ s, expr, genArg }) => {
     const old = expr.args[1];
-    const rep = textOf(genArg(2));
     if (old.type === 'RegexLiteral') {
       const flags = old.flags.includes('g') ? old.flags : old.flags + 'g';
-      return bytesOf(`${textOf(s)}.replace(/${old.pattern}/${flags}, ${rep})`);
+      return bytesOf(`${textOf(s)}.replace(/${old.pattern}/${flags}, ${textOf(genArg(2))})`);
     }
-    return bytesOf(`${textOf(s)}.replaceAll(${textOf(genArg(1))}, ${rep})`);
+    return `_bv_blob_replace_all(${B(s)}, ${B(genArg(1))}, ${B(genArg(2))})`;
   },
   'replace_first': ({ s, expr, genArg }) => {
     const old = expr.args[1];
@@ -69,7 +68,10 @@ export const JS_BLOB_METHODS = {
     }
     return bytesOf(`${textOf(s)}.replace(${textOf(genArg(1))}, ${rep})`);
   },
-  'split':       ({ s, expr, genArg }) => `_List.from(${textOf(s)}.split(${needle(expr, genArg)}).map(p => ${bytesOf('p')}))`,
+  'split':       ({ s, expr, genArg }) => {
+    if (expr.args[1].type === 'RegexLiteral') return `_List.from(${textOf(s)}.split(${genArg(1)}).map(p => ${bytesOf('p')}))`;
+    return `_List.from(_bv_blob_split(${B(s)}, ${B(genArg(1))}))`;
+  },
   'lines':       ({ s }) => `_List.from(${textOf(s)}.split(/\\r?\\n/).map(p => ${bytesOf('p')}))`,
   'concat':      ({ s, genArg }) => `_bv_blob_concat(${B(s)}, ${B(genArg(1))})`,
   'append':      ({ s, genArg }) => `_bv_blob_concat(${B(s)}, ${B(genArg(1))})`,
@@ -122,7 +124,7 @@ export const JS_TEXT_METHODS = {
       const flags = old.flags.includes('g') ? old.flags : old.flags + 'g';
       return `${s}.replace(/${old.pattern}/${flags}, ${rep})`;
     }
-    return `${s}.replaceAll(${genArg(1)}, ${rep})`;
+    return `_bv_replace_all(${s}, ${genArg(1)}, ${rep}, _bv_scalars)`;
   },
   'replace_first': ({ s, expr, genArg }) => {
     const old = expr.args[1];
@@ -140,7 +142,7 @@ export const JS_TEXT_METHODS = {
   'trim_end':    ({ s }) => `${s}.trimEnd()`,
   'before':      ({ s, genArg }) => `_bv_text_before(${s}, ${genArg(1)})`,
   'after':       ({ s, genArg }) => `_bv_text_after(${s}, ${genArg(1)})`,
-  'split':       ({ s, genArg }) => `_List.from(${s}.split(${genArg(1)}))`,
+  'split':       ({ s, genArg }) => `_List.from(_bv_split(${s}, ${genArg(1)}, _bv_scalars))`,
   'lines':       ({ s }) => `_List.from(${s}.split(/\\r?\\n/))`,
   'concat':      ({ s, genArg }) => `(${s} + ${genArg(1)})`,
   'append':      ({ s, genArg }) => `(${s} + ${genArg(1)})`,
@@ -190,7 +192,7 @@ export const JS_GRAPHEME_METHODS = {
       const flags = old.flags.includes('g') ? old.flags : old.flags + 'g';
       return `${s}.replace(/${old.pattern}/${flags}, ${rep})`;
     }
-    return `${s}.replaceAll(${genArg(1)}, ${rep})`;
+    return `_bv_replace_all(${s}, ${genArg(1)}, ${rep}, _bv_graphemes)`;
   },
   'replace_first': ({ s, expr, genArg }) => {
     const old = expr.args[1];
@@ -201,7 +203,7 @@ export const JS_GRAPHEME_METHODS = {
     }
     return `${s}.replace(${genArg(1)}, ${rep})`;
   },
-  'split':       ({ s, genArg }) => `_List.from(${s}.split(${genArg(1)}))`,
+  'split':       ({ s, genArg }) => `_List.from(_bv_split(${s}, ${genArg(1)}, _bv_graphemes))`,
   'lines':       ({ s }) => `_List.from(${s}.split(/\\r?\\n/))`,
   'concat':      ({ s, genArg }) => `(${s} + ${genArg(1)})`,
   'append':      ({ s, genArg }) => `(${s} + ${genArg(1)})`,

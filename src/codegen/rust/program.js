@@ -3763,6 +3763,35 @@ fn bv_graphemes<'a>(s: &'a str) -> Vec<&'a str> {
     result
 }
 
+// A pattern the program gives may be "". Split on, it gives the value's units (a Text's scalars,
+// a grapheme Text's graphemes, a Blob's bytes), none for an empty value. Replaced, it goes before
+// each unit and at the end.
+fn bv_scalars(s: &str) -> Vec<&str> {
+    s.char_indices().map(|(i, c)| &s[i..i + c.len_utf8()]).collect()
+}
+fn bv_split_in(s: &str, p: &str, units: fn(&str) -> Vec<&str>) -> Value {
+    if p.is_empty() { return Value::Array(units(s).into_iter().map(|u| Value::String(u.to_string())).collect()); }
+    Value::Array(s.split(p).map(|x| Value::String(x.to_string())).collect())
+}
+fn bv_replace_in(s: &str, p: &str, r: &str, units: fn(&str) -> Vec<&str>) -> String {
+    if !p.is_empty() { return s.replace(p, r); }
+    let mut out = String::new();
+    for u in units(s) { out.push_str(r); out.push_str(u); }
+    out.push_str(r);
+    out
+}
+fn bv_blob_split(b: &[u8], p: &[u8]) -> Value {
+    if p.is_empty() { return Value::Array(b.iter().map(|x| Value::Blob(vec![*x])).collect()); }
+    Value::Array(bv_blob_text(b).split(&*bv_blob_text(p)).map(|x| Value::Blob(x.as_bytes().to_vec())).collect())
+}
+fn bv_blob_replace(b: &[u8], p: &[u8], r: &[u8]) -> BvBlob {
+    if !p.is_empty() { return BvBlob(bv_blob_text(b).replace(&*bv_blob_text(p), &bv_blob_text(r)).into_bytes()); }
+    let mut out = Vec::new();
+    for x in b { out.extend_from_slice(r); out.push(*x); }
+    out.extend_from_slice(r);
+    BvBlob(out)
+}
+
 fn bv_blob_to_hex(b: &[u8]) -> String {
     b.iter().map(|b| format!("{:02x}", b)).collect()
 }

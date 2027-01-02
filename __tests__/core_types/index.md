@@ -87,6 +87,7 @@ Also tested here, each file by its first `describe`:
 - [`decimal.test.js`](decimal.test.js): Decimal addition
 - [`element_index.test.js`](element_index.test.js): a function given the element's index
 - [`empty_list_and_null.test.js`](empty_list_and_null.test.js): the empty List and null
+- [`empty_pattern.test.js`](empty_pattern.test.js): a Text, grapheme Text or Blob method given `""` as its pattern
 - [`float.test.js`](float.test.js): Float addition
 - [`grapheme_text.test.js`](grapheme_text.test.js): GraphemeText via DI — a constructor document
 - [`integer.test.js`](integer.test.js): Integer addition

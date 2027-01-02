@@ -64,9 +64,8 @@ export const RUST_BLOB_METHODS = {
   'trim_start':  ({ s }) => bytesOf(`${textOf(s)}.trim_start().to_string()`),
   'trim_end':    ({ s }) => bytesOf(`${textOf(s)}.trim_end().to_string()`),
   'replace':     ({ s, expr, genArg }) => {
-    const rep = `&*${textOf(B(genArg(2)))}`;
-    if (expr.args[1].type === 'RegexLiteral') return bytesOf(`${genArg(1)}.replace_all(&${textOf(s)}, ${rep}).to_string()`);
-    return bytesOf(`${textOf(s)}.replace(${needle(expr, genArg)}, ${rep})`);
+    if (expr.args[1].type === 'RegexLiteral') return bytesOf(`${genArg(1)}.replace_all(&${textOf(s)}, &*${textOf(B(genArg(2)))}).to_string()`);
+    return `bv_blob_replace(&${s}, &${B(genArg(1))}, &${B(genArg(2))})`;
   },
   'replace_first': ({ s, expr, genArg }) => {
     const rep = `&*${textOf(B(genArg(2)))}`;
@@ -75,7 +74,7 @@ export const RUST_BLOB_METHODS = {
   },
   'split':       ({ s, expr, genArg }) => {
     if (expr.args[1].type === 'RegexLiteral') return `Value::Array(${genArg(1)}.split(&${textOf(s)}).map(|p| Value::Blob(p.as_bytes().to_vec())).collect::<Vec<_>>())`;
-    return `Value::Array(${textOf(s)}.split(${needle(expr, genArg)}).map(|p| Value::Blob(p.as_bytes().to_vec())).collect::<Vec<_>>())`;
+    return `bv_blob_split(&${s}, &${B(genArg(1))})`;
   },
   'lines':       ({ s }) => `Value::Array(${textOf(s)}.lines().map(|l| Value::Blob(l.as_bytes().to_vec())).collect::<Vec<_>>())`,
   'concat':      ({ s, genArg }) => `bv_blob_concat(&${s}, &${B(genArg(1))})`,
@@ -154,7 +153,7 @@ export const RUST_TEXT_METHODS = {
   'replace':     ({ s, expr, genArg }) => {
     const rep = genArg(2);
     if (expr.args[1].type === 'RegexLiteral') return `${genArg(1)}.replace_all(&*(${s}), &*${rep}).to_string()`;
-    return `${s}.replace(&*${genArg(1)}, &*${rep})`;
+    return `bv_replace_in(&*${s}, &*${genArg(1)}, &*${rep}, bv_scalars)`;
   },
   'replace_first': ({ s, expr, genArg }) => {
     const rep = genArg(2);
@@ -163,7 +162,7 @@ export const RUST_TEXT_METHODS = {
   },
   'split':       ({ s, expr, genArg }) => {
     if (expr.args[1].type === 'RegexLiteral') return `Value::Array(${genArg(1)}.split(${s}).map(|p| Value::String(p.to_string())).collect::<Vec<_>>())`;
-    return `Value::Array(${s}.split(&*${genArg(1)}).map(|p| Value::String(p.to_string())).collect::<Vec<_>>())`;
+    return `bv_split_in(&*${s}, &*${genArg(1)}, bv_scalars)`;
   },
   'lines':       ({ s }) => `Value::Array(${s}.lines().map(|l| Value::String(l.to_string())).collect::<Vec<_>>())`,
   'concat':      ({ s, genArg }) => `format!("{}{}", ${s}, ${genArg(1)})`,
@@ -222,7 +221,7 @@ export const RUST_GRAPHEME_METHODS = {
   'replace':     ({ s, expr, genArg }) => {
     const rep = genArg(2);
     if (expr.args[1].type === 'RegexLiteral') return `${genArg(1)}.replace_all(&*(${s}), &*${rep}).to_string()`;
-    return `${s}.replace(&*${genArg(1)}, &*${rep})`;
+    return `bv_replace_in(&*${s}, &*${genArg(1)}, &*${rep}, bv_graphemes)`;
   },
   'replace_first': ({ s, expr, genArg }) => {
     const rep = genArg(2);
@@ -231,7 +230,7 @@ export const RUST_GRAPHEME_METHODS = {
   },
   'split':       ({ s, expr, genArg }) => {
     if (expr.args[1].type === 'RegexLiteral') return `Value::Array(${genArg(1)}.split(${s}).map(|p| Value::String(p.to_string())).collect::<Vec<_>>())`;
-    return `Value::Array(${s}.split(&*${genArg(1)}).map(|p| Value::String(p.to_string())).collect::<Vec<_>>())`;
+    return `bv_split_in(&*${s}, &*${genArg(1)}, bv_graphemes)`;
   },
   'lines':       ({ s }) => `Value::Array(${s}.lines().map(|l| Value::String(l.to_string())).collect::<Vec<_>>())`,
   'concat':      ({ s, genArg }) => `format!("{}{}", ${s}, ${genArg(1)})`,

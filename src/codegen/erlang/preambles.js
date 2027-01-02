@@ -2133,7 +2133,7 @@ brevity_grapheme_slice(Bin, Start, End) ->
     unicode:characters_to_binary(Sliced).
 
 brevity_grapheme_index_of(Bin, Sub) ->
-    case binary:match(Bin, Sub) of
+    case bv_match_(Bin, Sub) of
         {Pos, _} -> string:length(binary:part(Bin, 0, Pos));
         nomatch -> -1
     end.
@@ -2151,7 +2151,7 @@ brevity_blob_reverse(<<B, Rest/binary>>, Acc) ->
     brevity_blob_reverse(Rest, <<B, Acc/binary>>).
 
 brevity_blob_index_of(Bin, Sub) ->
-    case binary:match(Bin, Sub) of
+    case bv_match_(Bin, Sub) of
         {Pos, _} -> Pos;
         nomatch -> -1
     end.
@@ -2219,8 +2219,23 @@ brevity_grapheme_from(Bin, N) ->
     Skip = if N < 0 -> 0; N > Sz -> Sz; true -> N end,
     unicode:characters_to_binary(lists:nthtail(Skip, Gs)).
 
+%% A pattern the program gives may be "": it's found at the start. Split on, it gives the value's
+%% units (a Text's scalars, a grapheme Text's graphemes, a Blob's bytes), none for an empty value.
+%% Replaced, it goes before each unit and at the end.
+bv_match_(_Bin, <<>>) -> {0, 0};
+bv_match_(Bin, Sub) -> binary:match(Bin, Sub).
+bv_replace_all_(Bin, <<>>, Rep, Unit) -> iolist_to_binary([[Rep, U] || U <- bv_units_(Unit, Bin)] ++ [Rep]);
+bv_replace_all_(Bin, Sub, Rep, _) -> binary:replace(Bin, Sub, Rep, [global]).
+bv_replace_first_(Bin, <<>>, Rep) -> <<Rep/binary, Bin/binary>>;
+bv_replace_first_(Bin, Sub, Rep) -> binary:replace(Bin, Sub, Rep).
+bv_split_(Bin, <<>>, Unit) -> bv_units_(Unit, Bin);
+bv_split_(Bin, Sub, _) -> binary:split(Bin, Sub, [global]).
+bv_units_(text, Bin) -> [unicode:characters_to_binary([C]) || C <- unicode:characters_to_list(Bin)];
+bv_units_(grapheme, Bin) -> [unicode:characters_to_binary([G]) || G <- brevity_grapheme_list(Bin)];
+bv_units_(blob, Bin) -> [<<B>> || <<B>> <= Bin].
+
 brevity_text_contains(Bin, Sub) ->
-    binary:match(Bin, Sub) =/= nomatch.
+    bv_match_(Bin, Sub) =/= nomatch.
 
 brevity_text_starts_with(Bin, Prefix) ->
     N = byte_size(Prefix),
@@ -2232,19 +2247,19 @@ brevity_text_ends_with(Bin, Suffix) ->
     case S >= 0 of true -> binary:part(Bin, S, N) =:= Suffix; false -> false end.
 
 brevity_text_index_of(Bin, Sub) ->
-    case binary:match(Bin, Sub) of
+    case bv_match_(Bin, Sub) of
         {Pos, _} -> length(unicode:characters_to_list(binary:part(Bin, 0, Pos)));
         nomatch -> -1
     end.
 
 brevity_text_before(Bin, Sub) ->
-    case binary:match(Bin, Sub) of
+    case bv_match_(Bin, Sub) of
         {Pos, _} -> binary:part(Bin, 0, Pos);
         nomatch -> Bin
     end.
 
 brevity_text_after(Bin, Sub) ->
-    case binary:match(Bin, Sub) of
+    case bv_match_(Bin, Sub) of
         {Pos, Len} -> binary:part(Bin, Pos + Len, byte_size(Bin) - Pos - Len);
         nomatch -> <<>>
     end.
