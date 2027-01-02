@@ -1,5 +1,6 @@
 ---
 created: 2026-12-30
+branch: t/fix-less-than-of-a-union-of-numbers-errors-on-js
 ---
 # Fix: `<` of a union of numbers errors on js
 
