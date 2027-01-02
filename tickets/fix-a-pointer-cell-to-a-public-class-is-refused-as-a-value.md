@@ -1,5 +1,6 @@
 ---
 created: 2026-12-30
+branch: t/fix-a-pointer-cell-to-a-public-class-is-refused-as-a-value
 ---
 # Fix: a pointer cell to a public class (`p *@Box`) is refused as a value
 
