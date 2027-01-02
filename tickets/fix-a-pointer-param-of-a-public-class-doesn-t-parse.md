@@ -1,5 +1,6 @@
 ---
 created: 2027-01-02
+after: fix-a-pointer-cell-to-a-public-class-is-refused-as-a-value
 ---
 # Fix: a pointer param of a public class (`x *@Box`) doesn't parse
 Follow-up of `fix-a-pointer-cell-to-a-public-class-is-refused-as-a-value` (review, 2027-01-02).
