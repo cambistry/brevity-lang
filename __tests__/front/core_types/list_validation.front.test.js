@@ -183,3 +183,34 @@ describe('a List of tuples', () => {
     `)).toThrow("'w' replies 2 values, and a List's element is one value");
   });
 });
+
+// A List function's first arg is the List it reads: a value that isn't one is refused, as a Text
+// function's is.
+describe("a List function's List", () => {
+  it('an Integer', () => {
+    expect(() => compileTree(`
+      @go = (n Integer) -> { r Integer = List.first(n); return r }
+    `)).toThrow("'List.first' takes a List, got an Integer");
+  });
+
+  it('a Text', () => {
+    expect(() => compileTree(`
+      @go = (t Text) -> { r Integer = List.size(t); return r }
+    `)).toThrow("'List.size' takes a List, got a Text");
+  });
+
+  it('a union with a member that isn\'t a List', () => {
+    expect(() => compileTree(`
+      @go = (u Integer | List[Integer]) -> { r Integer = List.size(u); return r }
+    `)).toThrow("'List.size' takes a List, got Integer | List[Integer]");
+  });
+
+  it('a List, and the Integer that makes one', () => {
+    expect(() => compileTree(`
+      @go = (xs List[Integer], n Integer) -> {
+        r Integer = List.size(xs) + List.size(List.range(n))
+        return r
+      }
+    `)).not.toThrow();
+  });
+});

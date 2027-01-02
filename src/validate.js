@@ -4322,6 +4322,16 @@ function checkTextArgsAndOperands(ast) {
       if (want) check(args[i], want, `'${label}' arg ${i + 1}`, want === kind ? 'Regex' : null);
     }
   };
+  // A List function's first arg is the List it reads. A union is judged by its members, its null
+  // where a guard can be seen (checkNullableUses).
+  const checkList = (node) => {
+    if (!LIST_METHODS.has(node.method) || LIST_METHODS.get(node.method).noReceiver || !node.args?.length) return;
+    const t = claimedAs(node.args[0]) ?? node.args[0]?.ty;
+    const ms = t === undefined || t === null ? [] : isUnion(t) ? encMembers(withoutNull(t)) : [t];
+    if (ms.some(m => !isList(m) && (scalar(m) || isFn(m) || isShape(m)))) {
+      throw new Error(`'List.${node.method}' takes a List, got ${isUnion(t) ? show(withoutNull(t)) : a(show(t))}`);
+    }
+  };
   const checkOperands = (node) => {
     if (!ARITHMETIC.has(node.op)) return;
     const l = node.left?.ty;
@@ -4344,6 +4354,7 @@ function checkTextArgsAndOperands(ast) {
     if (Array.isArray(node)) { node.forEach(walk); return; }
     if (node.type === 'TextMethodExpr' || node.type === 'BlobMethodExpr') checkMethod(node);
     if (node.type === 'SizeExpr' && node.of) check(node.arg, node.of, `'${node.of}.size'`);
+    if (node.type === 'ListMethodExpr') checkList(node);
     if (node.type === 'BinaryExpr') checkOperands(node);
     // A Blob's bytes become Text only by a conversion written (notes/blob-wire-form-2026-12-15.md).
     if (node.type === 'InterpolatedString') for (const p of node.parts || []) {
