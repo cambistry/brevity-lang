@@ -1,5 +1,6 @@
 ---
 created: 2026-12-30
+branch: t/fix-a-call-on-self-held-by-a-name-or-passed-as-an-arg-in-its-own-class-fails
 ---
 # Fix: a call on self held by a name or passed as an arg, in its own class, fails on js and erlang
 
