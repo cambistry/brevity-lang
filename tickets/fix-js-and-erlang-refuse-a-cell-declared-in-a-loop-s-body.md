@@ -1,5 +1,6 @@
 ---
 created: 2027-01-02
+branch: t/fix-js-and-erlang-refuse-a-cell-declared-in-a-loop-s-body
 ---
 # Fix: js and erlang refuse a cell declared in a loop's body
 
