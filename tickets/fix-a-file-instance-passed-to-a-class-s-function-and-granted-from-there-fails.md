@@ -1,5 +1,6 @@
 ---
 created: 2027-01-02
+after: fix-a-grant-from-a-class-s-function-to-a-file-instance-s-entry-doesn-t-build
 ---
 # Fix: a file instance passed to a class's function and granted from there doesn't load on js, and on erlang its address isn't answered
 Follow-up of `fix-a-grant-from-a-class-s-function-to-a-file-instance-s-entry-doesn-t-build` (review, 2027-01-02).
