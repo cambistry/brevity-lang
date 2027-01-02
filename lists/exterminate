@@ -5,7 +5,6 @@ fix-erlang-s-list-append-copies-the-whole-list
 fix-a-destructured-op-s-call-waits-by-where-it-stands-not-by-whether-it-replies
 fix-a-destructured-op-s-reply-bound-positionally-reads-null-on-erlang-and-rust
 fix-rust-reads-a-cell-s-map-or-list-by-cloning-it
-fix-a-class-s-hole-reading-the-file-s-cell-reads-it-once
 fix-a-hole-in-an-over-lambda-gives-names-both-a-hole-and-a-function
 fix-a-hole-reading-a-param-says-the-param-is-not-defined
 fix-a-removed-element-s-holes-keep-their-subscriptions
