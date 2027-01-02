@@ -1,5 +1,6 @@
 ---
 created: 2026-12-30
+after: a-class-can-t-use-the-file-s-function-as-a-value
 ---
 # Fix: an enclosing class's function as a value has no address on erlang and rust
 
