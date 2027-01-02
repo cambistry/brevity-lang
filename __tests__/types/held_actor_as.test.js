@@ -46,6 +46,13 @@ describe('a typed bind of a name that may hold an actor', () => {
       w Integer = v
       return w + 1
     }
+    @lambdaAnything = (k Integer) -> {
+      f = (v Anything) -> {
+        w Integer = v
+        return w + 1
+      }
+      return f(k)
+    }
     @inBranch = (b Boolean, v Anything) -> {
       if b {
         o = One()
@@ -100,13 +107,40 @@ describe('a typed bind of a name that may hold an actor', () => {
 
     K = () -> *{
       u *One | Text = One()
+      v *One | Integer = One()
       @ucell = {
+        w Text = u
+        return w
+      }
+      @written! = {
+        *u <- "two"
+        w Text = u
+        return w
+      }
+      @fromLocal! = {
+        t Text = "three"
+        *u <- t
+        w Text = u
+        return w
+      }
+      @number! = {
+        *v <- 4
+        w Integer = v
+        return w
+      }
+      @back! = {
+        *u <- "x"
+        *u <- One()
         w Text = u
         return w
       }
     }
     k = K()
     @classCell = { return k.ucell() }
+    @written! = { return k.written!() }
+    @fromLocal! = { return k.fromLocal!() }
+    @number! = { return k.number!() }
+    @back! = { return k.back!() }
     uc *One | Text = One()
     @fileCell = {
       w Text = uc
@@ -173,6 +207,9 @@ describe('a typed bind of a name that may hold an actor', () => {
       { output: { id: '2', re: 6, ty: 'Integer', to: 'c' } },
       { input: { id: '3', op: { valueAnything: 'x' }, ty: 'Text', fr: 'c' } },
       { output: { id: '3', ex: { valueAnything: 'as Integer: got Text' }, to: 'c' } },
+      // A param \`v\` is its own, not the name of K's cell \`v\`, a lambda's too.
+      { input: { id: '4', op: { lambdaAnything: 2 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '4', re: 3, ty: 'Integer', to: 'c' } },
     );
   });
 
@@ -187,6 +224,20 @@ describe('a typed bind of a name that may hold an actor', () => {
       { output: { id: '3', re: 'x', ty: 'Text', to: 'c' } },
       { input: { id: '4', op: 'lambda', fr: 'c' } },
       { output: { id: '4', re: 2, ty: 'Integer', to: 'c' } },
+    );
+  });
+
+  // A class's union cell repointed to a value of another member, then to an instance again.
+  it("a class's union cell repointed, then read", async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'written!', fr: 'c' } },
+      { output: { id: '1', re: 'two', ty: 'Text', to: 'c' } },
+      { input: { id: '2', op: 'fromLocal!', fr: 'c' } },
+      { output: { id: '2', re: 'three', ty: 'Text', to: 'c' } },
+      { input: { id: '3', op: 'number!', fr: 'c' } },
+      { output: { id: '3', re: 4, ty: 'Integer', to: 'c' } },
+      { input: { id: '4', op: 'back!', fr: 'c' } },
+      { output: { id: '4', re: 'one', ty: 'Text', to: 'c' } },
     );
   });
 

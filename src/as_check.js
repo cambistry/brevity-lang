@@ -150,9 +150,23 @@ export function lowerAs(ast) {
       collectActors(v, inFunctions);
     }
   };
+  // A param shadows an actor's name of its spelling (a class's cell \`v\`, a param \`v Anything\`):
+  // it holds an actor as its type says.
+  const shadowParams = (fn) => { for (const p of fn.params || []) if (p?.name) { actorish.delete(p.name); localChildren.delete(p.name); } };
+  // A lambda's params, over the names it sees, while it's visited.
+  const inLambda = (fn, run) => {
+    const saved = [new Set(actorish), new Set(localChildren)];
+    shadowParams(fn);
+    try { run(); } finally {
+      actorish.clear(); localChildren.clear();
+      for (const n of saved[0]) actorish.add(n);
+      for (const n of saved[1]) localChildren.add(n);
+    }
+  };
   // A function's names, over the actors', while it's visited.
   const inFunction = (fn, run) => {
     const saved = [new Set(actorish), new Set(localChildren)];
+    shadowParams(fn);
     collectActors(fn.body, true);
     try { run(); } finally {
       actorish.clear(); localChildren.clear();
@@ -921,7 +935,7 @@ export function lowerAs(ast) {
       for (const p of node.params) if (p?.name) inner.set(p.key || p.name, slotTy(p));
       if (node.type === 'Function') { lambdaDepth++; boundAt.push(boundLambdas.has(node)); }
       const lower = () => { returnTailCall(node, inner); lowerList(node.body, inner); };
-      if (node.type === 'Function') lower();
+      if (node.type === 'Function') inLambda(node, lower);
       else {
         const saved = currentFn;
         currentFn = node;

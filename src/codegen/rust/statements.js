@@ -2214,7 +2214,7 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
         // lowerPointerWrites). The value is built first: building needs `self`.
         (G.ctx.pointerLocals ??= new Map()).set(s.name, s.pointer);
         const pv = `_pv_${G.ctx.fnTempCounter++}`;
-        lines.push(`${I}let ${pv}: Value = ${genRustExpr(s.value, typeEnv)};`);
+        lines.push(`${I}let ${pv}: Value = ${pointerValue(s.value, typeEnv)};`);
         lines.push(`${I}${storeInsert(rsStore(s.name), s.name, pv)}`);
       } else if (s.value?.type === 'FunctionCallExpr' && s.value.callee?.type === 'Identifier' && G.ctx.actorInfo.has(s.value.callee.name)
  && !s.holdsInstance) {
@@ -2237,7 +2237,7 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
     } else if (s.type === 'SetStatement' && s.pointer) {
       // Repointing: store the new address. The value is built first: building needs `self`.
       const pv = `_pv_${G.ctx.fnTempCounter++}`;
-      lines.push(`${I}let ${pv}: Value = ${genRustExpr(s.value, typeEnv)};`);
+      lines.push(`${I}let ${pv}: Value = ${pointerValue(s.value, typeEnv)};`);
       const kk = G.ctx.stateVarNames.has(s.name) ? stateKey(s.name) : s.name;
       lines.push(`${I}${storeInsert(rsStore(s.name), kk, pv)}`);
     } else if (s.type === 'SetStatement') {
@@ -3568,4 +3568,10 @@ function pushRustFnReplay(fnSourceName, I, lines, keyGuard = null) {
       lines.push(`${I}}`);
     }
   }
+}
+
+// What a pointer cell is given, held as a Value: an instance's address, or a value of another member
+// of its union (\`u *One | Text\`, \`*u <- "two"\`), wrapped as any cell's value is.
+function pointerValue(value, typeEnv) {
+  return forceJsonWrap(toJsonValue(genRustExpr(value, typeEnv), value?.ty ?? inferLiteralType(value)), value?.ty ?? inferLiteralType(value));
 }
