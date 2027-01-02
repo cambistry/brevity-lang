@@ -9,3 +9,4 @@ a-subscription-and-a-relay-reach-their-subscriber
 the-page-takes-its-elements-and-live-texts
 fix-a-read-or-a-silent-call-on-an-actor-compiles-without-a-shape
 a-send-is-checked-against-its-shape
+fix-a-list-cell-refuses-a-set-over-the-wire
