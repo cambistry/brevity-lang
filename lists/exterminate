@@ -6,7 +6,6 @@ fix-a-destructured-op-s-call-waits-by-where-it-stands-not-by-whether-it-replies
 fix-a-destructured-op-s-reply-bound-positionally-reads-null-on-erlang-and-rust
 fix-rust-reads-a-cell-s-map-or-list-by-cloning-it
 fix-an-element-typed-reply-or-list-of-element-isn-t-taken-as-an-html-element
-fix-a-local-writer-replied-as-a-value-goes-out-with-no-address-on-js-and-erlang
 fix-a-lambda-calling-a-writer-through-a-value-is-tagged-as-writing-nothing
 fix-erlang-a-class-s-function-destructuring-a-file-level-tuple-binding-doesn-t-build
 fix-a-grant-from-a-class-s-function-to-a-file-instance-s-entry-doesn-t-build
