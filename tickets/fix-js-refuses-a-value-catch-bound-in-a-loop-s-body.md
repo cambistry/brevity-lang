@@ -1,5 +1,6 @@
 ---
 created: 2026-12-29
+branch: t/fix-js-refuses-a-value-catch-bound-in-a-loop-s-body
 ---
 # Fix: js refuses a value catch bound in a loop's body
 
