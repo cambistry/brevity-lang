@@ -50,3 +50,7 @@ Expect: both reply 6 on every target; which function the call reaches is the fro
 address.
 
 Tests: a runtime test, every target, beside `__tests__/functions/closures_per_construction.test.js`.
+
+## Waits on
+
+- `two-function-values-share-an-address-or-have-none` (Accepted, not landed; on `t/a-function-value-reaches-the-function-it-names`): it settles a function value's address in the front end, which "which function the call reaches … by the value's address" builds on. Fixed on `main` first, this would be redone against that branch.
