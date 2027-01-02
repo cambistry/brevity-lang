@@ -1,5 +1,6 @@
 ---
 created: 2027-01-01
+branch: t/fix-an-own-function-s-integer-reply-as-a-list-function-s-arg-fails-to-build-on-rust
 ---
 # Fix: an own function's Integer reply as a List function's arg fails to build on rust
 
