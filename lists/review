@@ -42,3 +42,4 @@ fix-a-starred-name-beside-a-named-item-in-a-destructure-fails
 fix-a-pointer-cell-to-a-public-class-is-refused-as-a-value
 fix-rust-an-actor-cell-in-a-class-s-function-narrowed-to-its-class-doesn-t-build
 fix-rust-repointing-a-class-s-union-cell-holding-an-actor-then-reading-it-doesn-t-build
+fix-rust-a-lambda-s-param-is-typed-as-another-function-s-param-of-its-name
