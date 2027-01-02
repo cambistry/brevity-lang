@@ -1,5 +1,6 @@
 ---
 created: 2026-12-31
+branch: t/fix-a-call-form-on-a-cell-s-namespace-function-is-a-parse-error
 ---
 # Fix: a call form on a cell's namespace function is a parse error
 
