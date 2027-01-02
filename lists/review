@@ -29,3 +29,4 @@ fix-a-function-value-from-another-actor-or-the-wire-held-as-anything-goes-out-as
 fix-a-function-value-in-a-map-of-anything-goes-out-as-text-on-js
 fix-equal-lists-held-as-anything-compare-unequal-on-js
 fix-less-than-of-a-union-of-numbers-errors-on-js
+fix-a-call-replying-one-named-value-given-to-a-builtin-compiles-and-fails-as-it-runs
