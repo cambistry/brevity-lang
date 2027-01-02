@@ -1105,8 +1105,11 @@ ${subRegLines.join('\n')}
       const vals = rest.map((r, i) => `let _ip${i} = ${r};`).join(' ');
       return `{ ${vals} bv_map_${expr.method}_owned(${at.store}.remove(${at.key}).unwrap_or(Value::Null), ${rest.map((_, i) => (i === 0 ? `&_ip${i}` : `_ip${i}`)).join(', ')}) }`;
     }
-    const m = at ? `(*${at.store}.get(${at.key}).unwrap_or(&Value::Null))` : rustAsValue(recv, typeEnv, eCtx);
-    return RUST_MAP_METHODS[expr.method](m, ...rest);
+    if (!at) return RUST_MAP_METHODS[expr.method](rustAsValue(recv, typeEnv, eCtx), ...rest);
+    // A passing read: its other args first, each a call that may need the actor whole, then the
+    // borrow.
+    const lets = rest.map((r, i) => `let _pa${i} = ${r};`).join(' ');
+    return `{ ${lets} ${RUST_MAP_METHODS[expr.method](`(*${at.store}.get(${at.key}).unwrap_or(&Value::Null))`, ...rest.map((_, i) => `_pa${i}`))} }`;
   }
   if (expr.type === 'ListLiteral') {
     if (expr.elements.length === 0) return 'json!([])';
@@ -1616,6 +1619,22 @@ ${subRegLines.join('\n')}
     // \`if\`'s branch, a loop's condition), is its reply's one value, as a bound read is.
     // Each arg a send operand (src/codegen/send_operands.js): genRustExpr takes it so.
     const arg = (i) => genRustExpr(expr.args[i], typeEnv, eCtx);
+    // A cell appended to in place, or read keeping nothing of its List (src/in_place_writes.js),
+    // as a Map's is: an append has its value first, then takes the List out of the cell, pushes
+    // the value and gives it back for the cell's write; a passing read borrows it where it's held.
+    const recv = expr.args[0];
+    const at = recv?.type === 'RefRead' && (expr.inPlace || recv.passing)
+      ? { store: rsStore(recv.name), key: JSON.stringify(G.ctx.stateVarNames.has(recv.name) ? stateKey(recv.name) : recv.name) } : null;
+    if (expr.inPlace) return `{ let _ip0 = ${rustAsValue(expr.args[1], typeEnv, eCtx)}; bv_list_append_owned(${at.store}.remove(${at.key}).unwrap_or(Value::Null), _ip0) }`;
+    // A passing read: its other args first, each a call that may need the actor whole, then the
+    // borrow.
+    if (at) {
+      // A name is read where it's used: it borrows nothing of the actor.
+      const held = (i) => i > 0 && expr.args[i]?.type !== 'Identifier';
+      const lets = expr.args.map((_, i) => (held(i) ? `let _pa${i} = ${arg(i)};` : '')).join(' ');
+      const call = dispatchMethod(RUST_LIST_METHODS, 'List', expr, `(*${at.store}.get(${at.key}).unwrap_or(&Value::Null))`, (i) => (held(i) ? `_pa${i}` : arg(i)), intFromI64, intToUsize);
+      return `{ ${lets} ${call} }`;
+    }
     return dispatchMethod(RUST_LIST_METHODS, 'List', expr, arg(0), arg, intFromI64, intToUsize);
   }
   // `List.sort(xs) fn`, stable. By a key (one param): keys, then a stable sort_by. By

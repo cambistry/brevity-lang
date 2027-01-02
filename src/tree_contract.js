@@ -74,10 +74,11 @@ export const CONTRACT = {
     late: 'functions/call_to.front.test.js', reply: 'functions/call_to.front.test.js' },
   // A read or write of an enclosing actor's cell: its address (src/call_to.js).
   Identifier: { to: 'functions/call_to.front.test.js' },
-  // A read of a cell written in place that keeps nothing of its Map (`passing`, src/in_place_writes.js).
+  // A read of a cell written in place that keeps nothing of its value (`passing`, src/in_place_writes.js).
   RefRead: { to: 'functions/call_to.front.test.js', passing: 'core_types/in_place_writes.front.test.js' },
-  // A \`*Map\` cell's write of its own value in place (`inPlace`, src/in_place_writes.js).
+  // A `*Map` or `*List` cell's write of its own value in place (`inPlace`, src/in_place_writes.js).
   MapMethodExpr: { inPlace: 'core_types/in_place_writes.front.test.js' },
+  ListMethodExpr: { inPlace: 'core_types/in_place_writes.front.test.js' },
   // A write to an enclosing actor's cell, or a base's: where it's sent, and its cell's tag.
   OuterSet: { to: 'functions/call_to.front.test.js', slotTag: 'values/slot_tags.front.test.js' },
   // An \`if\` whose value is a tuple, held or taken apart (src/call_types.js markTupleIfs): each

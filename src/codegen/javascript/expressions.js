@@ -620,8 +620,8 @@ export function genExpr(ctx, expr) {
   // A dependency as a value is its address (src/codegen/dep_address.js), as `Self` is.
   if (expr.type === 'Identifier' && isDependencyValue(ctx, expr)) return JSON.stringify('#<' + ctx.depAddress(expr.name) + '>');
   if (expr.type === 'Identifier')     return ctx.stateVarNames.has(expr.name) ? `this.#${stateKey(expr.name)}` : ssaResolve(ctx, expr.name);
-  // A read of a cell written in place that keeps nothing of its Map reads the Map as the cell
-  // holds it (src/in_place_writes.js); any other read leaves it held by another value.
+  // A read of a cell written in place that keeps nothing of its value reads it as the cell holds
+  // it (src/in_place_writes.js); any other read leaves it held by another value.
   if (expr.type === 'RefRead' && expr.passing) return ctx.stateVarNames.has(expr.name) ? `this.#${stateKey(expr.name)}$` : `${jsIdent(expr.name)}.raw`;
   if (expr.type === 'RefRead')        return ctx.stateVarNames.has(expr.name) ? `this.#${stateKey(expr.name)}` : `${jsIdent(expr.name)}.value`;
   if (expr.type === 'RefArg')        return expr.name;
@@ -689,6 +689,9 @@ export function genExpr(ctx, expr) {
     return JS_MAP_METHODS[expr.method](m, ...rest);
   }
   if (expr.type === 'ListMethodExpr') {
+    // A cell's append of its own value in place (src/in_place_writes.js): its value first, then
+    // its List.
+    if (expr.inPlace) { const v = genExpr(ctx, expr.args[1]); return `_bv_list_append_own(${v}, ${genExpr(ctx, expr.args[0])})`; }
     const s = genExpr(ctx, expr.args[0]);
     return dispatchMethod(JS_LIST_METHODS, 'List', expr, s, (i) => genExpr(ctx, expr.args[i]));
   }

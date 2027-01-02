@@ -73,12 +73,12 @@ export function printContract(node) {
     case 'DotAccessExpr':
       return `.${node.property}${node.replyAs === undefined ? '' : `, read as ${JSON.stringify(node.replyAs)}`}`;
     // A read or write of an enclosing actor's cell: the address it is sent to.
-    // A read of a cell written in place: \`passing\` where it keeps nothing of its Map.
+    // A read of a cell written in place: \`passing\` where it keeps nothing of its value.
     case 'Identifier': case 'RefRead':
       return `${node.name}${sentTo(node)}${node.passing ? ' passing' : ''}`;
-    // A Map's function: \`in place\` where it is its cell's write of its own value.
-    case 'MapMethodExpr':
-      return `Map.${node.method}${node.inPlace ? ' in place' : ''}`;
+    // A Map's or a List's function: \`in place\` where it is its cell's write of its own value.
+    case 'MapMethodExpr': case 'ListMethodExpr':
+      return `${node.type === 'MapMethodExpr' ? 'Map' : 'List'}.${node.method}${node.inPlace ? ' in place' : ''}`;
     // A List function: its call of its function, its args' tags (src/slot_tags.js \`eachTags\`).
     // An \`over\`: \`unused\` when it stands as a statement, its function's replies read by none.
     case 'OverExpr': case 'ReduceExpr': case 'SortByExpr':
@@ -139,7 +139,7 @@ export function printContract(node) {
       return `${node.name}${node.soleValue ? ' sole value' : ''}`;
     // A cell declared: its name, and \`holds an instance\` when it's typed wider than the class it's given.
     case 'RefDecl':
-      return `${node.name}${node.holdsInstance ? ' holds an instance' : ''}${node.inPlace ? ' written in place' : ''}`;
+      return `${node.name}${node.holdsInstance ? ' holds an instance' : ''}${node.inPlace ? ` written in place as a ${node.inPlace}` : ''}`;
     // A set on a held actor: the actor it goes to, read as its receiver is, and the class it's of.
     case 'ActorSetStatement':
       return `${node.name} <- the actor ${node.receiver ? printContract(node.receiver) : '(none)'}${node.className ? `, a ${node.className}` : ''}`;
@@ -159,7 +159,7 @@ export function printContract(node) {
     // A declaration with no node of its own, a cell's (\`stateVarDecls\`) or a param's: its name,
     // and the wire tag its value goes with where it's replied, published or sent (src/slot_tags.js).
     case undefined:
-      if (typeof node?.name === 'string' && 'ty' in node) return `${node.name} tagged ${printSlotTag({ positional: true, slotTag: node.slotTag })}${node.inPlace ? ', written in place' : ''}`;
+      if (typeof node?.name === 'string' && 'ty' in node) return `${node.name} tagged ${printSlotTag({ positional: true, slotTag: node.slotTag })}${node.inPlace ? `, written in place as a ${node.inPlace}` : ''}`;
       // A message's arg: its name where it's named, and its tag.
       if ('expr' in node || typeof node?.name === 'string') return `${node.positional === false || (node.positional === undefined && node.name) ? `${node.name}: ` : ''}tagged ${printSlotTag({ positional: true, slotTag: node.slotTag })}${node.heldAs ? `, held ${printHeld(node.heldAs)}` : ''}`;
       throw new Error(`no contract for a ${typeof node}`);

@@ -1,3 +1,4 @@
+import { _bv_cell } from './wire.js';
 // A Map, as the js target holds it (notes/map-and-collection-literals-2026-12-26.md): a js `Map`,
 // keyed by the key's native value, a Text's string or an Integer's BigInt. A function that gives
 // a Map gives a new one; the one it was given is as it was. Iterated, and sent, sorted by key.
@@ -41,8 +42,25 @@ export function _bv_map_remove_own(k, m) {
   m.delete(k);
   return m;
 }
-export function _bv_share(m) { if (m instanceof Map && m._bv_own) m._bv_own = false; return m; }
-// A function's own cell written in place: its Map in \`raw\`, each read of \`value\` a read keeping it.
+// A cell's append of its own value in place (src/in_place_writes.js): the value had first, then its
+// List. A List the cell owns takes the value at its end, where its last cell (\`_bv_last\`) is; one
+// another value may hold, a List's cells another List may share (\`1 >> xs\`), is copied first, once,
+// the copy the cell's own. An empty List ends in an empty array or null (_L_END).
+export function _bv_list_append_own(v, l) {
+  const cell = _bv_cell(v, Object.freeze([]));
+  if (l != null && l._bv_own) { l._bv_last.tail = cell; l._bv_last = cell; return l; }
+  const values = [];
+  if (Array.isArray(l)) values.push(...l);
+  else for (let c = l; !(c == null || (Array.isArray(c) && c.length === 0)); c = c.tail) values.push(c.head);
+  let head = cell;
+  for (let i = values.length - 1; i >= 0; i--) head = _bv_cell(values[i], head);
+  Object.defineProperty(head, '_bv_own', { value: true, writable: true });
+  Object.defineProperty(head, '_bv_last', { value: cell, writable: true });
+  return head;
+}
+// A read keeping a cell's own value, a Map or a List: it's held by another value now.
+export function _bv_share(m) { if (m != null && m._bv_own) m._bv_own = false; return m; }
+// A function's own cell written in place: its value in \`raw\`, each read of \`value\` a read keeping it.
 export function _bv_own_box(v) {
   return { raw: v, get value() { return _bv_share(this.raw); }, set value(x) { this.raw = x; } };
 }
