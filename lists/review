@@ -2,15 +2,8 @@ a-direct-call-keeps-what-a-message-means
 the-lowered-tree-marks-each-direct-call
 own-function-calls-are-direct
 js-calls-a-lambda-directly
-fix-markup-s-interpolation-of-a-call-replying-several-values-or-none-shows-object-object
-fix-a-ref-of-a-class-s-param-holding-a-function-reaches-no-value-or-another-of-its-name
 fix-a-function-value-from-another-actor-or-the-wire-held-as-anything-goes-out-as-text-on-js
 fix-a-function-value-in-a-map-of-anything-goes-out-as-text-on-js
-fix-equal-lists-held-as-anything-compare-unequal-on-js
-fix-less-than-of-a-union-of-numbers-errors-on-js
-fix-a-call-replying-one-named-value-given-to-a-builtin-compiles-and-fails-as-it-runs
 fix-a-lambda-that-writes-nothing-given-to-another-file-s-writing-param-errors
 fix-an-overload-added-to-a-typed-function-bind-fails
-fix-js-refuses-a-value-catch-bound-in-a-loop-s-body
-fix-js-replies-a-value-catch-s-value-wrapped-in-a-list
 fix-js-and-erlang-refuse-a-cell-declared-in-a-loop-s-body
