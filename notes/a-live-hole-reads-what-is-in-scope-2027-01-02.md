@@ -9,7 +9,9 @@ below. The rest of both stands.
 ## Decision
 
 - **In mixed content, `{{ x }}` is `{ Text(x) }`:** a node slot holding a text node, live text by
-  shorthand. It takes what `Text(x)` takes; an element or a List in one stays refused.
+  shorthand. `Text(x)` is conceptual: `x` read as Text, as its type's `as Text` declaration says
+  (a scalar's is built in). A value whose type declares none, an element or a List among them,
+  stays refused.
 - **A hole reads what's in scope where it's written,** as a slot does: the actor's cells, and the
   function's params and locals.
 - **It's live when it reads a cell.** A part that reads a param as well carries that making's
