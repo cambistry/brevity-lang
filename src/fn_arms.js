@@ -71,14 +71,21 @@ function markActor(actor, others, rows) {
     if (k === 'functions' || !v || typeof v !== 'object') continue;
     walk(v, '', actorLevel, seen, closures);
   }
-  for (const f of actor.functions || []) {
-    if (!lifted(f)) continue;
+  // Each is walked once the walk has reached it, a hole inside another's body (a slot's `over`
+  // lambda's `{{ }}`) at its place in that body; one the walk never reaches, at its own name.
+  const walkLifted = (f) => {
     const hidden = isHiddenOverload(f.name);
     const addr = closures.get(f.name) ?? (hidden ? functionScope(f.name) : ':' + f.name);
     if (!hidden || closures.has(f.name)) name(f, addr, closures, f);
     walk(f.params, addr, { n: 0 }, seen, closures);
     walk(f.body, addr, { n: 0 }, seen, closures);
+  };
+  let pending = (actor.functions || []).filter(lifted);
+  for (let reached = pending.filter(f => closures.has(f.name)); reached.length; reached = pending.filter(f => closures.has(f.name))) {
+    pending = pending.filter(f => !reached.includes(f));
+    reached.forEach(walkLifted);
   }
+  pending.forEach(walkLifted);
   // A function lifted for a `{{ }}` hole or an `on…` handler is the arm at its place's path: it,
   // and each reference to it, named that path as a public function is (`@render:@0`, its op
   // `render:@0`). A named closure a hole reads keeps its own.

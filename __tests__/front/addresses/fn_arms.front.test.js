@@ -137,6 +137,23 @@ describe("a file-level slot beside a closure", () => {
 
 // A class's `as` clause's hole is at the class's level (`:@0`), and a function's beside it at
 // that function's path: each named its own, though the one lifted first held the other's name.
+describe("a hole in a file-level slot's over", () => {
+  const tree = compileTree(`
+    use :node = "Scene"
+    n *Integer = 3
+    xs *List[Integer] = [1, 2]
+    el = <node>{ over(xs) (x Integer) -> <node>{{ n }}</node> }</node>
+  `, { remotes: [{ path: 'Scene', service: { public: { node: [{ args: ['Anything'], re: [':node'], writes: false }] } } }] });
+
+  it('is at its place in the over\'s function, inside the slot\'s', () => {
+    expect(printContract(tree).split('\n').sort()).toEqual([
+      ':@0 (file) @0 () -> (List[Scene:node])',
+      ':@0:@0 (file) @0:@0 (Integer) ~> (Scene:node)',
+      ':@0:@0:@0 (file) @0:@0:@0 () -> (Integer)',
+    ]);
+  });
+});
+
 describe("a class's holes, in an `as` clause and a function", () => {
   const tree = compileTree(`
     use HTML::div

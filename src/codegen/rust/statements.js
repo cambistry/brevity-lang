@@ -3460,12 +3460,16 @@ function genRustTyBody(fields, typeEnv, refNames, reply = null) {
   return null;
 }
 
-// A run of a constructor block's locals and the cell store after them (src/as_check.js
-// binds a cell's call to locals as a handler would, then stores it): bound as in a
-// handler, then the cell holds the value. One scope, so the store reads the binds.
+// A run of a constructor block's locals and the statement after them (src/as_check.js
+// binds a call's value to locals as a handler would, then uses it): bound as in a handler,
+// then the cell holds the value, or the statement (a call, a send) runs as in a function
+// body. One scope, so the statement reads the binds.
 export function genRustBlockBind(run, initTypeEnv, I) {
   const locals = run.slice(0, -1);
   const store = run[run.length - 1];
+  if (store.type !== 'StateAssign') {
+    return `${I}{\n${genRustLocals(run, initTypeEnv, analyzeFunctions(run, new Set()), findMutableVars(run), I + '    ')}\n${I}}`;
+  }
   const bound = genRustLocals(locals, initTypeEnv, analyzeFunctions(locals, new Set()), findMutableVars(locals), I + '    ');
   const env = new Set([...initTypeEnv, ...locals.map(l => l.name)]);
   const t = rustNameTy(store);
@@ -3473,11 +3477,11 @@ export function genRustBlockBind(run, initTypeEnv, I) {
   return `${I}{\n${bound}\n${I}    ${cellInsert(store.name, val, t)}\n${I}}`;
 }
 
-// The run that starts at a block's local: its locals, then the store.
+// The run that starts at a block's local: its locals, then the statement that reads them.
 export function blockBindRun(body, i) {
   let end = i;
   while (body[end]?.type === 'Assign') end++;
-  if (body[end]?.type !== 'StateAssign') throw new Error(`internal: a constructor block's local isn't followed by its cell's store`);
+  if (!body[end]) throw new Error(`internal: a constructor block's local isn't followed by the statement that reads it`);
   return body.slice(i, end + 1);
 }
 
