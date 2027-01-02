@@ -46,3 +46,4 @@ fix-rust-a-lambda-s-param-is-typed-as-another-function-s-param-of-its-name
 fix-rust-a-lambda-s-failed-check-reaches-its-caller-as-its-message-not-as-error
 fix-a-ticket-set-to-won-t-do-keeps-its-branch-after-its-branch-is-deleted
 fix-a-remote-actor-bound-again-at-file-level-fails-its-calls
+fix-a-builtin-s-arg-that-is-a-call-given-a-lambda-fails-as-it-runs-on-js-and-erlang
