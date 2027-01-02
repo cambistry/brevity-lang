@@ -1,5 +1,6 @@
 ---
 title: "Fix: rust reads a cell's Map or List by cloning it whole, even for its size"
+after: fix-a-list-s-append-copies-the-whole-list
 ---
 # Fix: rust reads a cell's Map or List by cloning it whole, even for its size
 
