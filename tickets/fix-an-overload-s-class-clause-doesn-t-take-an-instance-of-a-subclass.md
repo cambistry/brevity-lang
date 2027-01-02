@@ -1,5 +1,6 @@
 ---
 created: 2026-12-30
+branch: t/fix-an-overload-s-class-clause-doesn-t-take-an-instance-of-a-subclass
 ---
 # Fix: an overload's class clause doesn't take an instance of a subclass
 
