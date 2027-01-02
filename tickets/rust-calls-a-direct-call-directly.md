@@ -1,6 +1,5 @@
 ---
 created: 2026-12-31
-after: the-lowered-tree-marks-each-direct-call, fix-the-rust-board-faults-as-list-ticket-on-the-live-board
 ---
 # rust should call a marked call directly
 
@@ -11,3 +10,7 @@ Today: an own call on rust is `self_send` to `handle_op`, a match over every op,
 Expect: each own function, lambda and closure the tree marks direct has a direct entry on rust, typed args in and values out, beside its `handle_op` arm, and a marked call uses it, keeping what `a-direct-call-keeps-what-a-message-means` (notes/local-calls-go-direct-2026-12-31.md) decides. The suite passes with the switch on and off; measured both ways.
 
 A silent self-call keeps decision 3 on rust too, direct or a message: today it runs to its end through its waits before the caller goes on, and its fault fails the caller (the note's "Silent calls today, by target"). Its step tests both: the caller goes on at the callee's first wait, and a fault in the callee leaves the caller's reply as it was.
+
+## Claimed (2027-01-02)
+
+Its waits are dropped at claim. `the-lowered-tree-marks-each-direct-call` is a sibling in Review on the epic's one branch. `fix-the-rust-board-faults-as-list-ticket-on-the-live-board` (Accepted, not landed) holds only the rust board's profile: the board faults there without it, so the on/off row on the board is taken once it lands. The suite runs both ways meanwhile.
