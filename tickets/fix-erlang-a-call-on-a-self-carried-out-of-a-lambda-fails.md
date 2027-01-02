@@ -1,5 +1,6 @@
 ---
 created: 2026-12-30
+branch: t/fix-erlang-a-call-on-a-self-carried-out-of-a-lambda-fails
 ---
 # Fix: erlang: a call on a self carried out of a lambda in a class's function fails
 
