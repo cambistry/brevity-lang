@@ -101,7 +101,7 @@ export const CONTRACT = {
   // replied, published or read inside; a notice to a cell's subscribers carries its cell's.
   // One written in place (src/in_place_writes.js): `inPlace`.
   Cell: { slotTag: 'values/slot_tags.front.test.js', inPlace: 'core_types/in_place_writes.front.test.js' },
-  Param: { slotTag: 'values/slot_tags.front.test.js' },
+  Param: { slotTag: 'values/slot_tags.front.test.js', family: 'classes/class_params.front.test.js' },
   CellNotify: { slotTag: 'values/slot_tags.front.test.js' },
   // A message's arg (\`{ expr | name, positional }\`, a member call's, a set's): its tag, read off
   // its value where its type is a union or admits Anything, a granted address by its ref type. A

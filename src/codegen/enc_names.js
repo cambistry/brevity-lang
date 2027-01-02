@@ -119,6 +119,8 @@ const SCALARS = new Set(['Integer', 'Float', 'Decimal', 'Text', 'Boolean', 'Anyt
 export function paramTag(ctx, p) {
   // A ref param holding a granted address (src/entry_grants.js): its ref type, \`*Text\`.
   if (p.grant) return `${p.grant.sigil}${typeText(p.grant.of, ctx.depAliases)}`;
+  // A param of a class with subclasses (src/class_params.js): any of their makers' tags.
+  if (p.family) return ['%or', ...p.family.map(makerTag)];
   const t = p.ty;
   // A param with no type at all (a named one, `a: b`) expects an untagged arg.
   if (t === undefined) return p.typeKind === 'ctor' ? '*' : p.typeTree ? renderType(p.typeTree) : null;

@@ -972,7 +972,9 @@ function valueFit(params, subject) {
   // Integer) is no actor.
   const ofClass = (p, at) => {
     const cls = isInstance(p.ty) ? classNameOf(p.ty) : undefined;
-    return cls ? [`${at}.map_or(true, |v| v.as_str().is_some_and(|r| r.split_once('/').map_or(true, |(c, i)| i.parse::<u32>().is_err() || c == ${JSON.stringify(cls.toLowerCase())})))`] : [];
+    // Of its class or one made from it (src/class_params.js).
+    const names = (p.family ?? (cls ? [cls] : [])).map(n => n.toLowerCase());
+    return cls ? [`${at}.map_or(true, |v| v.as_str().is_some_and(|r| r.split_once('/').map_or(true, |(c, i)| i.parse::<u32>().is_err() || ${JSON.stringify(names)}.contains(&c))))`] : [];
   };
   const classChecks = [
     ...params.filter(p => p.positional).flatMap((p, i) => ofClass(p, `(${subject}).positional.get(${i})`)),

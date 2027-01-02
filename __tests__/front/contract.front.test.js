@@ -101,6 +101,7 @@ describe("the tree's contract", () => {
     'Cell.slotTag': [{ name: 'c', ty: 'Integer', slotTag: { kind: 'static', tag: 'Integer' } }, (n) => { n.slotTag = other; }],
     'Cell.inPlace': [{ name: 'c', ty: 'Integer', slotTag: { kind: 'static', tag: 'Integer' } }, (n) => { n.inPlace = true; }],
     'Param.slotTag': [{ name: 'p', ty: 'Integer', slotTag: { kind: 'static', tag: 'Integer' } }, (n) => { n.slotTag = other; }],
+    'Param.family': [{ name: 'p', ty: ':~D', slotTag: { kind: 'static', tag: ':~D' }, family: ['D', 'E'] }, (n) => { n.family = ['D']; }],
     'FunctionCallExpr.heldTag': [call, set('heldTag', other)],
     'FunctionCallExpr.argTags': [{ ...call, argTags: [{ kind: 'static', tag: 'Integer' }] }, (n) => { n.argTags = [other]; }],
     'Arg.slotTag': [{ expr: { type: 'IntLiteral', value: '1' }, positional: true, slotTag: { kind: 'static', tag: 'Integer' } }, (n) => { n.slotTag = other; }],

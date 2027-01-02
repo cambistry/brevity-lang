@@ -159,7 +159,7 @@ export function printContract(node) {
     // A declaration with no node of its own, a cell's (\`stateVarDecls\`) or a param's: its name,
     // and the wire tag its value goes with where it's replied, published or sent (src/slot_tags.js).
     case undefined:
-      if (typeof node?.name === 'string' && 'ty' in node) return `${node.name} tagged ${printSlotTag({ positional: true, slotTag: node.slotTag })}${node.inPlace ? ', written in place' : ''}`;
+      if (typeof node?.name === 'string' && 'ty' in node) return `${node.name} tagged ${printSlotTag({ positional: true, slotTag: node.slotTag })}${node.inPlace ? ', written in place' : ''}${node.family ? `, of ${node.family.join(' or ')}` : ''}`;
       // A message's arg: its name where it's named, and its tag.
       if ('expr' in node || typeof node?.name === 'string') return `${node.positional === false || (node.positional === undefined && node.name) ? `${node.name}: ` : ''}tagged ${printSlotTag({ positional: true, slotTag: node.slotTag })}${node.heldAs ? `, held ${printHeld(node.heldAs)}` : ''}`;
       throw new Error(`no contract for a ${typeof node}`);
