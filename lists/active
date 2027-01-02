@@ -10,3 +10,4 @@ the-page-takes-its-elements-and-live-texts
 a-send-is-checked-against-its-shape
 the-type-forms-take-the-equals-prefix
 fix-a-public-constant-whose-value-starts-with-a-group-is-read-as-a-function-s-params
+fix-value-is-read-as-a-type
