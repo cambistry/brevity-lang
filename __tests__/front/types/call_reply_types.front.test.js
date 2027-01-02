@@ -127,3 +127,32 @@ describe("a self slot in a class's reply", () => {
   });
 });
 
+
+// A call of another actor's overloaded op is typed by the profile its args reach, as a call of an
+// own overload is, not by every profile's reply.
+describe("a call of another actor's overloaded op, the reply of the profile it reaches", () => {
+  const tree = compileTree(`
+    use S = "/s"
+    use :f = "/s"
+    @one = (n Integer) -> S.f(n)
+    @member = (n Integer) -> f(n)
+    @bound = (n Integer) -> {
+      v = S.f(n)
+      return v + 1
+    }
+    @pair = (a Text) -> {
+      x, k = S.f(a, "b")
+      return k
+    }
+  `, { remotes: [{ path: '/s', service: { public: { f: [{ args: ['Integer'], re: ['Integer'], writes: false }, { args: ['Text', 'Text'], re: ['Text', 'Integer'], writes: false }] } } }] });
+
+  it('one value, replied alone, by the op destructured, and bound', () => {
+    expect(printContract(functionIn(tree, '@one'))).toBe('@one replies ["Integer"], (Integer) -> (Integer), as a value (Integer) -> (Integer)');
+    expect(printContract(functionIn(tree, '@member'))).toBe('@member replies ["Integer"], (Integer) -> (Integer), as a value (Integer) -> (Integer)');
+    expect(printBinds(functionIn(tree, '@bound').body, ['v'])).toEqual(['v Integer']);
+  });
+
+  it('two values, each bound', () => {
+    expect(printBinds(functionIn(tree, '@pair').body, ['x', 'k'])).toEqual(['x Text', 'k Integer']);
+  });
+});

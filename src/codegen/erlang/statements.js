@@ -53,6 +53,7 @@ import {
   builtClass,
   erlRemoteNewTo,
   erlArgTag,
+  packTyped,
 } from './expressions.js';
 import { isOutside, isRemoteNew, isMemberCall, isActorFnCall } from '../../call_to.js';
 import { declaredBind } from '../../ast.js';
@@ -413,10 +414,12 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
         continue;
       }
 
-      // A destructured member's reply, awaited: x Integer = n()
+      // A destructured member's reply, awaited (\`x Integer = n()\`): read by its type's tag, its one
+      // value; a Tuple bind keeps it whole.
       if (isMemberCall(s.value)) {
         const reVar = genErlMemberCallAwait(ctx, s.value, typeEnv, stmtCtx, I, lines);
-        lines.push(`${I}${varName} = bv_object_one(bv_object_pack(${reVar}), ${erlString(s.name)}),`);
+        const reply = packTyped(ctx, s.value, reVar);
+        lines.push(`${I}${varName} = ${holdsTuple(s) ? reply : `bv_object_one(${reply}, ${erlString(s.name)})`},`);
         continue;
       }
 
@@ -1173,7 +1176,7 @@ function genErlMemberCallAwait(ctx, call, typeEnv, sCtx, I, lines) {
   lines.push(`${I}${v.seq} = bv_next_seq_(),`);
   lines.push(`${I}${v.id} = integer_to_binary(${v.seq}),`);
   lines.push(`${I}${v.msg} = bv_op_msg_(#{<<"id">> => ${v.id}, ${erlCallOpEntries(ctx, call, method, typeEnv, sCtx)}, <<"to">> => ${to}${erlFrom(ctx)}}),`);
-  lines.push(`${I}bv_put_request_(${v.msg}),`);
+  lines.push(`${I}bv_put_request_(bv_wire_out_(${v.msg})),`);
   const reVar = v.seq.replace('Send_seq_', 'Dre_');
   lines.push(`${I}${reVar} = await_response_(${v.id}),`);
   return reVar;
@@ -1197,7 +1200,7 @@ function genDestructureAssign(ctx, s, typeEnv, sCtx, ssaEnv, I, lines, stmtIdx) 
       const ssaName = getSSANameForAssignment(item.name, stmtIdx, ssaEnv);
       const varName = erlVarName(ssaName);
       const key = item.key || item.name;
-      lines.push(`${I}${varName} = bv_kw_get_(${erlString(key)}, element(2, bv_object_pack(${reVar})), null),`);
+      lines.push(`${I}${varName} = bv_kw_get_(${erlString(key)}, element(2, ${packTyped(ctx, s.source, reVar)}), null),`);
     }
     return;
   }

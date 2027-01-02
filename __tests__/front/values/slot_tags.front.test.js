@@ -171,6 +171,7 @@ describe("an arg's wire tag", () => {
   const tree = compileTree(`
     use Svc = "./svc" as { take (Anything, k: Integer) -> (Integer), pick () -> (Integer | Text) }
     use dep = "./dep" as { count *Integer }
+    use :take, :pick = "./mem" as { take (Integer) -> (Integer), pick () -> (Integer | Text) }
     f = (a Integer, k: Text) -> a
     @own = (n Integer | Text) -> {
       g = (x Integer | Text) -> 1
@@ -178,6 +179,8 @@ describe("an arg's wire tag", () => {
     }
     @sent = (n Integer | Text) -> { return Svc.take(n, k: 2) }
     @picked = { return Svc.pick() }
+    @memberSent = (n Integer) -> { return take(n) }
+    @memberPicked = { return pick() }
     @field. = { dep.count <- 3 }
     total *Integer = 0
     either *Integer | Text = 0
@@ -229,6 +232,13 @@ describe("an arg's wire tag", () => {
     expect([...nodes('DotCallExpr', '@sent'), ...nodes('DotCallExpr', '@picked')].map(printContract)).toEqual([
       '.take() to static ./svc op take, read as "Integer"',
       '.pick() to static ./svc op pick',
+    ]);
+  });
+
+  it("reads a destructured member's call's reply as its type where it's one type, and not where it's a union", () => {
+    expect([...nodes('FunctionCallExpr', '@memberSent'), ...nodes('FunctionCallExpr', '@memberPicked')].map(printContract)).toEqual([
+      'take() to static ./mem op take, args tagged "Integer", read as "Integer"',
+      'pick() to static ./mem op pick',
     ]);
   });
 

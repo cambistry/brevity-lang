@@ -375,7 +375,7 @@ export const packedReplies = new WeakMap();
 const packed = (expr, kind, code) => { packedReplies.set(expr, kind); return code; };
 // A reply from another process read by the tag of its type (bv_object_typed_), where the type is
 // known; else as it came.
-function packTyped(ctx, expr, code) {
+export function packTyped(ctx, expr, code) {
   return expr.replyAs !== undefined ? `bv_object_typed_(${code}, ${erlJson(expr.replyAs)})` : `bv_object_pack(${code})`;
 }
 

@@ -997,7 +997,7 @@ class Typer {
     if (!d && b?.name === CLASS_SELF) { named(); return CLASS_SELF; }
     // A builtin type's name, called (`Text("a")`, `Integer(7)`): a value of it.
     if (!d && BUILTIN_TYPE_NAMES.has(callee?.name)) { named(); return callee.name; }
-    if (d && this.members.has(d)) { this.args(e.args, [], ctx); return collapse(docReply(this.members.get(d))); }
+    if (d && this.members.has(d)) { this.args(e.args, [], ctx); return collapse(docReply(this.reachedOf(this.members.get(d), e.args))); }
     if (d && this.memberClasses.has(d)) { named(); return this.memberClasses.get(d); }
     if (d?.type === 'Dependency') { this.args(e.args, [], ctx); return d.path ?? 'Actor'; }
     if (d?.type === 'TypeDecl') { named(); return `:${d.name}`; }
@@ -1025,20 +1025,11 @@ class Typer {
           if (p.fromSlot && given[i] !== undefined && given[i] !== 'Anything') this.hints.set(p, given[i]);
         });
       }
-      if (clauses.length > 1) {
-        // Picked by their params alone, and only the clauses reached walked for their replies: a
-        // clause calling its own overload (`g << (s Text) -> g(Text.size(s))`) reaches another.
-        // A clause with a rest param takes the args past its others, any number.
-        const sigs = clauses.map(f => ({ args: this.paramsShape((f.params || []).filter(p => !p.rest)), rest: (f.params || []).some(p => p.rest), partial: (f.params || []).some(p => p.matchValues), clause: f }));
-        if (!sigs.some(sg => sg.args === undefined)) {
-          const reached = this.reachedSigs(sigs, e.args).map(sg => sg.clause);
-          const t = collapse(joinReplies(reached.map(f => this.fnReply(f))));
-          this.markSelf(e, reached);
-          return t;
-        }
-      }
-      const t = collapse(joinReplies(clauses.map(f => this.fnReply(f))));
-      this.markSelf(e, clauses);
+      // Picked by their params alone, and only the clauses reached walked for their replies: a
+      // clause calling its own overload (`g << (s Text) -> g(Text.size(s))`) reaches another.
+      const reached = this.reachedOf(clauses, e.args);
+      const t = collapse(joinReplies(reached.map(f => this.fnReply(f))));
+      this.markSelf(e, reached);
       return t;
     }
     const read = callee ? this.expr(callee, ctx) : undefined;
@@ -1098,6 +1089,15 @@ class Typer {
   // Of a union or Anything, each clause one of its values may reach; none known to, each's.
   reached(sigs, args) {
     return collapse(joinReplies(this.reachedSigs(sigs, args).map(sg => sg.re)));
+  }
+
+  // Of an overload's clauses, or a documented op's profiles, those a call's args reach, its args
+  // typed first. A clause with a rest param takes the args past its others, any number. Any param
+  // of no type known leaves them all.
+  reachedOf(profiles, args) {
+    if (profiles.length < 2) return profiles;
+    const sigs = profiles.map(f => ({ args: this.paramsShape((f.params || []).filter(p => !p.rest)), rest: (f.params || []).some(p => p.rest), partial: (f.params || []).some(p => p.matchValues), clause: f }));
+    return sigs.some(sg => sg.args === undefined) ? profiles : this.reachedSigs(sigs, args).map(sg => sg.clause);
   }
 
   reachedSigs(sigs, args) {
@@ -1165,7 +1165,8 @@ class Typer {
     if (Array.isArray(sigs)) {
       this.args(args, sigs.length === 1 ? sigs[0].params || [] : [], ctx);
       if (sigs.every(sig => sig.noReply)) set(e, 'silentCall', true);
-      return sigs.every(sig => sig.returnsSelf) ? [t ?? 'Actor'] : docReply(sigs);
+      const reached = this.reachedOf(sigs, args);
+      return reached.every(sig => sig.returnsSelf) ? [t ?? 'Actor'] : docReply(reached);
     }
     // An instance of a class answers its own functions, and an overload family's every clause's
     // (one of only clauses, `C = Function()`, has no class of its own).

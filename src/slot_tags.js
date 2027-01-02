@@ -28,7 +28,7 @@ import { typeTagContext } from './codegen/type_table.js';
 import { isDynamicTy, tyMembers } from './codegen/ty_tags.js';
 import { selfSlotTag } from './actor_values.js';
 import { enclosingChain } from './outer_reads.js';
-import { isOutside } from './call_to.js';
+import { isOutside, isMemberCall } from './call_to.js';
 import { resolveSuperclassChain } from './subclass.js';
 import { heldTy, nameTy, isTupleTy, bindTy, mayBeTuple } from './shape_holds.js';
 import { replyFieldsOf } from './call_types.js';
@@ -196,8 +196,9 @@ export function tagSlots(ast) {
     // A Tuple bound to a name of \`Anything\` or a union is one value of it, its layout with it
     // (\`TupleAsValue\`): its value, or each branch's of an \`if\` giving it.
     if (n.type === 'Assign' && (bindTy(n) === 'Anything' || isUnion(bindTy(n)))) n.value = asValue(n.value, bindTy(n));
-    // A member call's or read's reply, read as its type where it's one type (\`replyAs\`): its tag.
-    if ((n.type === 'DotCallExpr' || n.type === 'DotAccessExpr') && n.replyAs === undefined) {
+    // A member call's or read's reply, a destructured member's call's, read as its type where it's
+    // one type (\`replyAs\`): its tag.
+    if ((n.type === 'DotCallExpr' || n.type === 'DotAccessExpr' || isMemberCall(n)) && n.replyAs === undefined) {
       const t = heldTy(n);
       if (t !== undefined && t !== null && !isTupleTy(t) && !isDynamicTy(t)) n.replyAs = typeTag(ctx, t);
     }

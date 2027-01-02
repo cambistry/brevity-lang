@@ -69,3 +69,46 @@ describe('typed uses of another actor\'s reply', () => {
     );
   });
 });
+
+// A call of an overloaded op takes the reply of the profile its args reach, as a call of an own
+// overload does: one value alone, or bound typed; the other profile's two, spread; and the op
+// destructured from its use, called.
+const overloaded = `
+  use S = "/s"
+  use :f = "/s"
+  @one = (n Integer) -> S.f(n)
+  @member = (n Integer) -> f(n)
+  @bound = (n Integer) -> {
+    v Integer = S.f(n)
+    return v + 1
+  }
+  @two = (a Text) -> ...S.f(a, "b")
+`;
+const overloadedDoc = [{ path: '/s', service: {
+  public: {
+    f: [{ args: ['Integer'], re: ['Integer'], writes: false }, { args: ['Text', 'Text'], re: ['Text', 'Integer'], writes: false }],
+  },
+} }];
+
+describe('another actor\'s overloaded op, by the profile its args reach', () => {
+  it('one value, alone and bound typed; two, spread; the destructured op', async () => {
+    await expectActorBehavior(await createActor(overloaded, { compileOptions: { remotes: overloadedDoc } }),
+      { input: { id: '9', op: { one: 4 }, ty: 'Integer', fr: 'c' } },
+      { output: expect.objectContaining({ id: '1', op: { f: 4 }, to: '/s' }) },
+      { input: { id: '1', re: 5, ty: 'Integer' } },
+      { output: { id: '9', re: 5, ty: 'Integer', to: 'c' } },
+      { input: { id: '8', op: { bound: 4 }, ty: 'Integer', fr: 'c' } },
+      { output: expect.objectContaining({ id: '2', op: { f: 4 }, to: '/s' }) },
+      { input: { id: '2', re: 5, ty: 'Integer' } },
+      { output: { id: '8', re: 6, ty: 'Integer', to: 'c' } },
+      { input: { id: '7', op: { two: 'a' }, ty: 'Text', fr: 'c' } },
+      { output: expect.objectContaining({ id: '3', op: { f: ['a', 'b'] }, to: '/s' }) },
+      { input: { id: '3', re: ['a', 2], ty: ['Text', 'Integer'] } },
+      { output: { id: '7', re: ['a', 2], ty: ['Text', 'Integer'], to: 'c' } },
+      { input: { id: '6', op: { member: 4 }, ty: 'Integer', fr: 'c' } },
+      { output: expect.objectContaining({ id: '4', op: { f: 4 }, to: '/s' }) },
+      { input: { id: '4', re: 5, ty: 'Integer' } },
+      { output: { id: '6', re: 5, ty: 'Integer', to: 'c' } },
+    );
+  });
+});
