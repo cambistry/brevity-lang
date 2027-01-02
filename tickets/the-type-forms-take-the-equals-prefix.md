@@ -86,3 +86,27 @@ and dom targets (the suite runs them).
 Found, a gap `main` has too, filed as `fix-a-remote-overload-s-call-is-typed-by-every-profile-s-reply` (Exterminate): a call of a remote overloaded op types its reply as the union
 of all its profiles' replies, not the matched profile's (`S.f(1)` with a `(Text, Text) -> (Text, Integer)`
 profile beside it is refused as several values).
+
+## Sent back from review (2027-01-01)
+
+The note moved after readying (notes/wire-values-carry-their-heads-2027-01-01.md, "A head may take its element's
+type" and "Type forms take `=` for `%`"): `%t` goes, not to `=t`. A generic type is written as its head is, its name
+then its one parameter; a Map's parameter is its entry type, a tuple's slots' types.
+
+| Type | Branch (8982f6a07) | Expect |
+|---|---|---|
+| `List[Integer]` | `["=t", "List", ["Integer"]]` | `["List", "Integer"]` |
+| `List[Point]` | `["=t", "List", [":Point"]]` | `["List", ":Point"]` |
+| `Map[Text, Integer]` | `["=t", "Map", ["Text", "Integer"]]` | `["Map", ["=", "Text", "Integer"]]` |
+| a bare `*Map` | `["=t", "Map", []]` | `["Map", "="]` |
+
+Steps before readying again:
+1. src/type_enc.js `genericOf`/`isGeneric`/`genericParams` and the `=t` tag go to the `[name, param]` form, a Map's
+   param its entry's tuple form; `mapKey`/`mapValue` read it. An array in a type's position headed by a type's
+   name (not a `=` form) is a generic.
+2. Each runtime's reading of a List's and a Map's tag (`bv_is_list_tag`, `_bv_is_list_tag`, `bv_is_map_tag`, the
+   element and entry tags) follows. `ty` still carries each element's tag by position until the runtime
+   children: only the generic's spelling changes here.
+3. The tests and host documents: the script's `=t` rewrite redone as `[name, param]`.
+4. Its commit amended (a fixup), the probes of Lists and Maps rerun, the Probed table updated.
+
