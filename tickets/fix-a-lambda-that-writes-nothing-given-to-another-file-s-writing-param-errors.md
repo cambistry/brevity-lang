@@ -1,5 +1,6 @@
 ---
 created: 2026-12-30
+branch: t/fix-a-lambda-that-writes-nothing-given-to-another-file-s-writing-param-errors
 ---
 # Fix: a lambda that writes nothing, given to another file's writing param, errors
 
