@@ -1,5 +1,6 @@
 ---
 created: 2026-12-30
+after: two-function-values-share-an-address-or-have-none
 ---
 # Fix: a typed bind of a capturing overload in parens is no value
 
