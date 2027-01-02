@@ -11,3 +11,4 @@ a-send-is-checked-against-its-shape
 the-type-forms-take-the-equals-prefix
 fix-an-overload-s-class-clause-doesn-t-take-an-instance-of-a-subclass
 fix-erlang-a-call-on-a-self-carried-out-of-a-lambda-fails
+fix-a-call-on-self-held-by-a-name-or-passed-as-an-arg-in-its-own-class-fails
