@@ -29,6 +29,9 @@ export const NODE_KINDS = new Set(['Actor', 'ActorFieldSet', 'ActorSetStatement'
 const TYPE_KEYS = ['typeName', 'paramType', 'targetType', 'attestedAs', 'valueType', 'returnType', 'declaredType', 'declaredReturn'];
 // Not types: a silent function's `.`, a void `()`.
 const NOT_TYPES = new Set(['.', '()']);
+// Lists of slots alone: a param's, a reply's, a profile's. A slot's \`type\` is a type, though it
+// spells a node's kind (\`value\`, \`Return\`): in type position every name is a type or an error.
+const SLOT_LISTS = new Set(['params', 'returns', 'constructorParams', 'initParams']);
 
 // A type with no encoding keeps why (`<key>Unencoded`), what it is (`<key>Kind`:
 // `ctor` for a constructor profile, `iface` for an interface) and its type tree
@@ -109,9 +112,10 @@ export function encodeAstTypes(ast, remotes = null) {
       throw new Error(`'${name} ${text}': a name isn't typed by a tuple shape, which types a function's args and reply; a tuple it holds takes a type of its own, 'term Pair(Integer, Integer)'`);
     }
   };
-  const visit = (node, sc) => {
+  // \`slot\`: an entry of a list only slots are in, whose \`type\` is its type whatever it spells.
+  const visit = (node, sc, slot = false) => {
     if (!node || typeof node !== 'object') return;
-    if (Array.isArray(node)) { node.forEach(n => visit(n, sc)); return; }
+    if (Array.isArray(node)) { node.forEach(n => visit(n, sc, slot)); return; }
     const at = (k, text) => {
       setEnc(node, k, encode(text, sc));
       // Written through an alias (`Svc::Point`), which only a type may be.
@@ -125,7 +129,7 @@ export function encodeAstTypes(ast, remotes = null) {
     }
     // `Actor` and `Function` are node kinds and types: an actor node has functions,
     // a function node params.
-    const isKind = NODE_KINDS.has(node.type)
+    const isKind = !slot && NODE_KINDS.has(node.type)
       && !(node.type === 'Actor' && !Array.isArray(node.functions))
       && !(node.type === 'Function' && !Array.isArray(node.params));
     if (typeof node.type === 'string' && !isKind && !NOT_TYPES.has(node.type)) {
@@ -143,7 +147,7 @@ export function encodeAstTypes(ast, remotes = null) {
       const asTypes = (node.interface.match(/\}\s*\|([^}]*)$/)?.[1] ?? '').split('|').map(t => t.trim()).filter(Boolean);
       if (asTypes.length) node.interfaceDoc.__asTypesEnc = asTypes.map(t => encode(t, sc));
     }
-    for (const [k, v] of Object.entries(node)) if (k !== 'loc' && k !== 'interfaceDoc' && v && typeof v === 'object') visit(v, sc);
+    for (const [k, v] of Object.entries(node)) if (k !== 'loc' && k !== 'interfaceDoc' && v && typeof v === 'object') visit(v, sc, Array.isArray(v) && SLOT_LISTS.has(k));
   };
   for (const a of ast.actors || []) {
     const owner = ownerOf(a);

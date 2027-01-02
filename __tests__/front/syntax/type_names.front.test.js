@@ -44,4 +44,21 @@ describe('a name that is not a type', () => {
   it('in a document written here', () => {
     expect(() => compileTree('use Svc = "./svc" as { n () -> (Pointt) }\n@f = () -> 1\n')).toThrow("'Pointt' is not a type");
   });
+
+  // A slot's type is read as a type though it spells a node's kind (src/parser_types.js).
+  it("a node's kind, as a param's type", () => {
+    expect(() => compileTree('@go = (x value) -> { return 1 }\n')).toThrow("'value' is not a type");
+  });
+
+  it("a node's kind, in a document written here", () => {
+    expect(() => compileTree('use S = "/s" as { get () -> (value) }\n@f = () -> 1\n')).toThrow("'value' is not a type");
+  });
+
+  it("a node's kind, as a return type", () => {
+    expect(() => compileTree('f = () : Return -> 1\n@g = () -> 1\n')).toThrow("'Return' is not a type");
+  });
+
+  it("a node's kind, in a class's profile", () => {
+    expect(() => compileTree('K = (v Lambda) -> *{ @g = () -> 1 }\n')).toThrow("'Lambda' is not a type");
+  });
 });
