@@ -67,3 +67,72 @@ describe('a reply\'s arithmetic of an unknown type — compile errors', () => {
     `)).toThrow("Reply/return expression requires a type annotation — use 'expr as Type'");
   });
 });
+
+// An ordering (`<`, `<=`, `>`, `>=`) is of two numbers, of one type or two, or of two Texts
+// (notes/what-orders-2027-01-02.md). Every other pair is refused as it compiles, saying both.
+describe('an ordering — operands are checked by type', () => {
+  it('an Integer and a Text', () => {
+    expect(() => compileTree(`
+      @go = (t Text, n Integer) -> { r Boolean = n < t; return r }
+    `)).toThrow("'<' orders two numbers or two Texts, got an Integer and a Text");
+  });
+
+  it('a Text and an Integer literal', () => {
+    expect(() => compileTree(`
+      @go = (t Text) -> { r Boolean = t >= 1; return r }
+    `)).toThrow("'>=' orders two numbers or two Texts, got a Text and an Integer");
+  });
+
+  it('a Boolean and a number', () => {
+    expect(() => compileTree(`
+      @go = (b Boolean, n Decimal) -> { r Boolean = b > n; return r }
+    `)).toThrow("'>' orders two numbers or two Texts, got a Boolean and a Decimal");
+  });
+
+  it('two Booleans', () => {
+    expect(() => compileTree(`
+      @go = (a Boolean, b Boolean) -> { r Boolean = a < b; return r }
+    `)).toThrow("'<' orders two numbers or two Texts, got a Boolean and a Boolean");
+  });
+
+  it('two Lists', () => {
+    expect(() => compileTree(`
+      @go = (xs List[Integer], ys List[Integer]) -> { r Boolean = xs < ys; return r }
+    `)).toThrow("'<' orders two numbers or two Texts, got a List[Integer] and a List[Integer]");
+  });
+
+  it('two Maps', () => {
+    expect(() => compileTree(`
+      @go = (m Map[Text, Integer]) -> { r Boolean = m <= m; return r }
+    `)).toThrow("'<=' orders two numbers or two Texts, got a Map[Text, Integer] and a Map[Text, Integer]");
+  });
+
+  it('two values of a term', () => {
+    expect(() => compileTree(`
+      term Point(x: Integer, y: Integer)
+      @go = (p Point, q Point) -> { r Boolean = p < q; return r }
+    `)).toThrow("'<' orders two numbers or two Texts, got a Point and a Point");
+  });
+
+  it('a term and a number', () => {
+    expect(() => compileTree(`
+      term Point(x: Integer, y: Integer)
+      @go = (p Point, n Integer) -> { r Boolean = p > n; return r }
+    `)).toThrow("'>' orders two numbers or two Texts, got a Point and an Integer");
+  });
+
+  it('a union with a member not a number, and a number', () => {
+    expect(() => compileTree(`
+      @go = (a Integer | Text) -> { r Boolean = a < 3; return r }
+    `)).toThrow("'<' orders two numbers or two Texts, got an Integer | Text and an Integer");
+  });
+
+  it('two numbers, of one type or two, a union of numbers, or two Texts', () => {
+    expect(() => compileTree(`
+      @go = (n Integer, d Decimal, w Integer | Float, t Text, u Text) -> {
+        r Boolean = n < d and n <= 3 and w < 3 and t < u and t >= "b"
+        return r
+      }
+    `)).not.toThrow();
+  });
+});

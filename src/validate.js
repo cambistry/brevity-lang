@@ -4323,11 +4323,33 @@ function checkTextArgsAndOperands(ast) {
     }
   };
   const checkOperands = (node) => {
-    if (!ARITHMETIC.has(node.op)) return;
     const l = node.left?.ty;
     const r = node.right?.ty;
     // A function or a tuple is known too: neither is a number.
     const known = (t) => t !== undefined && t !== null && (scalar(t) || isList(t) || isFn(t) || isShape(t));
+    // An ordering is of two numbers, of one type or two, or of two Texts (notes/what-orders-2027-01-02.md):
+    // every other pair is refused, a declared type's and a Map's included. A union orders as a
+    // number if each member is one, as a Text if each is a Text. A type not known is judged
+    // elsewhere.
+    if (ORDERING.has(node.op)) {
+      const kind = (t) => {
+        if (t === undefined || t === null || t === 'Anything') return null;
+        // No value (`()`, a call that may reply none) is the one-value check's to judge.
+        const ms = (isUnion(t) ? encMembers(withoutNull(t)) : [t]).filter(m => !(Array.isArray(m) && m.length === 0));
+        if (ms.length === 0) return null;
+        if (ms.includes('Anything')) return null;
+        if (ms.every(m => NUMBERS.has(m))) return 'number';
+        if (ms.every(m => m === 'Text')) return 'Text';
+        return 'other';
+      };
+      const kl = kind(l);
+      const kr = kind(r);
+      if (kl === 'other' || kr === 'other' || (kl && kr && kl !== kr)) {
+        throw new Error(`'${node.op}' orders two numbers or two Texts, got ${a(show(l ?? 'Anything'))} and ${a(show(r ?? 'Anything'))}`);
+      }
+      return;
+    }
+    if (!ARITHMETIC.has(node.op)) return;
     if (node.op === '+' && ((l === 'Text' && r === 'Text') || (isList(l) && isList(r)))) return;
     for (const t of [l, r]) {
       if (!known(t) || NUMBERS.has(t)) continue;
