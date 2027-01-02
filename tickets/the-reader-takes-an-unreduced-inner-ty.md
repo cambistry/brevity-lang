@@ -83,7 +83,7 @@ walk, and a test per reader of the three rows, `re` too.
 
 ## Done (2026-12-31)
 
-On `t/the-targets-agree` (07d97b9b9), the two `WIP:` commits of `t/the-reader-takes-an-unreduced-inner-ty`
+On `t/the-targets-agree` (a04acaacb), the two `WIP:` commits of `t/the-reader-takes-an-unreduced-inner-ty`
 brought over, finished, and folded into one. That branch can go once this lands.
 
 - **Every reader walks the tag:** js (`_bv_inner_unreduced`, in `_bv_malformed` and in the pending reply's
@@ -117,6 +117,29 @@ brought over, finished, and folded into one. That branch can go once this lands.
 | erlang and rust without their reader change | the new test's 6 cases fail |
 | `t.bv`'s `$new` for a paragraph, before the host fix | `children: [{ head: 'one two', tail: [] }]` read, `<p>[object Object]</p>` drawn |
 | front, js, erlang + rust, dom | 6026; 5137; 10274; 788 |
+
+### Resumed (2027-01-01): the board's two failures
+
+- **`tickets.test.js`** sent its own message in the one-entry form: it takes the reduced one, `'b'`
+  tagged `['%t', 'List', 'Text']`.
+- **`sync.test.js`, the missing `✓`:** not the wire host (its `Dir`/`Command` replies go through
+  `_bv_reply_of` and were reduced already). A cell's write tells its subscribers its value in js's
+  `genCellNotify`, which posted `re: _bv_out(value)` with `_bv_own_tags`'s tag. This branch reduces a List
+  of one's tag to `['%t', 'List', 'Text']`, but the value stayed `["beta"]`, so a subscriber read a List
+  holding a List. `Sync.current`, pushed to the view with one slug, never held the slug. The notify
+  goes through `_bv_reply_of`, as the getter's reply does, so value and tag are reduced together.
+  erlang and rust already sent `re: "beta"`.
+- **Test:** `__tests__/keywords/subscribe.test.js`, a `List[Text]` cell written by a function, replayed
+  to its subscriber: none, one (`re: 'beta'`), two. It fails on js without the fix and passes on js,
+  erlang, rust and browser.
+- **Found, filed:** `fix-a-list-cell-refuses-a-set-over-the-wire`. A `$set` of a List cell is `unhandled`
+  on `main`, so the test writes its cell from a function.
+
+| What | Result |
+|---|---|
+| two actors, `@current *List[Text]` set to one slug, the other subscribed (`contains("beta")`) | before: `re: ["beta"], ty: ['%t', 'List', 'Text']` pushed, `false`, `as Text: got List`; after: `re: "beta"`, `true`; erlang and rust `true` both ways |
+| the board project | 360 of 360 (was 356) |
+| js project | 5138 |
 
 ## Paused (2026-12-31)
 
