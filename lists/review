@@ -51,3 +51,4 @@ fix-an-overload-s-class-clause-doesn-t-take-an-instance-of-a-subclass
 fix-erlang-a-call-on-a-self-carried-out-of-a-lambda-fails
 fix-a-call-on-self-held-by-a-name-or-passed-as-an-arg-in-its-own-class-fails
 fix-rust-a-writer-forwarding-an-instance-s-self-errors
+fix-a-launched-call-on-a-coerced-actor-in-a-lambda-goes-out-on-the-wire
