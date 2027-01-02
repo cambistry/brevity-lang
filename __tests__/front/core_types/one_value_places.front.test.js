@@ -156,7 +156,7 @@ describe('a call that may reply none, where one value is wanted, everywhere — 
     `)).toThrow("'f()' may reply no value, and this takes one value (line 2)");
     }
     expect(() => compileTree(`${f}
-      Box = () -> *{ n *Integer = 0 }
+      Box = () -> *{ @n *Integer = 0 }
       b = Box()
       @e! = (c Boolean) -> { b.n <- f(c) }
     `)).toThrow("'f()' may reply no value, and this takes one value (line 4)");

@@ -5394,6 +5394,12 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
     }
     const typeName = resolveObjType(s);
     if (!typeName) return;
+    // Outside an actor only its public cells are written (\`@w *Integer\`): one without its \`@\` is its own.
+    const cls = actorByName.get(typeName);
+    const cells = cls ? [...(cls.stateVarDecls || []), ...(resolveSuperclassChain(actorByName, cls).inheritedState || [])] : [];
+    if (!cells.some(d => d.name === `@${s.fieldName}`) && cells.some(d => d.name === s.fieldName)) {
+      throw new Error(`'${s.objectName}.${s.fieldName}' is private to '${typeName.replace(/^@/, '')}', so it can't be written from outside it (a cell written from outside is public: '@${s.fieldName}')`);
+    }
     if (!actorSettersFlat.has(typeName)) return;
     const setters = actorSettersFlat.get(typeName);
     if (setters.has(s.fieldName)) return;
@@ -5608,7 +5614,8 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
     const cls = actorByName.get(typeName);
     if (!cls) return undefined;
     const cells = [...(cls.stateVarDecls || []), ...(resolveSuperclassChain(actorByName, cls).inheritedState || [])];
-    const cell = cells.find(d => d.name === node.fieldName && d.isRef);
+    // A public cell, written from outside (\`b.n\` for \`@n\`), or an own one.
+    const cell = cells.find(d => (d.name === node.fieldName || d.name === `@${node.fieldName}`) && d.isRef);
     return cell?.typeNameEnc ?? cell?.declares?.ty ?? cell?.ty;
   };
   const walkForInstanceFits = (node) => {

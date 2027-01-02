@@ -67,7 +67,7 @@ describe("a builtin's typed param, given a union with a member it doesn't take �
 describe("a field set, by its cell's type — compile errors", () => {
   it("a class's cell", () => {
     expect(() => compileTree(`
-      Box = () -> *{ n *Integer = 0 }
+      Box = () -> *{ @n *Integer = 0 }
       b = Box()
       @field! = { b.n <- "x" }
     `)).toThrow("Cannot set 'b.n *Integer' to a value that is Text");
@@ -87,7 +87,7 @@ describe('only a function is called — compile errors', () => {
       @union = (k Integer | Text) -> k()
     `)).toThrow("'k' is 'Integer | Text', which isn't called");
     expect(() => compileTree(`
-      Box = () -> *{ n *Integer = 0 }
+      Box = () -> *{ @n *Integer = 0 }
       @actor = {
         k = Box()
         return k()
