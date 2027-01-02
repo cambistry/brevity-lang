@@ -19,3 +19,20 @@ does for a landing), which work.md names.
 
 Tests: `kanban/__tests__/claim.test.js`: a ticket with `branch:`, its branch deleted, its front matter
 without it.
+
+## Done
+
+Commit 6ada1eddb on `t/fix-a-ticket-set-to-won-t-do-keeps-its-branch-after-its-branch-is-deleted`.
+
+- **`node kanban/claim.mjs dropped <slug>…`** (kanban/claim.mjs `dropped`): for each ticket, its worktree, its local `t/<slug>` and its `t/<slug>` on origin deleted, as each is there (`removeBranch`, taken out of `park`, which uses it); then every `branch:` taken out in one push (`dropped: <slugs>`). Uncommitted work in a worktree stops it, as a park's does.
+- **work.md:** the Won't Do rule names `dropped <slug>`, and for a branch drawn on (`## Branches to draw on`), `dropped` of each slug drawn on once the other ticket's landing is pushed. `land.mjs` doesn't run it itself: which branches a ticket draws on is in its prose, not its front matter.
+- **Tests:** `kanban/__tests__/claim.test.js`: two tickets dropped together (one with work on its branch and `after: z`, one released), each worktree, branch and branch on origin gone, one commit on origin's `kanban`, each `branch:` gone and the rest of the front matter kept; a worktree with uncommitted work keeps its branch.
+
+### Probed
+
+| Case | Result |
+|---|---|
+| `dropped x y` (the test) | worktrees, local and origin branches gone; one push; `branch:` gone, `after: z` kept |
+| `dropped x`, uncommitted work | exit 1, branch kept here and on origin |
+| `npm run test:board` | 377 passed |
+| the real board's `g` on a dropped ticket | not probed |
