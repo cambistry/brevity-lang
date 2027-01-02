@@ -1592,7 +1592,12 @@ export function genDestructure(ctx, params, indent = '        ') {
     // A Tuple comes as its entries, split by its tag (its shape).
     if (isTupleTy(p.ty)) return `BvObject.byTy(${expr}, typeof _types === 'undefined' || !_types ? undefined : _types.${tag})`;
     // A slot of \`Anything\` or a union: the arg held as what its tag says it is (_bvDyn).
-    if (isDynamicTy(p.ty)) return `_bvDyn(${expr}, typeof _types === 'undefined' || !_types ? undefined : _types.${tag})`;
+    // A function value's address, under its \`%f\` tag, is one: called, sent to its address; its tag
+    // beside it (_bvFn), as a function value given here is (jsLambdaArg).
+    if (isDynamicTy(p.ty)) {
+      const fnValue = `_bvFn((async (_s) => BvObject.pack(await this.#selfSend([BvObject.args(_s), _v], undefined, Object.keys(_s.named).length > 0))), _v, _t)`;
+      return `((_v, _t) => (typeof _v === 'string' && Array.isArray(_t) && _t[0] === '%f' ? ${fnValue} : _bvDyn(_v, _t)))(${expr}, typeof _types === 'undefined' || !_types ? undefined : _types.${tag})`;
+    }
     return expr;
   };
 

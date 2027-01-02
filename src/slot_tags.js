@@ -117,6 +117,9 @@ function heldAsOf(fnNamed, param, node) {
     if (!isFn(t)) throw new Error('internal: a function value with no function type');
     return { kind: 'lambda', ty: t };
   }
+  // Any other value of a function's type (another actor's, a call's reply): held as its address, of
+  // its type, as one bound here is.
+  if (isFn(t)) return { kind: 'lambda', ty: t };
   if (t === 'Blob') return { kind: 'Blob' };
   if (t === 'Actor' || isInstance(t)) return { kind: 'actor' };
   return null;
