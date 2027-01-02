@@ -1,5 +1,6 @@
 ---
 created: 2026-12-31
+branch: t/fix-a-class-s-own-cell-granted-to-a-function-fails
 ---
 # Fix: a class's own cell granted to a function (`inc!(*k)`) fails on every target
 
