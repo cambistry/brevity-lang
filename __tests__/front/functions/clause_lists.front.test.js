@@ -462,6 +462,26 @@ describe('a function type is kept by its clauses — compile errors', () => {
     `)).toThrow("'f' is declared (Integer) -> (Text), and this function is (Text) -> (Text)");
   });
 
+  it('a clause added to a function bound to the type', () => {
+    expect(() => compileTree(`
+      @go = {
+        f () -> (Integer) = () -> 1
+        f << (x Text) -> 2
+        return f()
+      }
+    `)).toThrow("'f' is declared () -> (Integer), and this function is (Text) -> (Integer) (line 4)");
+  });
+
+  it('a clause added to a function with a default, bound to the type', () => {
+    expect(() => compileTree(`
+      @go = {
+        f () -> (Integer) = (x Integer = 1) -> x
+        f << (x Text) -> 2
+        return f()
+      }
+    `)).toThrow("'f' is declared () -> (Integer), and this function is (Text) -> (Integer) (line 4)");
+  });
+
   it('a function bound to the type', () => {
     expect(() => compileTree(`
       @go = (k Integer) -> {

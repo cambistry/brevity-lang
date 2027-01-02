@@ -7063,6 +7063,9 @@ function checkFunctionTypeClauses(ast, actorByName) {
         check(f.name, f.declaredTypeEnc, { clauseList: true, clauses: actor.functions.filter(g => g.ofGroup === f.ofGroup && g.name === f.name) });
       }
       else if (f.overloadMode === 'append' && declared.has(f.name)) check(f.name, declared.get(f.name), f);
+      // A clause of a body's typed name added to, lifted to the actor (src/parser.js settleClauseCalls):
+      // checked against the name's type, as it's written, the names it reads of its function aside.
+      if (f.declaredAs) check(f.declaredAs.name, f.declaredAs.typeEnc, { ...f, params: (f.params || []).filter(p => !p.capture) }, f.declaredAs.line);
     }
     // A file's cell given a function.
     for (const s of actor.initBody || []) {

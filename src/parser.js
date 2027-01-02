@@ -8821,6 +8821,13 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         // clauses are checked against it where they're bound (src/validate.js).
         const declared = new Set(list.filter(s => declaredBind(s) || (binds(s) && s.value.emptyOverload && (s.value.declaredType != null || s.value.declaredTypeEnc !== undefined))).map(s => s.name));
         const names = [...new Set(list.filter(s => binds(s) && !declared.has(s.name) && (isGroup(s.value) || s.value.overloadMode === 'append')).map(s => s.name))];
+        // One declared a function type and added to (\`f T = …\` or \`f T = ()\`, then \`f << …\`) is lifted
+        // as an untyped one is, all its clauses; each is checked against the type (\`declaredAs\`,
+        // src/validate.js), as one added to a typed empty overload is.
+        const typedOf = (s) => (declaredBind(s) ? s.typeNameEnc : s.value?.declaredTypeEnc);
+        const typedBind = (s, g) => s?.name === g && s.value?.type === 'Function' && (declaredBind(s) || (binds(s) && s.value.emptyOverload)) && typedOf(s) !== undefined;
+        const typedAdded = [...declared].filter(g => list.some(s => binds(s) && s.name === g && s.value.overloadMode === 'append') && list.filter(s => typedBind(s, g)).length === 1);
+        names.push(...typedAdded);
         let out = list;
         // A name bound once to a tuple of the actor's functions (`h = (&f, &g)`): called, it tries
         // their clauses in order, each forwarding to its function; read, it's the tuple
@@ -8834,7 +8841,8 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
           if (!out.some((x, i) => i > at && namesIn(x).has(s.name))) out = out.filter(x => x !== s);
         }
         for (const g of names) {
-          const at = out.map((s, i) => (binds(s) && s.name === g ? i : -1)).filter(i => i >= 0);
+          const typed = typedAdded.includes(g) ? out.find(s => typedBind(s, g)) : null;
+          const at = out.map((s, i) => (((binds(s) && s.name === g) || s === typed) ? i : -1)).filter(i => i >= 0);
           const fns = at.flatMap(i => fnsOf(out[i].value));
           if (!fns.length) continue;
           const first = at[0];
@@ -8849,6 +8857,9 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
             if (ref) throw new Error(overloadExtendedError(g, ref));
           }
           const lifted = liftOverload(fns, scope, false, out.some((s, i) => i > first && !at.includes(i) && valueRead(s)));
+          // Each clause's line, its statement's.
+          const lines = at.flatMap(i => fnsOf(out[i].value).map(() => out[i].loc?.line));
+          if (typed) actor.functions.filter(f => f.name === lifted.name).forEach((f, i) => { f.declaredAs = { name: g, typeEnc: typedOf(typed), line: lines[i] }; });
           // Captured where it's bound: each name it reads, in its cell (not a write of the function's).
           const stores = [...(lifted.cells || [])].map(([x, cell]) => ({ ...AST.setStatement(cell, AST.identifier(x)), capture: true }));
           out = out.flatMap((s, i) => (i === first ? stores : at.includes(i) ? [] : i > first ? [rename(s, g, lifted)] : [s]));
