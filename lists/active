@@ -10,3 +10,4 @@ the-page-takes-its-elements-and-live-texts
 a-send-is-checked-against-its-shape
 the-type-forms-take-the-equals-prefix
 fix-a-call-on-self-held-by-a-name-or-passed-as-an-arg-in-its-own-class-fails
+fix-rust-a-writer-forwarding-an-instance-s-self-errors
