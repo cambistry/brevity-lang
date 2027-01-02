@@ -35,3 +35,36 @@ Expect: `<`, `<=`, `>`, `>=` of values of two types that aren't ordered together
 | `n < 2.5` | compiles | compiles |
 | `n <= 3` | compiles | compiles |
 | `t < "b"` | compiles | compiles |
+
+## Sent back from review (2027-01-02)
+
+The user decided what orders (notes/what-orders-2027-01-02.md): two numbers, or two Texts.
+Everything else is refused as it compiles. The branch refuses two known types that differ, but still
+lets through two values of one type that isn't a number or Text, and a declared type against
+anything, because `known()` doesn't count a declared type:
+```brevity
+term Point(x: Integer, y: Integer)
+@go = (p Point, q Point, n Integer, a Boolean, b Boolean, xs List[Integer], ys List[Integer]) -> {
+  r Boolean = p < q
+  s Boolean = a < b
+  u Boolean = xs < ys
+  v Boolean = p < n
+  return r
+}
+```
+| Line | main | branch | Expect |
+|---|---|---|---|
+| `p < q` | compiles | compiles | refused |
+| `a < b` | compiles | compiles | refused |
+| `xs < ys` | compiles | compiles | refused |
+| `p < n` | compiles | compiles | refused |
+| `n < t`, `b < n` | compiles | refused | refused |
+| `n < 2.5`, `t < "b"` | compiles | compiles | compiles |
+
+Before readying again:
+1. An ordering compiles only for two numbers or two Texts. The message says so (e.g. `'<' orders two numbers or two Texts, got a Point and a Point`).
+2. A declared type (a term, a class) and a Map count as known, so a term against a number is refused.
+3. Front tests of each row above, one source per case.
+4. Check `__tests__/` for an ordering of anything else; a test that uses one is reported, not dropped.
+
+A canonical order for terms is a separate design question: `design-a-canonical-order-for-terms` (Inbox).
