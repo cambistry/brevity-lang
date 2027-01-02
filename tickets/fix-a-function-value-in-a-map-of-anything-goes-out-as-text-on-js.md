@@ -1,5 +1,6 @@
 ---
 created: 2026-12-30
+branch: t/fix-a-function-value-in-a-map-of-anything-goes-out-as-text-on-js
 ---
 # Fix: a function value in a Map of Anything goes out as Text on js
 
