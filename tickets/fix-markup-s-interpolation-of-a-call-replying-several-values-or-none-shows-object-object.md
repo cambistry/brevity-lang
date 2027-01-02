@@ -1,5 +1,6 @@
 ---
 created: 2026-12-30
+branch: t/fix-markup-s-interpolation-of-a-call-replying-several-values-or-none-shows-object-object
 ---
 # Fix: markup's `#{…}` of a call replying several values or none shows `[object Object]`
 
