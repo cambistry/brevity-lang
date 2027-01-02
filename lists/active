@@ -10,3 +10,4 @@ the-page-takes-its-elements-and-live-texts
 a-send-is-checked-against-its-shape
 the-type-forms-take-the-equals-prefix
 fix-js-and-erlang-refuse-a-cell-declared-in-a-loop-s-body
+fix-rust-runs-an-overload-s-decimal-clause-for-an-integer-held-as-anything
