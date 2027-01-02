@@ -94,6 +94,42 @@ describe('type imports — cross-module type refs (Service::Name)', () => {
       .toThrow(/'NoSuch' is not exported by 'Geom'/);
   });
 
+  it('a dependency\'s type named bare is not a type here: it is reached through the dependency', () => {
+    const { ast } = extract(`
+      use Geom = "./geometry"
+      @far = () -> {
+        coords: p Point = Geom.get_origin()
+        return p
+      }
+    `);
+    expect(() => compile(ast, { remotes: [{ path: './geometry', service: remoteIface }] })).toThrow("'Point' is not a type");
+  });
+
+  it('named through the dependency, it is', () => {
+    const { ast } = extract(`
+      use Geom = "./geometry"
+      @far = () -> {
+        coords: p Geom::Point = Geom.get_origin()
+        return p
+      }
+    `);
+    expect(() => compile(ast, { remotes: [{ path: './geometry', service: remoteIface }] })).not.toThrow();
+  });
+
+  it('a document written here names its own types bare inside it', () => {
+    const { ast } = extract(`
+      use Geom = "./geometry" as {
+        term Point(Integer, Integer)
+        get_origin () -> (coords: Point)
+      }
+      @far = () -> {
+        coords: p Geom::Point = Geom.get_origin()
+        return p
+      }
+    `);
+    expect(() => compile(ast)).not.toThrow();
+  });
+
   it('rejects Alias::Name when Alias is not a declared dependency', () => {
     const { ast } = extract(`
       term User(NoSuch::Point)

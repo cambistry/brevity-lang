@@ -37,6 +37,10 @@ describe('a name that is not a type', () => {
     expect(() => compileTree('use Svc = "./svc" as { n () -> (Integer) }\n@f = (p Svc::Point) -> 1\n')).toThrow("'Svc::Point' is not a type");
   });
 
+  it('a type a document written here declares, named bare outside it', () => {
+    expect(() => compileTree('use Svc = "./svc" as { term Point(x: Integer)\n  n () -> (Point) }\n@f = (p Point) -> 1\n')).toThrow("'Point' is not a type");
+  });
+
   it('in a constructor profile', () => {
     expect(() => compileTree('use Svc = "./svc" as (n: Nope) -> *{ get () -> (Integer) }\n@f = () -> 1\n')).toThrow("'Nope' is not a type");
   });

@@ -5,8 +5,9 @@
 //   - a builtin, or a builtin plural after `of`
 //   - a `type` the file declares, a class or declared actor, `class`
 //   - an actor a dependency injects, or a name it destructures
-//   - a type or class a dependency's document declares, reached through it:
-//     `Svc::Point`. Without a document there is nothing to reach it through.
+//   - a class a dependency's document declares, bare (`w Counter`)
+//   - a type a dependency's document declares, reached through it: `Svc::Point`.
+//     Without a document there is nothing to reach it through.
 
 import { declaredTypeNames } from './names.js';
 import { operands } from './type_enc.js';
@@ -42,10 +43,11 @@ export function resolveTypeNames(program, remotesParsed = {}) {
     }
     return (program.types || []).some(t => t.name === written) || declared.has(written);
   };
-  // A type or class a dependency's document declares is a type here, bare.
+  // A class a dependency's document declares is a type here, bare (`w Counter`): `::` names
+  // types. A type it declares is reached through it (`Svc::Point`).
   for (const d of program.dependencies || []) {
     const doc = !d.wireClass && remotesParsed[d.name];
-    if (doc) for (const name of [...Object.keys(doc.__typeDecls || {}), ...Object.keys(doc.__types || {})]) declared.add(name);
+    if (doc) for (const name of Object.keys(doc.__types || {})) declared.add(name);
   }
   // A class named with `!` writes while constructing; its actors are typed
   // without it: `w W = W!()`.
@@ -109,12 +111,11 @@ export function resolveTypeNames(program, remotesParsed = {}) {
   for (const d of program.dependencies || []) {
     // A class of a dependency's document was checked where it's declared.
     if (d.wireClass) continue;
-    visit(d);
-    // A document written here: its types read in this file, and in the document,
-    // which may declare its own.
-    if (d.interface && remotesParsed[d.name]) {
-      const doc = remotesParsed[d.name];
-      visit(doc, new Set([...Object.keys(doc.__typeDecls || {}), ...Object.keys(doc.__types || {})]));
-    }
+    // A document written here (`as { … }`) may declare its own types, in scope inside it and
+    // there only: this file reaches them through the dependency (`Model::Face`).
+    const doc = d.interface && remotesParsed[d.name];
+    const own = doc ? new Set([...Object.keys(doc.__typeDecls || {}), ...Object.keys(doc.__types || {})]) : undefined;
+    visit(d, own);
+    if (doc) visit(doc, own);
   }
 }
