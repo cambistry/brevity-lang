@@ -688,7 +688,8 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
     }
 
     if (s.type === 'LaunchStatement') {
-      lines.push(`${I}${genActorFnCallExpr(ctx, s.call, typeEnv, stmtCtx)},`);
+      // Not waited on: a fault in it ends it, and the caller goes on.
+      lines.push(`${I}try ${genActorFnCallExpr(ctx, s.call, typeEnv, stmtCtx)} catch _:_ -> null end,`);
     }
 
     if (s.type === 'ListDestructure') {

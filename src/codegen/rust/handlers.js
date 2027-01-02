@@ -840,11 +840,20 @@ function genRustDispatch(publicFns, privateFns, preInitLambdas = [], constructor
 const ARM = /^( {12}"[^\n]*) => \{\n([^]*)\n {12}\}$/;
 function armsAsMethods(arms) {
   G.ctx.armMethods = [];
+  // Each op's arms, by the op its head matches, with the guard it's taken under: a direct call
+  // (src/direct_calls.js) runs its op's arm with no message (directMethods).
+  G.ctx.armsByOp = new Map();
   return arms.map((arm) => {
     const m = ARM.exec(arm);
     // An arm whose body holds another arm's head isn't one arm: kept as it is.
     if (!m || /^ {12}"[^\n]*=> \{$/m.test(m[2])) return arm;
     const name = `arm_${G.ctx.armMethods.length}`;
+    const head = /^ {12}"((?:[^"\\]|\\.)*)"(?: if ([^]*))?$/.exec(m[1]);
+    if (head) {
+      const op = JSON.parse(`"${head[1]}"`);
+      if (!G.ctx.armsByOp.has(op)) G.ctx.armsByOp.set(op, []);
+      G.ctx.armsByOp.get(op).push({ name, guard: head[2] ?? null });
+    }
     G.ctx.armMethods.push(`    #[allow(unused_variables, unused_mut, unused_assignments)]
     fn ${name}(&mut self, op_name: &str, message: &Value, payload: &Value, from: &str, id: &str, _s: &BvObject) -> (Option<Value>, Option<Value>, bool) {
         let mut re: Option<Value> = None;
@@ -857,6 +866,51 @@ ${m[2]}
     }`);
     return `${m[1]} => {\n                return self.${name}(op_name, message, payload, from, id, &_s);\n            }`;
   }).join('\n');
+}
+
+// Direct calls (src/direct_calls.js, notes/local-calls-go-direct-2026-12-31.md): a call of ours the
+// tree marks runs its op's arm here, with no message between. Its args are read as handle_op reads
+// a call's from within (\`__self\`: its calling scope the callee's \`(:fr)\`), the arm taken under
+// its guard, and its reply read as self_send_msg reads one. What goes is the search for the op:
+// the rooted and own-address lookups, the \`$get\`/\`$sub\` heads and the match.
+// \`G.ctx.directOps\`: the ops marked calls reach, each by its method's name. A function's own cells
+// are saved and put back around its arm, as handle_op does (ownCellsHandleOp).
+function directMethods(actor) {
+  const ops = G.ctx.directOps;
+  if (!ops || ops.size === 0) return '';
+  const ownByOp = ownCellsByOp(actor.functions, wireLabel);
+  const methods = [...ops].map(([method, op]) => {
+    const own = ownByOp.get(op);
+    const arms = G.ctx.armsByOp?.get(op);
+    if (!arms?.length) throw new Error(`internal: a direct call to ${op} reached rust codegen with no arm`);
+    const take = arms.map(({ name, guard }) => `if ${guard ?? 'true'} { self.${name}(op_name, message, payload, from, id, &_s) }`).join(' else ');
+    return `    // ${op}'s arm, for a direct call.
+    #[allow(unused_variables)]
+    fn ${method}(&mut self, payload: &Value) -> Value {
+        let op_name = ${JSON.stringify(op)};
+        let message = &json!({});
+        let from = "__self";
+        let id = "";
+        self.req_from = self.call_scope.clone();
+        let payload = &bv_call_in(payload.clone());
+        let _call_ty = if let Value::Arg(_, t) = payload { Some((**t).clone()) } else { None };
+        let _payload_owned = if payload.is_call() || payload.is_array() { bv_call_values(payload) } else { bv_arg_values(payload, None) };
+        let payload = &_payload_owned;
+        let _s = match &_call_ty { Some(t) => BvObject::args(payload, Some(t), false), None => BvObject::pack(payload) };
+        let _arg_ty: Option<Value> = None;
+        let _ty_msg = _arg_ty.as_ref();
+        ${own ? `let _saved_cells = self.bv_cells_save(&${JSON.stringify(own)});\n        ` : ''}let (re, ty, _handled) = ${take} else { (None, None, false) };${own ? '\n        self.bv_cells_restore(_saved_cells);' : ''}
+        let re = match (re, ty.as_ref()) { (Some(r), Some(t)) => bv_unwire_reply(&r, t), (r, _) => r.unwrap_or(Value::Null) };
+        self.last_self_ty = ty;
+        re
+    }`;
+  });
+  return `
+    // A direct call from a scope: as self_send_at sends one.
+    #[allow(dead_code)]
+    fn bv_direct_at(&mut self, scope: String, f: fn(&mut Self, &Value) -> Value, payload: &Value) -> Value { self.call_scope = scope; f(self, payload) }
+
+${methods.join('\n\n')}`;
 }
 
 // A conditional-return guard: an `if` whose branches return. `makeReturnLines` says
@@ -1824,4 +1878,4 @@ ${childActors.map(a => [...new Set([a.selector, a.sourceName?.replace(/^@/, ''),
   return parts.join('\n');
 }
 
-export { genRustPublicFn, genRustDispatch, genRustChildPublicFn, genRustChildDispatch, genRustChildInit, genRustChildMethods, isOwnCallStatement, genRunDeferred };
+export { directMethods, genRustPublicFn, genRustDispatch, genRustChildPublicFn, genRustChildDispatch, genRustChildInit, genRustChildMethods, isOwnCallStatement, genRunDeferred };

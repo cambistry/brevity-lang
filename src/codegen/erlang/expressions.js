@@ -2459,8 +2459,8 @@ function genIfBlockBody(ctx, body, typeEnv, sCtx, unused = false, tuple = false)
       continue;
     }
     if (s.type === 'LaunchStatement') {
-      // A launch of the actor's own function, as in a body: sent, not waited for.
-      lines.push(genActorFnCallExpr(ctx, s.call, blockEnv, blockCtx));
+      // A launch of the actor's own function, as in a body: sent, not waited for, its fault ending it.
+      lines.push(`try ${genActorFnCallExpr(ctx, s.call, blockEnv, blockCtx)} catch _:_ -> null end`);
       lastAssignVar = null;
       continue;
     }

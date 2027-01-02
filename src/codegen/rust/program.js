@@ -216,10 +216,11 @@ import {
   rustTag,
   instDispatchAt, cellInsert, scopeNames, rustSsaResolve } from './types.js';
 import {
-  genRustExpr, genRustFnMethod, genRustFnCallExpr,
+  genRustExpr, genRustFnMethod, genRustFnCallExpr, isRustGuardIf,
   rustNewOpInserts,
 } from './expressions.js';
 import {
+  directMethods,
   genRustDispatch,
   genRustChildMethods,
   isOwnCallStatement,
@@ -494,7 +495,6 @@ ${sourceArms}
     childActor._paramSubscriptions = paramSubInfo;
     G.ctx.actorInfo.set(a.name, { ...G.ctx.actorInfo.get(a.name), actor: childActor });
   }
-  const matchArms = genRustDispatch(publicFns, privateFns, _preInitLambdas, constructorParams, actor.asClauses || []);
   // Skip fn method generation for fns with function-type params or function returns (inlined at call sites)
   // Also skip overloaded private functions (they're dispatched via arity-guarded match arms)
   const isFunctionType = t => t === 'Function' || isFn(t);
@@ -511,7 +511,16 @@ ${sourceArms}
   }
   const compilableFns = hasFns ? privateFns.filter(f =>
     !f.params.some(fp => isFunctionType(fp.ty) || fp.typeKind === 'ctor') && !fnReturnsFunction(f) && !overloadedPrivNames.has(f.name) && !f.emptyOverload) : [];
-  const fnMethods = compilableFns.length > 0 ? '\n' + compilableFns.map(f => genRustFnMethod(f)).join('\n\n') : '';
+  // A direct call (src/direct_calls.js) to one of these that never waits runs its body with its args
+  // as they're held, no message and no Values between (leanFn): each param positional, with no
+  // default, of a scalar type, its value a Reply (what genRustFnMethod writes as one).
+  G.ctx.leanFns = new Map(compilableFns.filter(f => f.mayWait === false && f.params.every(p => p.positional && !p.rest && !p.defaultValue && LEAN_TYPES.has(envTypeOf(p)))
+    && f.body.at(-1)?.type === 'Reply' && f.body.every(s => s.type !== 'ImplicitReturn' || (s.expr?.type === 'IfExpr' && isRustGuardIf(s.expr))))
+    .map(f => [f.name, f]));
+  const leanNames = leanTargets(actor, G.ctx.leanFns);
+  for (const name of [...G.ctx.leanFns.keys()]) if (!leanNames.has(name)) G.ctx.leanFns.delete(name);
+  const matchArms = genRustDispatch(publicFns, privateFns, _preInitLambdas, constructorParams, actor.asClauses || []);
+  const fnMethods = compilableFns.length > 0 ? '\n' + compilableFns.map(f => genRustFnMethod(f) + (leanNames.has(f.name) ? '\n\n' + genRustFnMethod(f, { lean: true }) : '')).join('\n\n') : '';
   const childMethodsCode = genRustChildMethods(allActors || []);
   // Either remote-instance method-call awaits (existing) or function-body
   // dep construction awaits (new) need the stdin reader + main loop.
@@ -3232,6 +3241,18 @@ fn bv_panic_ex(e: &Box<dyn std::any::Any + Send>) -> Value {
 }
 
 // A call within the actor. A failed as keeps its message only on the handler it happened in.
+// A silent call of ours: a fault in it ends it, and the caller goes on, its value none.
+#[allow(dead_code)]
+fn bv_silent_call(f: impl FnOnce() -> Value) -> Value {
+    match catch_unwind(AssertUnwindSafe(f)) { Ok(v) => v, Err(_) => Value::Null }
+}
+
+// A launched call (\`f(x)...\`): not waited on, so a fault in it ends it and the caller goes on.
+#[allow(dead_code)]
+fn bv_launch<T>(f: impl FnOnce() -> T) {
+    let _ = catch_unwind(AssertUnwindSafe(f));
+}
+
 fn bv_call_self<T>(f: impl FnOnce() -> T) -> T {
     match catch_unwind(AssertUnwindSafe(f)) {
         Ok(v) => v,
@@ -4164,7 +4185,7 @@ ${(needsRefs || isStateful) ? `    // A function's own cells (src/codegen/own_ce
     }
 ${initMethod}
 ${ownCellsHandleOp(actor, handleOpMethod)}
-${(G.ctx.armMethods || []).join('\n\n')}
+${(G.ctx.armMethods || []).join('\n\n')}${directMethods(actor)}
 
     // A request to a \`use\` name of ours (\`:Svc\`, \`:File:2:read\`): sent on under the name our parent
     // knows it by (\`svc.bv\`, \`File:2:read\`), and its reply relayed back from the \`to\` it named
@@ -4913,6 +4934,23 @@ function fileNewsAwaited(actor) {
 
 // An op's function's own cells (src/codegen/own_cells.js): handle_op saves what their places held
 // and puts it back once the function's arm has run, however it returns.
+// The scalar types a lean call passes as they're held.
+const LEAN_TYPES = new Set(['Integer', 'Decimal', 'Float', 'Text', 'Boolean']);
+// The lean functions a direct call of the actor's names.
+function leanTargets(actor, leanFns) {
+  const out = new Set();
+  const seen = new Set();
+  const walk = (n) => {
+    if (!n || typeof n !== 'object' || seen.has(n)) return;
+    seen.add(n);
+    if (Array.isArray(n)) { n.forEach(walk); return; }
+    if (n.type === 'FunctionCallExpr' && n.direct && !n.direct.silent && leanFns.has(n.callee?.name)) out.add(n.callee.name);
+    for (const [k, v] of Object.entries(n)) if (k !== 'loc' && v && typeof v === 'object') walk(v);
+  };
+  walk([actor.functions, actor.initBody, actor.constructorBody]);
+  return out;
+}
+
 function ownCellsHandleOp(actor, handleOpMethod) {
   const byOp = ownCellsByOp(actor.functions, wireLabel);
   if (!byOp.size) return handleOpMethod;

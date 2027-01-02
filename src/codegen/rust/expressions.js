@@ -408,13 +408,23 @@ function genRustExpr(expr, typeEnv, eCtx) {
   try { return scopedCall(expr, genRustExprBody(expr, typeEnv, eCtx)); } finally { G.ctx.sendFrom = saved; G.bindName = savedBindName; }
 }
 
+// A direct call's method name, for the op it reaches (\`~sq\`: \`bv_direct___7esq\`), each one
+// written once the actor's arms are split (handlers.js directMethods).
+// A call the tree marks silent (a function replying nothing): its fault doesn't reach the caller,
+// which goes on (notes/local-calls-go-direct-2026-12-31.md decision 3), as a launch's doesn't.
+const silently = (expr, code) => (expr.direct?.silent ? `bv_silent_call(|| ${code})` : code);
+const directTo = (op) => { const m = directMethodName(op); (G.ctx.directOps ??= new Map()).set(m, op); return m; };
+export const directMethodName = (op) => `bv_direct__${op.replace(/[^A-Za-z0-9]/g, c => `_${c.charCodeAt(0).toString(16)}`)}`;
+
 // A direct local call, or one to an instance of ours, names its calling scope first:
 // the callee's \`(:fr)\` reads it (notes/receiving-from-2026-11-30.md).
 const CALL_SCOPED = new Set(['FunctionCallExpr', 'DotCallExpr', 'DotExpr']);
 function scopedCall(expr, code) {
   if (!CALL_SCOPED.has(expr?.type)) return code;
   const scope = rustCallScope();
-  return code.replace(/self\.self_send\(/g, `self.self_send_at(${scope}, `).replace(/self\.bv_call_fn\(/g, `self.bv_call_fn_at(${scope}, `);
+  return code.replace(/self\.self_send\(/g, `self.self_send_at(${scope}, `).replace(/self\.bv_call_fn\(/g, `self.bv_call_fn_at(${scope}, `)
+    // Named by the actor's type, not \`Self\`: code outside its impl reaches it as \`actor\`.
+    .replace(/self\.(bv_direct__\w+)\(/g, `self.bv_direct_at(${scope}, Actor::$1, `);
 }
 // Before a class's construction, the \`from\` its \`*(x)(:fr)\` reads: the calling
 // scope, or a \`$new\`'s from as it arrived (already the request's).
@@ -1041,7 +1051,8 @@ ${subRegLines.join('\n')}
       const fnRef = held ? '_fn_ref' : rustSsaResolve(calleeName);
       const argVal = (a, i) => {
         const raw = genRustExpr(a, typeEnv, eCtx);
-        if (raw.includes('self.bv_call_fn') || raw.includes('self.self_send')) {
+        // An own call, sent, direct or lean, borrows self as the call does: run it first.
+        if (raw.includes('self.bv_call_fn') || raw.includes('self.self_send') || raw.includes('bv_call_self(')) {
           const tmp = `_fnarg_${i}`;
           precomputes.push(`let ${tmp} = ${raw};`);
           return a.fnValueTyped ? toJsonValue(tmp, heldTy(a)) : tmp;
@@ -2385,7 +2396,9 @@ function buildRustGuardBlock(ifExpr, typeEnv, indent, makeRetExpr) {
   return `${I}if ${cond} {\n${thenLines}\n${I}}${elseSection}`;
 }
 
-function genRustFnMethod({ name: op, params, body }) {
+// \`lean\`: the function as a direct call runs it (handlers.js leanFns): its params its args as
+// they're held, each in its type, in place of the args' object.
+function genRustFnMethod({ name: op, params, body }, { lean = false } = {}) {
   const reply = body.find(s => s.type === 'Reply');
   // The actor's cells and the body's names.
   const typeEnv = scopeNames(params, body, cellNames());
@@ -2396,7 +2409,7 @@ function genRustFnMethod({ name: op, params, body }) {
   // Destructure params from _s
   const paramLines = [];
   const posAt = positionalIndexes(params);
-  for (const p of orderParamsForDefaults(params)) {
+  for (const p of lean ? [] : orderParamsForDefaults(params)) {
     if (p.rest) {
       // The args whole, as a handler's rest takes them; with others before it, the positionals
       // past them.
@@ -2450,19 +2463,21 @@ function genRustFnMethod({ name: op, params, body }) {
   bodyLines.push(...fnCallLines);
   bodyLines.push(`${I}${retExpr}`);
 
-  const fnBaseName = rustIdent(op);
+  const fnBaseName = `${rustIdent(op)}${lean ? '_lean' : '_fn'}`;
+  const sig = lean ? params.map(p => `${rustIdent(p.name)}: ${rustType(envTypeOf(p))}`).join(', ') : '_s: &BvObject';
+  const args = lean ? params.map(p => rustIdent(p.name)).join(', ') : '_s';
   // Its own cells (src/codegen/own_cells.js): what their places held, put back as it ends.
   const own = ownCellNames(body);
   if (own.length) {
-    return `    fn ${fnBaseName}_fn(&mut self, _s: &BvObject) -> BvObject {
+    return `    fn ${fnBaseName}(&mut self, ${sig}) -> BvObject {
         let _saved_cells = self.bv_cells_save(&${JSON.stringify(own)});
-        let _r = self.${fnBaseName}_fn_body(_s);
+        let _r = self.${fnBaseName}_body(${args});
         self.bv_cells_restore(_saved_cells);
         _r
     }
-    fn ${fnBaseName}_fn_body(&mut self, _s: &BvObject) -> BvObject {\n${bodyLines.join('\n')}\n    }`;
+    fn ${fnBaseName}_body(&mut self, ${sig}) -> BvObject {\n${bodyLines.join('\n')}\n    }`;
   }
-  return `    fn ${fnBaseName}_fn(&mut self, _s: &BvObject) -> BvObject {\n${bodyLines.join('\n')}\n    }`;
+  return `    fn ${fnBaseName}(&mut self, ${sig}) -> BvObject {\n${bodyLines.join('\n')}\n    }`;
 }
 
 const SCALAR_IFS = new Set(['Integer', 'Decimal', 'Float', 'Text', 'Boolean']);
@@ -2571,9 +2586,38 @@ export function rustObjectOf(expr, typeEnv) {
 
 // \`raw\`: the reply's values as they come, its tags dropped, not the Tuple they make.
 function genRustFnCallExpr(expr, typeEnv, raw = false) {
+  // A lean call's reply is held as values; as a Value, it's splatted as a message's reply is.
+  const lean = leanCall(expr, typeEnv);
+  if (lean) return raw ? `${lean}.splat()` : lean;
   const code = genRustFnCallExprBody(expr, typeEnv);
   return raw ? code.replace(/BvObject::tagged\(&_re, self\.last_self_ty\.take\(\)\) \}$/, '{ self.last_self_ty = None; _re } }') : code;
 }
+// A direct call to a function that never waits, its args as they're held (program.js leanFns): its
+// body run with no message and no Values between, a fault reaching the caller as a message's does.
+// Taken only where each arg is its param's type, so no \`as\` is left to check; the calling scope
+// only where the callee doesn't read it. Else null: the call runs its arm (directTo).
+function leanCall(expr, typeEnv) {
+  const fn = G.ctx.leanFns?.get(expr.callee?.name);
+  if (!fn || !expr.direct || expr.direct.silent || expr.direct.scope || G.ctx.childSelfSendPrefix || isOutside(expr) || layer(expr) !== undefined) return null;
+  if (expr.args.length !== fn.params.length || expr.args.some(a => a.type === 'NamedArgsBag' || a.type === 'Function' || a.spread)) return null;
+  const args = [];
+  for (let i = 0; i < fn.params.length; i++) {
+    const a = expr.args[i];
+    const t = envTypeOf(fn.params[i]);
+    const at = rustNameTy(a) || inferLiteralType(a);
+    if (at !== t || expr.argHeld?.[i]?.kind !== undefined) return null;
+    // Held in its type's Rust type: passed as it is, a local cloned for its later reads. Held as a
+    // Value (a cell, a field): read into the type, which the arg's type already is, unchecked.
+    const raw = genRustExpr(a, typeEnv);
+    if (holdAsValue(raw, t) === raw) {
+      const strict = G.strictConvert;
+      G.strictConvert = false;
+      try { args.push(convertFromValue(raw, t)); } finally { G.strictConvert = strict; }
+    } else args.push(t === 'Text' ? `(${raw}).to_string()` : keepLocal(a, raw, raw));
+  }
+  return `bv_call_self(|| { self.last_self_ty = None; self.${rustIdent(fn.name)}_lean(${args.join(', ')}) })`;
+}
+
 function genRustFnCallExprBody(expr, typeEnv) {
   const calleeName = expr.callee.name;
   // Self-send: call through handle_op dispatch, return re value
@@ -2587,7 +2631,9 @@ function genRustFnCallExprBody(expr, typeEnv) {
     ? `bv_call_self(|| self.bv_ctx_send_of("${wireLabel(calleeName)}", ${payload}, ${isBaseCall(expr)}, ${layer(expr) !== undefined ? `Some(${JSON.stringify(layer(expr))})` : 'None'}))`
     : G.ctx.childSelfSendPrefix
     ? `bv_call_self(|| self.child_${G.ctx.childSelfSendPrefix}_dispatch("${wireLabel(calleeName)}", ${payload}, "", "__parent"))`
-    : `bv_call_self(|| self.self_send("${wireLabel(calleeName)}", ${payload}))`); };
+    // One the tree marks direct (src/direct_calls.js): its op's arm, run with no message.
+    : expr.direct ? silently(expr, `bv_call_self(|| self.${directTo(expr.direct.arm)}(${payload}))`)
+    : silently(expr, `bv_call_self(|| self.self_send("${wireLabel(calleeName)}", ${payload}))`)); };
   if (expr.args.length === 0) {
     return `{ let _re = ${selfSendCall('&Value::Object(Map::new())')}; BvObject::tagged(&_re, self.last_self_ty.take()) }`;
   }

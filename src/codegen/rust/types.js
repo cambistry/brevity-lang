@@ -217,6 +217,8 @@ impl IntoIterator for BvNamed {
 // A reply's one value, from its values as they come (a call whose reply is known to be one).
 trait BvReply { fn reply_one(&self) -> Value; }
 impl BvReply for Value { fn reply_one(&self) -> Value { self.as_array().and_then(|a| a.first()).cloned().unwrap_or(Value::Null) } }
+// A lean call's reply (leanCall): its values as they're held.
+impl BvReply for BvObject { fn reply_one(&self) -> Value { self.positional.first().cloned().unwrap_or(Value::Null) } }
 
 // Text as a String, from a string as Rust holds it or a Value holding one.
 // A Blob: its bytes (notes/rust-typed-slots-hold-natives-2026-12-16.md), never a String; their

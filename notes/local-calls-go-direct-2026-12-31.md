@@ -46,3 +46,9 @@ js keeps decision 3; erlang and rust don't. They run a silent self-call to its e
 waits, before the caller goes on, and a fault in it fails the caller. Their steps
 (`rust-calls-a-direct-call-directly`, `erlang-calls-a-direct-call-directly`) bring them to decision
 3's order and isolation, whether the call is direct or a message, and test both rows.
+
+## Decision 3 on rust (the user, 2027-01-02)
+
+- A fault in a silent self-call ends the callee, and the caller goes on, with the switch on and off.
+- Running the callee only up to its first wait needs rust's code to be resumable there: rust waits in a blocking loop. The user chose to make the code that may wait resumable, after this epic (`rust-runs-a-silent-self-call-up-to-its-first-wait`), over a thread per silent call or a different rule on rust.
+- **Sync code stays lean.** A function the pass marks never-waits, calling only others that never wait, is a plain synchronous call with none of that machinery. On rust, a direct call to one whose params are scalars, given args of their types, runs its body with the args as they're held: no message, no Values between.

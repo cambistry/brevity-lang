@@ -2362,7 +2362,8 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
     } else if (s.type === 'ListDestructure') {
       lines.push(genRustListDestructure(s, typeEnv, I));
     } else if (s.type === 'LaunchStatement') {
-      lines.push(`${I}let _ = ${genRustFnCallExpr(s.call, typeEnv)};`);
+      // Not waited on: a fault in it ends it, and the caller goes on (bv_launch).
+      lines.push(`${I}bv_launch(|| ${genRustFnCallExpr(s.call, typeEnv)});`);
     } else if (s.type === 'ExprStatement') {
       // One standing as a statement: a loop, its replies discarded (one unused elsewhere is the same
       // loop, genRustExpr).
@@ -2922,7 +2923,7 @@ function genRustStatementLine(s, typeEnv, I, makeRetExpr, retKeyword, lines) {
     lines.push(genRustListDestructure(s, typeEnv, `${I}    `));
   } else if (s.type === 'LaunchStatement') {
     // As in a body: sent, not waited for.
-    lines.push(`${I}    let _ = ${genRustFnCallExpr(s.call, typeEnv)};`);
+    lines.push(`${I}    bv_launch(|| ${genRustFnCallExpr(s.call, typeEnv)});`);
   } else {
     throw new Error(`rust: a '${s.type}' statement in a loop's body has no code`);
   }
