@@ -39,3 +39,8 @@ fr: ':~K:1:mk:g:1', to: 'c' }` comes, on every target, as a file closure's does
 (`local_closure_subscribe.test.js`).
 
 Tests: a runtime test, every target, beside `__tests__/functions/local_closure_subscribe.test.js`.
+
+## Waits on
+
+- `a-subscription-to-a-local-closure-is-not-replayed-when-a-cell-it-reads-changes` (Accepted, not landed): the file closure's replay this one extends to an instance's.
+- `a-function-an-actor-in-the-file-hands-out-can-t-be-called-back` (in Review): routing to an instance's function-value address (`:~K:1:mk:g:1`), which a `$sub` there needs too.
