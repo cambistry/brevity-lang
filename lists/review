@@ -27,3 +27,4 @@ fix-markup-s-interpolation-of-a-call-replying-several-values-or-none-shows-objec
 fix-a-ref-of-a-class-s-param-holding-a-function-reaches-no-value-or-another-of-its-name
 fix-a-function-value-from-another-actor-or-the-wire-held-as-anything-goes-out-as-text-on-js
 fix-a-function-value-in-a-map-of-anything-goes-out-as-text-on-js
+fix-equal-lists-held-as-anything-compare-unequal-on-js
