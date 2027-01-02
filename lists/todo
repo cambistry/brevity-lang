@@ -1,3 +1,4 @@
+rust-runs-every-never-waits-direct-call-lean
 rust-runs-a-silent-self-call-up-to-its-first-wait
 a-hole-that-reads-no-cell-is-warned
 a-direct-call-passes-values-as-the-program-holds-them
