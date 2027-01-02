@@ -41,6 +41,13 @@ describe('parens build a tuple', () => {
       return g
     }
     @groupedReply = (n Integer) -> (n + 1) * 2
+    @konst = (1 + 2) * 3
+    @sum = 1 + 2
+    Kon = () -> *{
+      @konst = (2 + 2) * 2
+    }
+    kon = Kon()
+    @viaK = { return kon.konst() + 1 }
     @groupedReturn = (n Integer) -> {
       return (n + 1) * 3
     }
@@ -74,6 +81,19 @@ describe('parens build a tuple', () => {
       { output: { id: '9', re: 10, ty: 'Integer', to: 'c' } },
       { input: { id: '10', op: { groupedReturn: 4 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '10', re: 15, ty: 'Integer', to: 'c' } },
+    );
+  });
+
+  // A public constant's parens are a function's only when an arrow or a reply type follows them;
+  // its value, whatever it is, is typed as any value is.
+  it("a public constant's leading group", async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'konst', fr: 'c' } },
+      { output: { id: '1', re: 9, ty: 'Integer', to: 'c' } },
+      { input: { id: '2', op: 'sum', fr: 'c' } },
+      { output: { id: '2', re: 3, ty: 'Integer', to: 'c' } },
+      { input: { id: '3', op: 'viaK', fr: 'c' } },
+      { output: { id: '3', re: 9, ty: 'Integer', to: 'c' } },
     );
   });
 

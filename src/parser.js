@@ -5834,7 +5834,21 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         (t === 'KEYWORD' && (peek().value === 'true' || peek().value === 'false'));
       // An overload in parens, `@op = ( … )`: its clauses.
       const isClauseGroup = t === 'LPAREN' && (() => { pos++; try { return clauseGroupAhead() === true; } finally { pos--; } })();
-      if (isLiteral || isCtorCall || isClauseGroup) {
+      // Parens no arrow or reply type follows (\`@k = (1 + 2) * 3\`) are a value's group, as in a
+      // reply, where they don't read as params, or where a value's operator goes on past them
+      // (\`(n) * 3\`, not \`(n) *{ … }\`). Params with no arrow stay params, and fail as such.
+      const isGroup = t === 'LPAREN' && !isClauseGroup && !emptyOverloadAhead() && !isParenFunctionStart(pos, true) && (() => {
+        const close = closeOfParams(pos);
+        const next = tokens[close + 1];
+        const operatorOn = next && (['PLUS', 'MINUS', 'SLASH', 'PERCENT', 'POWER', 'EQ', 'NEQ', 'GT', 'LT', 'GTE', 'LTE', 'NULL_COALESCE', 'PIPE_FWD'].includes(next.type)
+          || (next.type === 'STAR' && tokens[close + 2]?.type !== 'LBRACE')
+          || (next.type === 'DOT' && tokens[close + 2]?.type === 'IDENT')
+          || (next.type === 'KEYWORD' && (next.value === 'and' || next.value === 'or')));
+        if (operatorOn) return true;
+        const at = pos;
+        try { parseFunctionParamsParen(); return false; } catch { return true; } finally { pos = at; }
+      })();
+      if (isLiteral || isCtorCall || isClauseGroup || isGroup) {
         const value = parseExpr();
         // An overload bound to a public name is its clauses (src/clause_lists.js).
         if (value.type === 'Function' && value.clauseList) return clauseDecls('@' + op, value, 'create');
@@ -5852,7 +5866,8 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
           return null;
         };
         const typeName = inferLitType(value);
-        if (!typeName) {
+        // Any other value is typed by the typer; a construction names its class here.
+        if (!typeName && value.type === 'FunctionCallExpr') {
           throw new Error(`Cannot infer type for public constant '@${op}'`);
         }
         declareLocal('@' + op);
