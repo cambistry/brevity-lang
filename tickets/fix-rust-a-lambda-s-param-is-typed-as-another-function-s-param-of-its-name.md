@@ -1,5 +1,6 @@
 ---
 created: 2027-01-02
+branch: t/fix-rust-a-lambda-s-param-is-typed-as-another-function-s-param-of-its-name
 ---
 # Fix: rust: a lambda's param is typed as another function's param of its name
 
