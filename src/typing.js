@@ -1127,6 +1127,23 @@ class Typer {
     }
   }
 
+  // Each arg of a call through a coerced bind is one its param takes, paired as \`args\` pairs them.
+  argsFit(e, method, args, params) {
+    const list = Array.isArray(args) ? args : args ? [args] : [];
+    let i = 0;
+    for (const a of list) {
+      if (a?.type === 'NamedArgsBag') continue;
+      const value = a?.expr && !a.type ? a.expr : a;
+      const named = !a?.type && typeof a?.name === 'string' && !a.positional;
+      // A coercion's params are named by their name alone (\`(key: Text)\`).
+      const param = named ? params.find(p => p.positional !== true && (p.key || p.name) === a.name) : params.filter(p => p.positional !== false && !p.rest)[i++];
+      const want = param ? this.paramTy(param) : undefined;
+      if (value?.ty === undefined || want === undefined || assignable(value.ty, want, { literal: value }) !== false) continue;
+      const line = lineOf(e);
+      throw new Error(`Type mismatch: cast '${e.object.shownAs ?? e.object.name}' constrains '@${method}' ${param.key || param.name ? `param '${param.key || param.name}'` : `param ${params.indexOf(param) + 1}`} to '${show(want)}', but got '${show(value.ty)}'${line !== undefined ? ` (line ${line})` : ''}`);
+    }
+  }
+
   arg(value, param, ctx) {
     if (!value || typeof value !== 'object') return;
     // A shorthand arg (`f(:key)`): its name's binding's.
@@ -1164,6 +1181,11 @@ class Typer {
     const sigs = (e?.entryKey ? doc?.__services?.['[*]'] : doc)?.[method];
     if (Array.isArray(sigs)) {
       this.args(args, sigs.length === 1 ? sigs[0].params || [] : [], ctx);
+      // Through a bind coerced to an interface (\`d = inner as { … }\`), wherever the call stands: each
+      // arg is one its param takes. A dependency's (\`use Svc = "…" as { … }\`) are checked by its
+      // document's signatures (src/validate.js).
+      const decl = e?.object?.binding?.decl;
+      if (sigs.length === 1 && decl?.type !== 'Dependency' && ((decl?.type === 'ServiceCoercion' && !decl.constructorParams) || this.shapeOf(e.object)?.coerced)) this.argsFit(e, method, args, sigs[0].params || []);
       if (sigs.every(sig => sig.noReply)) set(e, 'silentCall', true);
       return sigs.every(sig => sig.returnsSelf) ? [t ?? 'Actor'] : docReply(sigs);
     }

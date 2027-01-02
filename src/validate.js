@@ -4555,14 +4555,6 @@ function validateOneActor(actor, actorInfo, dependencyNames, remotesParsed, fact
   }
 
 
-  // Collect service coercion constraints: alias → { constraint, refName }
-  const coercionConstraints = new Map();
-  for (const s of (actor.constructorBody || [])) {
-    if (s.type === 'ServiceCoercion') {
-      coercionConstraints.set(s.name, { constraint: s.constraint, refName: s.ref?.name || s.ref });
-    }
-  }
-
   // The file's `use` bindings (a source's name, a destructured member, a value) are
   // names of its scope: the file doesn't bind them again, and nor does anything
   // inside it, a class's body included. An inner scope's `use` is hidden (`__use_…`) and checked
@@ -4584,7 +4576,7 @@ function validateOneActor(actor, actorInfo, dependencyNames, remotesParsed, fact
   // calls, method names and args are checked against the same declarations.
   if (actor.constructorBody?.length) {
     BODY_PARAMS.set(actor.constructorBody, actor.initParams || []);
-    validateBody(actor.constructorBody, actorInfo, localDepNames, localRemotes, localFactoryDecls, actorMethods, actorMethodSigs, actorRefRequirements, coercionConstraints, actorMethodsFlat, actorConstructorSigs, actorByName, actorMethodSigsFlat, localFunctionSigs, actorNameSet, actorSettersFlat);
+    validateBody(actor.constructorBody, actorInfo, localDepNames, localRemotes, localFactoryDecls, actorMethods, actorMethodSigs, actorRefRequirements, actorMethodsFlat, actorConstructorSigs, actorByName, actorMethodSigsFlat, localFunctionSigs, actorNameSet, actorSettersFlat);
   }
 
   for (const fn of actor.functions) {
@@ -4593,7 +4585,7 @@ function validateOneActor(actor, actorInfo, dependencyNames, remotesParsed, fact
     // ending its body is a statement, its branches' last lines no value.
     if (Array.isArray(fn.body) && typeof fn.name === 'string' && /[!.]$/.test(fn.name) && fn.declaredReturnEnc === undefined) UNUSED_TAILS.add(fn.body);
     if (Array.isArray(fn.body)) BODY_PARAMS.set(fn.body, fn.params || []);
-    validateBody(fn.body, actorInfo, localDepNames, localRemotes, localFactoryDecls, actorMethods, actorMethodSigs, actorRefRequirements, coercionConstraints, actorMethodsFlat, actorConstructorSigs, actorByName, actorMethodSigsFlat, localFunctionSigs, actorNameSet, actorSettersFlat);
+    validateBody(fn.body, actorInfo, localDepNames, localRemotes, localFactoryDecls, actorMethods, actorMethodSigs, actorRefRequirements, actorMethodsFlat, actorConstructorSigs, actorByName, actorMethodSigsFlat, localFunctionSigs, actorNameSet, actorSettersFlat);
   }
 }
 
@@ -5298,7 +5290,7 @@ function depOfEnc(t, dependencyNames) {
 
 // ── Body-level checks ───────────────────────────────────────────────────────
 
-function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDecls, actorMethods, actorMethodSigs, actorRefRequirements, coercionConstraints, actorMethodsFlat = new Map(), actorConstructorSigs = new Map(), actorByName = new Map(), actorMethodSigsFlat = new Map(), localFunctionSigs = new Map(), actorNameSet = new Set(), actorSettersFlat = new Map()) {
+function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDecls, actorMethods, actorMethodSigs, actorRefRequirements, actorMethodsFlat = new Map(), actorConstructorSigs = new Map(), actorByName = new Map(), actorMethodSigsFlat = new Map(), localFunctionSigs = new Map(), actorNameSet = new Set(), actorSettersFlat = new Map()) {
   checkTypeConsistency(body);
   for (const block of [body, ...nestedBlocks(body)]) unusedOvers(block);
   const slotLambdas = typeSlotLambdas(body, actorByName);
@@ -6265,34 +6257,6 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
       }
     }
 
-    // ── Service coercion constraint checking ──────────────────────────
-    // Check DotCallExpr on coercion aliases against the cast's constraint
-    if (coercionConstraints?.size > 0) {
-      const coercionDot = s.type === 'DestructureAssign' ? s.source : (s.type === 'ExprStatement' ? s.expr : s.value);
-      if (coercionDot?.type === 'DotCallExpr') {
-        const objName = (coercionDot.object?.type === 'Identifier' || coercionDot.object?.type === 'RefRead') ? coercionDot.object.name : null;
-        if (objName && coercionConstraints.has(objName)) {
-          const { constraint } = coercionConstraints.get(objName);
-          const methodName = '@' + coercionDot.method;
-          const spec = constraint[methodName] || constraint[coercionDot.method];
-          if (spec && spec.params) {
-            for (const callArg of coercionDot.args) {
-              const argName = callArg.name;
-              const argType = inferArgType(callArg.expr);
-              if (argType === undefined) continue;
-              const specParam = spec.params.find(sp => sp.name === argName);
-              if (specParam && specParam.typeEnc !== undefined && argType !== specParam.typeEnc) {
-                throw new Error(
-                  `Type mismatch: cast '${objName}' constrains '${methodName}' param '${argName}' to '${shown(specParam.typeEnc)}', ` +
-                  `but got '${shown(argType)}'`,
-                );
-              }
-            }
-          }
-        }
-      }
-    }
-
     // ── Remote call validation ──────────────────────────────────────
     // Each DotCallExpr on a declared dependency or an actor-reference variable, wherever it stands
     // in the statement (a function's own body is validated with its scope).
@@ -6356,21 +6320,21 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
       checkWhileReturnType(s.value);
       const fnBody = bodyOfLambda(s.value);
       BODY_PARAMS.set(fnBody, s.value.params || []);
-      validateBody(fnBody, actorInfo, dependencyNames, remotesParsed, factoryDecls, actorMethods, actorMethodSigs, actorRefRequirements, coercionConstraints, actorMethodsFlat, actorConstructorSigs, actorByName, actorMethodSigsFlat, localFunctionSigs, actorNameSet, actorSettersFlat);
+      validateBody(fnBody, actorInfo, dependencyNames, remotesParsed, factoryDecls, actorMethods, actorMethodSigs, actorRefRequirements, actorMethodsFlat, actorConstructorSigs, actorByName, actorMethodSigsFlat, localFunctionSigs, actorNameSet, actorSettersFlat);
     }
   }
 
   // A block inside the body (an `if`'s branch, a loop's body) is checked as a body
   // is, with the names around it in scope. Each block validates the blocks in it.
   for (const block of nestedBlocks(body)) {
-    validateBody(block, actorInfo, dependencyNames, remotesParsed, factoryDecls, actorMethods, actorMethodSigs, actorRefRequirements, coercionConstraints, actorMethodsFlat, actorConstructorSigs, actorByName, actorMethodSigsFlat, localFunctionSigs, actorNameSet, actorSettersFlat);
+    validateBody(block, actorInfo, dependencyNames, remotesParsed, factoryDecls, actorMethods, actorMethodSigs, actorRefRequirements, actorMethodsFlat, actorConstructorSigs, actorByName, actorMethodSigsFlat, localFunctionSigs, actorNameSet, actorSettersFlat);
   }
 
   // A lambda in a slot (`over`, `reduce`, `List.sort`, `sub`) runs its body with
   // its params as the slot types them, and the names around it.
   for (const { params, body: lambdaBody } of slotLambdas) {
     if (Array.isArray(lambdaBody)) BODY_PARAMS.set(lambdaBody, params);
-    validateBody(lambdaBody, actorInfo, dependencyNames, remotesParsed, factoryDecls, actorMethods, actorMethodSigs, actorRefRequirements, coercionConstraints, actorMethodsFlat, actorConstructorSigs, actorByName, actorMethodSigsFlat, localFunctionSigs, actorNameSet, actorSettersFlat);
+    validateBody(lambdaBody, actorInfo, dependencyNames, remotesParsed, factoryDecls, actorMethods, actorMethodSigs, actorRefRequirements, actorMethodsFlat, actorConstructorSigs, actorByName, actorMethodSigsFlat, localFunctionSigs, actorNameSet, actorSettersFlat);
   }
 }
 
