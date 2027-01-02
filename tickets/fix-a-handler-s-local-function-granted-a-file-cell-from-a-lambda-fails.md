@@ -1,5 +1,6 @@
 ---
 created: 2026-12-31
+branch: t/fix-a-handler-s-local-function-granted-a-file-cell-from-a-lambda-fails
 ---
 # Fix: a handler's local function granted a file's cell from a lambda in the handler fails
 
