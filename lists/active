@@ -1,5 +1,4 @@
 wire-values-carry-their-types-in-their-heads
-the-type-forms-take-the-equals-prefix
 fix-rust-runs-an-overload-s-decimal-clause-for-an-integer-held-as-anything
 fix-a-comparison-of-an-integer-and-a-text-compiles
 optimize-and-or-inline-local-self-call-messages

@@ -3,3 +3,4 @@ the-lowered-tree-marks-each-direct-call
 own-function-calls-are-direct
 js-calls-a-lambda-directly
 fix-js-and-erlang-refuse-a-cell-declared-in-a-loop-s-body
+the-type-forms-take-the-equals-prefix
