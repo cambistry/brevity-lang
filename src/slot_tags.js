@@ -196,6 +196,9 @@ export function tagSlots(ast) {
     // A Tuple bound to a name of \`Anything\` or a union is one value of it, its layout with it
     // (\`TupleAsValue\`): its value, or each branch's of an \`if\` giving it.
     if (n.type === 'Assign' && (bindTy(n) === 'Anything' || isUnion(bindTy(n)))) n.value = asValue(n.value, bindTy(n));
+    // An operator on a value of \`Anything\` or a union (\`Integer | Float\`) takes its kind from what
+    // the value holds, as it runs (\`heldOperand\`).
+    if (n.type === 'BinaryExpr' && n.heldOperand === undefined && [n.left, n.right].some(e => heldTy(e) === 'Anything' || isUnion(heldTy(e)))) n.heldOperand = true;
     // A member call's or read's reply, read as its type where it's one type (\`replyAs\`): its tag.
     if ((n.type === 'DotCallExpr' || n.type === 'DotAccessExpr') && n.replyAs === undefined) {
       const t = heldTy(n);

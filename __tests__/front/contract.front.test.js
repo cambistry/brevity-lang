@@ -127,6 +127,7 @@ describe("the tree's contract", () => {
     'MapMethodExpr.inPlace': [{ type: 'MapMethodExpr', method: 'put' }, (n) => { n.inPlace = true; }],
     'SetStatement.soleValue': [cellSet, (n) => { n.soleValue = true; }],
     'IfExpr.tuple': [ifValue, set('tuple', true)],
+    'BinaryExpr.heldOperand': [{ type: 'BinaryExpr', op: '<' }, set('heldOperand', true)],
     'OverExpr.unused': [{ type: 'OverExpr' }, set('unused', true)],
     'FunctionCallExpr.to': [call, set('to', { kind: 'static', actor: 'Other' })],
     'FunctionCallExpr.op': [call, set('op', 'other')],

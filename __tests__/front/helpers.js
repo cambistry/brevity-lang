@@ -123,6 +123,9 @@ export function printContract(node) {
       return `${node.name} replies ${JSON.stringify(node.replyTag)}, ${show(node.sigTy)}, as a value ${show(node.valueTy)}${readsOf(node)}${atOf(node)}`;
     // An `as`: its type, the check's descriptor (null: none), and whether an actor is asked first
     // (`asks actor`, or `asks either`: only if the value is one).
+    // An operator: its op, and \`held\` when an operand's kind shows only as it runs.
+    case 'BinaryExpr':
+      return `${node.op}${node.heldOperand ? ' held' : ''}`;
     case 'AsExpr':
       return `as ${show(node.ty)} ${JSON.stringify(node.desc)}${node.ask ? ` asks ${node.ask}` : ''}`;
     // A cell set: its name, and `sole value` when the reply's one value is what it holds.
