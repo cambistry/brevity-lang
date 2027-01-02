@@ -53,7 +53,7 @@ args, a reply, a send's args, a published cell, a subscription's push.
 
 ## Done (2027-01-02)
 
-Built in the child's one commit on `t/wire-values-carry-their-types-in-their-heads` (3141e29a8).
+Built in the child's one commit on `t/wire-values-carry-their-types-in-their-heads` (1a44fefd2).
 
 - `src/slot_heads.js`: `headOf(ctx, t)`, a slot's head, its declared type in the document's grammar by
   `wireType` (src/type_enc.js), each name spelled by `typeTag`; `headTable(ctx)`, the program's table.
@@ -93,6 +93,9 @@ Table, for `term Pt(Integer, Integer)`, `term Seg(Pt, label: Text?)` and a Blob 
 - **A name neither a term, scalar nor atom is a class's,** its head a receiver's: a dependency's class by its
   address (`./service`), a constructor-clause class (`Shape`), a live Text's `&Text`. Names are resolved
   before this pass (src/type_names.js); a name that is none of these throws.
+- **A dependency's class is headed by its address,** its maker, where its tag is its local name: `use GT =
+  "GraphemeText"`, `g = GT(…)`, tagged `"GT"`, headed `["&", "GraphemeText"]` (the tag's spelling of a
+  dependency whose address is a core type's name, kept as it is).
 
 ### Probed
 
