@@ -1,5 +1,6 @@
 ---
 created: 2026-12-30
+branch: t/fix-a-ticket-set-to-won-t-do-keeps-its-branch-after-its-branch-is-deleted
 ---
 # Fix: a ticket set to Won't Do keeps its `branch:` after its branch is deleted
 
