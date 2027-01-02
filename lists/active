@@ -10,3 +10,4 @@ the-page-takes-its-elements-and-live-texts
 a-send-is-checked-against-its-shape
 the-type-forms-take-the-equals-prefix
 fix-a-cell-granted-to-another-file-s-function-fails-as-it-runs
+fix-a-call-through-a-coerced-bind-is-checked-against-its-interface-only-as-a-statement-s-value
