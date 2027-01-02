@@ -1,5 +1,6 @@
 ---
 created: 2026-12-31
+branch: t/fix-a-removed-element-s-holes-keep-their-subscriptions
 ---
 # Fix: a removed element's holes keep their subscriptions
 
