@@ -1,5 +1,6 @@
 ---
 created: 2026-12-31
+branch: t/fix-erlang-a-class-s-function-destructuring-a-file-level-tuple-binding-doesn-t-build
 ---
 # Fix: erlang: a class's function destructuring a file-level tuple binding doesn't build
 
