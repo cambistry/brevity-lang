@@ -1,5 +1,6 @@
 ---
 created: 2026-12-31
+after: a-subscription-to-a-local-closure-is-not-replayed-when-a-cell-it-reads-changes
 ---
 # Fix: a subscription to an instance's closure is unhandled
 
