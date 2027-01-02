@@ -13,3 +13,4 @@ fix-a-lambda-that-writes-nothing-given-to-another-file-s-writing-param-errors
 fix-an-overload-added-to-a-typed-function-bind-fails
 fix-js-refuses-a-value-catch-bound-in-a-loop-s-body
 fix-js-replies-a-value-catch-s-value-wrapped-in-a-list
+fix-js-and-erlang-refuse-a-cell-declared-in-a-loop-s-body
