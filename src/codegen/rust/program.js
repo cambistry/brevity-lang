@@ -256,7 +256,8 @@ function genRustProgram(actor, allActors) {
     }
     return false;
   }
-  const needsRefs = fnsWithRefs.some(h => bodyMutatesRefs(h.body));
+  // A class's functions' cells are held in the same store (its dispatch saves and restores them).
+  const needsRefs = [...fnsWithRefs, ...childActors.flatMap(a => a.functions || [])].some(h => bodyMutatesRefs(h.body));
   const allDispatchFns = [...publicFns, ...privateFns];
   // A class's handlers check tags too, on a call from outside.
   const needsMatchTypes = childActors.length > 0 || allDispatchFns.some(h => {

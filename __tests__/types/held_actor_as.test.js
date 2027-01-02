@@ -201,3 +201,36 @@ describe('a typed bind of a name that may hold an actor', () => {
     );
   });
 });
+
+// A class's function's own cells, in a file with no state of its own: its cells' store is made
+// for them.
+describe("a cell in a class's function, the file holding no state", () => {
+  const script = `
+    @Base = (n Integer) -> *{
+      @get = () -> { return n }
+    }
+    H = () -> *{
+      @go = {
+        c *Actor = @Base(7)
+        b @Base = c
+        return b.get()
+      }
+      @count = {
+        k *Integer = 1
+        k <- 5
+        return k
+      }
+    }
+    @narrowedClass = { return H().go() }
+    @cellClass = { return H().count() }
+  `;
+
+  it("a body's Actor cell narrowed to its class, and a value cell written", async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'narrowedClass', fr: 'c' } },
+      { output: { id: '1', re: 7, ty: 'Integer', to: 'c' } },
+      { input: { id: '2', op: 'cellClass', fr: 'c' } },
+      { output: { id: '2', re: 5, ty: 'Integer', to: 'c' } },
+    );
+  });
+});
