@@ -871,6 +871,10 @@ export function handleTypedBind_FunctionCallExpr(s, typeEnv, fnDefs, I, lines, s
         G.ctx.ssaCounts = innerSsaCountsBefore;
         lines.push(`${I}let ${mintRustSsa(s.name)}: ${rustType(bindTy(s))} = ${converted};`);
       }
+      // A call within the actor: a failure in it reaches the handler as \`error\`, its message kept
+      // only where it happened (bv_call_self), as a call not inlined does.
+      const bound = lines.length ? /^(\s*let [^=]*?= )([\s\S]*);$/.exec(lines[lines.length - 1]) : null;
+      if (bound) lines[lines.length - 1] = `${bound[1]}bv_call_self(|| ${bound[2]});`;
       // Restore inlined-lambda labeled-block context (no-op when not set).
       G.ctx.whileRetKeyword = savedWhileRetKeyword;
       G.ctx.makeRetExpr = savedMakeRetExpr;
