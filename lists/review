@@ -16,3 +16,4 @@ fix-a-remote-overload-s-call-is-typed-by-every-profile-s-reply
 fix-a-destructured-op-called-in-a-lambda-errors-on-rust
 fix-a-launched-call-of-a-destructured-op-that-replies-fails-as-no-type
 fix-a-list-s-append-copies-the-whole-list
+fix-a-constructor-block-failure-test-and-the-markdown-dom-tests-fail-under-the-full-suite
