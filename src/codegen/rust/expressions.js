@@ -87,7 +87,8 @@ function callFnCode(ref, payload) {
   return cls
     // A function value is its address, #<:g:@0>: the class's arm that answers it.
     // Another actor's in the file, the file's included, runs there by its root path (bv_rooted_call).
-    ? `{ let _fv = (${ref}).clone(); if let Some(_r) = self.bv_rooted_call(_fv.as_str().unwrap_or(""), ${payload}) { _r } else { self.child_${cls}_dispatch(&{ let _o = self.bv_own_at(_fv.as_str().unwrap_or("")); let _f = _o.as_deref().unwrap_or(_fv.as_str().unwrap_or("")); match _f.strip_prefix("#<").and_then(|x| x.strip_suffix('>')) { Some(at) => bv_lambda_arm(${JSON.stringify(lambdaClassKey(cls))}, at).map(str::to_string).unwrap_or_else(|| at.strip_prefix(':').unwrap_or(at).to_string()), None => _f.to_string() } }, ${payload}, "", "__parent") } }`
+    // Its args built first: building one may use self (a construction), which the call holds.
+    ? `{ let _fv = (${ref}).clone(); let _pl = ${payload.replace(/^&/, '')}; let _pl = &_pl; if let Some(_r) = self.bv_rooted_call(_fv.as_str().unwrap_or(""), _pl) { _r } else { self.child_${cls}_dispatch(&{ let _o = self.bv_own_at(_fv.as_str().unwrap_or("")); let _f = _o.as_deref().unwrap_or(_fv.as_str().unwrap_or("")); match _f.strip_prefix("#<").and_then(|x| x.strip_suffix('>')) { Some(at) => bv_lambda_arm(${JSON.stringify(lambdaClassKey(cls))}, at).map(str::to_string).unwrap_or_else(|| at.strip_prefix(':').unwrap_or(at).to_string()), None => _f.to_string() } }, _pl, "", "__parent") } }`
     : `self.bv_call_fn(&${ref}, ${payload})`;
 }
 
