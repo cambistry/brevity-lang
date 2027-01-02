@@ -3,7 +3,6 @@ fix-erlang-s-list-append-copies-the-whole-list
 fix-a-destructured-op-s-call-waits-by-where-it-stands-not-by-whether-it-replies
 fix-a-destructured-op-s-reply-bound-positionally-reads-null-on-erlang-and-rust
 fix-rust-reads-a-cell-s-map-or-list-by-cloning-it
-fix-a-read-of-a-field-a-list-hasn-t-says-only-that-it-has-no-type
 fix-a-call-form-on-a-cell-s-namespace-function-is-a-parse-error
 fix-a-used-file-s-term-named-bare-passes-the-type-check-and-fails-untyped
 fix-a-class-s-hole-reading-the-file-s-cell-reads-it-once
