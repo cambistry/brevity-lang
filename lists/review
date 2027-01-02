@@ -10,3 +10,4 @@ own-function-calls-are-direct
 js-calls-a-lambda-directly
 fix-the-rust-board-faults-as-list-ticket-on-the-live-board
 fix-an-empty-text-pattern-fails-on-erlang
+the-type-forms-take-the-equals-prefix
