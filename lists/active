@@ -8,6 +8,5 @@ the-targets-agree
 a-subscription-and-a-relay-reach-their-subscriber
 the-page-takes-its-elements-and-live-texts
 a-send-is-checked-against-its-shape
-fix-an-overload-added-to-a-typed-function-bind-fails
 the-type-forms-take-the-equals-prefix
 fix-js-refuses-a-value-catch-bound-in-a-loop-s-body
