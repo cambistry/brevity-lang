@@ -9,5 +9,4 @@ a-subscription-and-a-relay-reach-their-subscriber
 the-page-takes-its-elements-and-live-texts
 a-send-is-checked-against-its-shape
 the-type-forms-take-the-equals-prefix
-fix-rust-a-lambda-in-a-class-s-function-given-an-instance-as-anything-doesn-t-build
 fix-a-write-from-outside-an-actor-to-one-of-its-private-cells-compiles-and-is-lost
