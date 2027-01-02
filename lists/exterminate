@@ -15,7 +15,6 @@ fix-a-ref-param-of-a-list-is-documented-without-its-ref
 fix-a-function-value-a-nested-class-hands-out-to-its-enclosing-class-can-t-be-called
 fix-a-line-delimited-list-or-tuple-takes-an-entry-not-alone-on-its-line
 fix-self-in-an-inherited-function-is-typed-by-the-base-class
-fix-a-launched-call-on-a-coerced-actor-in-a-lambda-goes-out-on-the-wire
 fix-rust-a-lambda-in-a-class-s-function-given-an-instance-as-anything-doesn-t-build
 fix-a-write-from-outside-an-actor-to-one-of-its-private-cells-compiles-and-is-lost
 fix-the-bv-board-s-sync-tests-of-a-configured-remote-and-of-q-fail-under-the-full-run
