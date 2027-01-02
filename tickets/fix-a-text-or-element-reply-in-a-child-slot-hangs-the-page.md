@@ -1,5 +1,6 @@
 ---
 created: 2026-12-31
+branch: t/fix-a-text-or-element-reply-in-a-child-slot-hangs-the-page
 ---
 # Fix: a `Text | Element` reply in a child slot hangs the page
 
