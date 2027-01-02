@@ -53,19 +53,22 @@ export function _bv_eq(a, b) {
   const bInt = typeof b === 'bigint' || (typeof b === 'number' && Number.isInteger(b));
   if (aInt && bInt) return BigInt(a) === BigInt(b);
 
-  // List cons cells: walk in lockstep, recurse on heads.
-  // A cell is marked as one (wire.js _bv_cell): a Tuple named \`head\` and \`tail\` is no List.
-  const aList = typeof a === 'object' && a[Symbol.for('bv.cell')] === true;
-  const bList = typeof b === 'object' && b[Symbol.for('bv.cell')] === true;
-  if (aList && bList) {
-    let la = a, lb = b;
+  // A List: its elements in order, recursing on each. It is held as cons cells, or as an array
+  // (one read in by its element's tag, wire.js _bv_from_wire): an array carrying its tag beside it
+  // (\`_ty\`) is a Tuple's values, no List. A cell is marked as one (wire.js _bv_cell): a Tuple named
+  // \`head\` and \`tail\` is no List.
+  const cell = (v) => typeof v === 'object' && v[Symbol.for('bv.cell')] === true;
+  const held = (v) => cell(v) || (Array.isArray(v) && v._ty === undefined);
+  if (held(a) && held(b)) {
     // A list ends in the empty List (a frozen empty array) or, in a cell's tail, null.
-    const end = (l) => l == null || (Array.isArray(l) && l.length === 0);
-    while (!end(la) && !end(lb)) {
-      if (!_bv_eq(la.head, lb.head)) return false;
-      la = la.tail; lb = lb.tail;
-    }
-    return end(la) && end(lb);
+    const items = (l) => {
+      if (Array.isArray(l)) return l;
+      const out = [];
+      for (let c = l; c != null && !(Array.isArray(c) && c.length === 0); c = c.tail) out.push(c.head);
+      return out;
+    };
+    const xs = items(a), ys = items(b);
+    return xs.length === ys.length && xs.every((x, i) => _bv_eq(x, ys[i]));
   }
 
   // Tagged structures (Brevity Types): same __type tag and field-equal.

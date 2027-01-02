@@ -86,6 +86,15 @@ describe('_bv_eq — List recursive structural', () => {
   it('nested lists unequal', () => expect(_bv_eq(list(list(1n)), list(list(2n)))).toBe(false));
   it('empty vs singleton', () => expect(_bv_eq(null, list(1n))).toBe(false));
   it('Texts in list', () => expect(_bv_eq(list('a', 'b'), list('a', 'b'))).toBe(true));
+  // A List read in by its element's tag is an array (wire.js _bv_from_wire): the same List.
+  it('held as arrays, equal', () => expect(_bv_eq([1n], [1n])).toBe(true));
+  it('held as arrays, unequal', () => expect(_bv_eq([1n, 2n], [1n, 3n])).toBe(false));
+  it('an array and cells, equal', () => expect(_bv_eq([1n, 2n], list(1n, 2n))).toBe(true));
+  it('an array and cells, different lengths', () => expect(_bv_eq([1n], list(1n, 1n))).toBe(false));
+  it("an array carrying a Tuple's tag is no List", () => {
+    const t = Object.defineProperty([1n], '_ty', { value: ['Integer'] });
+    expect(_bv_eq(t, [1n])).toBe(false);
+  });
 });
 
 describe('_bv_eq — actor refs / unknown objects (identity only)', () => {
