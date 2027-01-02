@@ -917,6 +917,9 @@ export function lowerAs(ast) {
       node.expr = null;
     }
     if (Array.isArray(node.params) && Array.isArray(node.body)) {
+      // A function's locals' types are its own, and its params shadow the names it sees.
+      const outerTypes = new Map(localTypes);
+      for (const p of node.params) if (p?.name) { localTypes.delete(p.name); if (p.key) localTypes.delete(p.key); }
       const inner = new Map(env);
       for (const p of node.params) if (p?.name) inner.set(p.key || p.name, slotTy(p));
       if (node.type === 'Function') { lambdaDepth++; boundAt.push(boundLambdas.has(node)); }
@@ -943,6 +946,8 @@ export function lowerAs(ast) {
       if (node.expr) visit(node.expr, inner);
       // A param's default, as the function's own code (a spread's block in it: src/placed_spreads.js).
       for (const p of node.params) if (p?.defaultValue && typeof p.defaultValue === 'object') visit(p.defaultValue, inner);
+      localTypes.clear();
+      for (const [k, v] of outerTypes) localTypes.set(k, v);
       return;
     }
     // A plain value's spread is the value, a positional one.
