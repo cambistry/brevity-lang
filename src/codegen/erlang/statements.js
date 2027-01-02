@@ -601,7 +601,7 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
         lines.push(`${I}${varName} = bv_object_one(${genFunctionCallExpr(ctx, s.value, typeEnv, stmtCtx)}, ${erlString(s.name)}),`);
       } else if (s.value?.type === 'Function') {
         // Note: overloadMode and emptyOverload are handled before SSA above (with continue)
-        if (erlLambdaUsesOuterRefs(ctx, s.value)) {
+        if (erlLambdaUsesOuterRefs(ctx, s.value, stmtCtx.refVars)) {
           lines.push(`${I}${varName} = ${genFunctionLiteral(ctx, s.value, typeEnv, stmtCtx, s.name)},`);
         } else {
           // A body generated again (each clause of a function, say) names the same arm:

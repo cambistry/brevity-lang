@@ -475,7 +475,7 @@ function inBlockScope(ctx, gen) {
 function genBlockBind(ctx, s) {
   if (s.value?.type === 'Function') {
     const emit = (name, rhs) => `\n        const ${mintSsaName(ctx, name)} = ${rhs};`;
-    return lambdaUsesOuterRefs(ctx, s.value)
+    return lambdaUsesOuterRefs(ctx, s.value, bodyCellsOf(s.value))
       ? genClosureBind(ctx, s, emit)
       : genLiftedLambdaBind(ctx, s, emit);
   }
@@ -935,7 +935,7 @@ export function genLocals(ctx, body, declared) {
 // \`<<\` overload of one this body bound, another arm of its handler.
 function genFunctionBind(ctx, s, emitBinding, indent) {
   const overloadMode = s.value.overloadMode;
-  if (!overloadMode && lambdaUsesOuterRefs(ctx, s.value)) return genClosureBind(ctx, s, emitBinding);
+  if (!overloadMode && lambdaUsesOuterRefs(ctx, s.value, bodyCellsOf(s.value))) return genClosureBind(ctx, s, emitBinding);
   if (overloadMode === 'append') {
     const existing = ctx.lambdaHandlers.slice(ctx._lambdaStartIdx || 0).find(h => h.varName === s.name);
     if (existing) {
@@ -955,6 +955,10 @@ function genFunctionBind(ctx, s, emitBinding, indent) {
   }
   return genLiftedLambdaBind(ctx, s, emitBinding, indent);
 }
+
+// A named lambda's captured cells (src/captures.js): a handler of its own keeps their boxes, so
+// its value is its address, as any named lambda's is.
+const bodyCellsOf = (fn) => (fn.captures || []).filter(c => c.by === 'cell').map(c => c.name);
 
 // A function that sets outer refs stays a closure, since it can't be lifted.
 function genClosureBind(ctx, s, emitBinding) {

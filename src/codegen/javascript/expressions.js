@@ -262,14 +262,15 @@ export function wrapWithCapture(ctx, code, funcNode, selfName) {
 
 // Check if a lambda references outer refs (read or write) — these can't be lifted to dispatch handlers
 // because refs need live cell access (for mutation visibility)
-export function lambdaUsesOuterRefs(ctx, funcNode) {
+// \`bodyCells\`: the cells of the body it's written in, whose boxes its arm keeps, as captures.
+export function lambdaUsesOuterRefs(ctx, funcNode, bodyCells = null) {
   // One that exits an enclosing `catch` runs inline, where its label is.
   if (exitsOuterLabel(funcNode)) return true;
   collectFreeVars(ctx, funcNode);
   // Check if any free vars are ref-declared in outer scope
   // We detect this by checking if the AST uses RefRead/SetStatement on free vars
   const body = funcNode.body || [];
-  const localRefs = new Set();
+  const localRefs = new Set(bodyCells ?? []);
   for (const s of body) {
     if (s.type === 'RefDecl') localRefs.add(s.name);
   }
