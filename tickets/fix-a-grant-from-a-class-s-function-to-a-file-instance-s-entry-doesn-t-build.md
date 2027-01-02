@@ -1,5 +1,6 @@
 ---
 created: 2026-12-31
+branch: t/fix-a-grant-from-a-class-s-function-to-a-file-instance-s-entry-doesn-t-build
 ---
 # Fix: a grant from a class's function to a file instance's entry doesn't build
 
