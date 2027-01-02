@@ -1,5 +1,6 @@
 ---
 created: 2026-12-30
+branch: t/fix-a-starred-name-beside-a-named-item-in-a-destructure-fails
 ---
 # Fix: a starred name beside a named item in a destructure fails
 
