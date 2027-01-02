@@ -81,3 +81,29 @@ against a Text). From the review of `fix-less-than-of-a-union-of-numbers-errors-
 ```
 compiles on main and the branch; Expect: refused. `(a Integer | Float) -> a < 3` still compiles.
 5. Front tests of both.
+
+## Done again (2027-01-02)
+
+a85c70a79, the branch's one commit.
+
+- **The rule** (notes/what-orders-2027-01-02.md): an ordering compiles for two numbers, of one type or two, or two Texts. Each operand is read as a number, a Text, another type, or not known (none, Anything). Another type on either side, or a number against a Text, is refused: `'<' orders two numbers or two Texts, got a Point and a Point`.
+- A declared type (a term is `:Point`, a class alike) and a Map are other types, so count as known.
+- A union orders as a number if each member is one, as a Text if each is a Text. A no-value member (`()`, a call that may reply none) is left to the one-value check, which says so first (`one_value_places.front.test.js`, the one front test this changed's run caught).
+- **Tests:** `__tests__/front/operators/call_arithmetic.front.test.js`, one source per row: an Integer and a Text; a Text and a literal; a Boolean and a number; two Booleans; two Lists; two Maps; two terms; a term and a number; `Integer | Text` and a number. One that compiles: two numbers of two types, a literal, an `Integer | Float` and a literal, two Texts.
+- **Other orderings in `__tests__/`:** none. front and js in full pass with the rule (shuffled), so no test orders anything else; LANGUAGE_OVERVIEW.md and LANGUAGE_FEATURES.md show none.
+
+### Probed (compiled through the front end, branch)
+
+| `r Boolean = …` | branch |
+|---|---|
+| `p < q` (two Points) | `'<' orders two numbers or two Texts, got a Point and a Point` |
+| `a < b` (two Booleans) | the same, a Boolean and a Boolean |
+| `xs < ys` (two `List[Integer]`) | the same, a List[Integer] and a List[Integer] |
+| `p < n` | the same, a Point and an Integer |
+| `m < m` (`Map[Text, Integer]`) | the same, a Map[Text, Integer] and a Map[Text, Integer] |
+| `u < 3` (`Integer \| Text`) | the same, an Integer \| Text and an Integer |
+| `w < 3` (`Integer \| Float`) | compiles |
+| `t < "b"` | compiles |
+| `f(c) > 1`, `f` may reply none | `'f()' may reply no value, and this takes one value (line 2)` |
+
+Runs: front 6058/6058, js 5136/5136, both shuffled. The other targets: not probed (readying runs the suite).
