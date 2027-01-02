@@ -97,7 +97,8 @@ The receiver reads the value by its head, as it reads `ty` today.
 ### A head may take its element's type (the user)
 
 A container's head may be `[Container, ElementType]`: its second position types each element that follows. Each
-element is then written as a value of that type with its head left off; a scalar is bare, as everywhere.
+element is then written as its frame's operands, the head supplied: several in brackets, one bare (as a tuple's
+one slot is), a scalar bare as everywhere. `[["List", ":Box"], "#<:Box:1>"]` is `["List", [":Box", "#<:Box:1>"]]`.
 
 ```
 term Type(Integer, Integer)
@@ -106,6 +107,8 @@ term Type(Integer, Integer)
 [["List", "Integer"], 1, 2, 3]
 [["List", ["List", "Integer"]], [1, 2], [3]]
 [["List", ":Type"]]                              an empty List of Type
+[["List", ":Box"], "#<:Box:1>", "#<:Box:2>"]     each a [":Box", …]
+[["List", ":P"], 2, 3]                           term P(Integer): each a [":P", …]
 [["Map", ["=", "Text", "Integer"]], ["a", 1], ["b", 2]]
 [["Map", "="], ["a", [":Point", 1, 2]], [1, true]]
 ```
@@ -123,6 +126,11 @@ term Type(Integer, Integer)
   types not given: `["Map", "="]` is `Map[Anything?, Anything?]`, the vernacular map of anything, not one to
   encourage. A Map's entry type is a fourth place a tuple's slots' types stand, beside `args`, `re` and a term's
   definition.
+- **The head is the declared type** (the user): the container's type as the program declares it, decided
+  statically, not the narrowest type its values happen to share. A `List[Anything]` holding only Integers is
+  `[["List", "Anything"], 1, 2]`.
+- **A tuple's slots' types supply each slot's head:** under `["Map", ["=", "Text", ":Point"]]` an entry is
+  `["a", [1, 2]]`, its second slot `[":Point", 1, 2]`. Deeper levels, as they come.
 - **Narrowing:** where a slot's or an element's type isn't one type (`Anything`, a union, an optional), its value
   keeps its own head: `[["List", "Anything"], 1, [":Point", 1, 2], false, [":Box", "#<:Box:1>"]]`. In the Map
   above, `["a", [":Point", 1, 2]]` is narrowed in its value slot.
@@ -132,6 +140,24 @@ term Type(Integer, Integer)
   shorthand for `Map[(Text, Integer)]`. `Map[Pair]` in Brevity's source is not in this pass.
 - **The Map's key types** (Text and Integer, `map-and-collection-literals-2026-12-26.md`, "Keys") are a constraint
   of the implementation so far, not of the wire: an entry type's first slot isn't held to them here.
+
+### Where a type is read
+
+An array is read as a type only where a type stands; elsewhere it is a value. `["List", "Integer"]` is a List of
+one Text as a value, and `List[Integer]` as a type.
+
+- **At a head,** and everything inside one (a generic's parameter, an `=f`'s profile).
+- **In a service document,** all of it (12-24: the document is a type).
+- **Under a `Type` head:** a type as data is a value of type `Type`, `{ "$as": ["Type", ["List", "Integer"]] }`; a
+  document served as a value is `["Type", { … }]` (12-24's `%type`).
+
+A value's head is the type it has, never a union, so a `=` form other than `"="` never leads a value's frame.
+
+### A slot takes its type's subtypes (the user)
+
+A value matches a slot of its type or a supertype: Integer < Decimal and Integer < Float, the core types' only
+cases. `4` fills a Decimal slot and a Float slot, under a head or not; a Decimal or Float lexeme doesn't fill an
+Integer slot.
 
 ## Type forms take `=` for `%` (the user)
 
