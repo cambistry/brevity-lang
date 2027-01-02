@@ -1,5 +1,6 @@
 ---
 created: 2027-01-01
+branch: t/fix-a-field-of-a-written-document-s-term-on-an-untyped-bind-has-no-type
 ---
 # Fix: a field of a written document's term, on an untyped bind, has no type
 
