@@ -1,5 +1,6 @@
 ---
 created: 2026-12-30
+branch: t/fix-a-ref-of-a-class-s-param-holding-a-function-reaches-no-value-or-another-of-its-name
 ---
 # Fix: a `&` of a class's param holding a function reaches no value, or another of its name
 
