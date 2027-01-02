@@ -1666,14 +1666,14 @@ ${actor.spawnable ? `
   // \`scope\`: the calling scope, which the child's \`(:fr)\` reads.
   // \`named\`: whether the args' last value is the named ones; the message carries their tags.
   // \`tags\`: the args' tags, where their values don't say them (\`$as\`'s type).
-  async #childSend(child, op, scope, named = false, tags = undefined) {
+  async #childSend(child, op, scope, named = false, tags = undefined, from = undefined) {
     // An actor held by its address is sent to there.
     if (_bv_is_addr(child)) child = child.address;
     // A self-return from a remote yields an address, not a handle: \`to\` is
     // the address itself (#out drops the brackets that mark it as a value).
     const ty = tags ?? (Array.isArray(op) && op.length > 1 && Array.isArray(op[0]) ? [BvObject.argsTy(op[0], named)] : undefined);
-    // To an address it holds, its args go tagged, as any send's do.
-    if (typeof child === 'string') return this.#send(op, child, ty);
+    // To an address it holds, its args go tagged and from where it's made, as any send's do.
+    if (typeof child === 'string') return this.#send(op, child, ty, from);
     const id = _bvLocalId();
     return new Promise((resolve, reject) => {
       // A child's self-return arrives untranslated. We're its parent, so the
@@ -1696,10 +1696,10 @@ ${actor.spawnable ? `
 
   // A launched call, or one to a silent function: nothing waits for a reply, so
   // any that comes is dropped.
-  #childFire(child, op, scope, named = false) {
+  #childFire(child, op, scope, named = false, from = undefined) {
     if (_bv_is_addr(child)) child = child.address;
     const ty = Array.isArray(op) && op.length > 1 && Array.isArray(op[0]) ? [BvObject.argsTy(op[0], named)] : undefined;
-    if (typeof child === 'string') { this.#fire(op, child.startsWith('#<') && child.endsWith('>') ? child.slice(2, -1) : child, ty); return; }
+    if (typeof child === 'string') { this.#fire(op, child.startsWith('#<') && child.endsWith('>') ? child.slice(2, -1) : child, ty, from); return; }
     const call = _bv_call_op(op, ty);
     child._receive({ id: _bvLocalId(), op: call.op, ...(call.ty !== undefined && { ty: call.ty }), fr: '__parent', _route: () => {}, ...(scope !== undefined && { _scope: scope }) });
   }
@@ -1724,11 +1724,11 @@ ${actor.spawnable ? `
 
   // A read on an actor we hold (a class instance), made while a subscription is
   // answered: a \`$sub\` to it, kept and ended as #_read's are. Any other send is a send.
-  #_childRead(ans, child, op, scope, named = false) {
+  #_childRead(ans, child, op, scope, named = false, tags = undefined, from = undefined) {
     if (_bv_is_addr(child)) child = child.address;
     const name = Array.isArray(op) ? op[op.length - 1] : op;
     if (!ans || ans.sub.ended || typeof child?.receive !== 'function' || typeof name !== 'string'
-        || name.endsWith('!') || name.endsWith('.') || name.startsWith('$')) return this.#childSend(child, op, scope, named);
+        || name.endsWith('!') || name.endsWith('.') || name.startsWith('$')) return this.#childSend(child, op, scope, named, tags, from);
     const args = Array.isArray(op) && op.length > 1 ? op[0] : null;
     // Each instance by a number of its own: two read alike are two dependencies.
     if (!this.#_childKeys.has(child)) this.#_childKeys.set(child, this.#_childKeys.size);

@@ -17,6 +17,7 @@ import { addressActorValues } from './actor_values.js';
 import { tagSlots } from './slot_tags.js';
 import { nameRootPaths } from './root_paths.js';
 import { markInPlaceWrites } from './in_place_writes.js';
+import { markRemoteCells } from './remote_cells.js';
 
 // `codegen(ast, options)` generates it; `flatten`, for a target that runs classes as one actor.
 export function compileAst(ast, options, codegen, { flatten = false } = {}) {
@@ -41,6 +42,8 @@ export function compileAst(ast, options, codegen, { flatten = false } = {}) {
     // Each node's type, as codegen reads it.
     typeCarried(ast);
     tagFunctions(ast);
+    // Which of the file's cells hold a remote actor, by their types.
+    markRemoteCells(ast);
     // What each function value captures.
     lowerCaptures(ast);
     // Each reply slot's wire tag.

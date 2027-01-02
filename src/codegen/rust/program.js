@@ -408,6 +408,10 @@ ${sourceArms}
       G.ctx.childVarToActor.set(s.name, s.value.callee.name);
     }
   }
+  // A cell holding a remote actor (\`held Service = s\`, src/remote_cells.js) is called at its address.
+  // The cells a remote \`$new\` makes: each waits for its reply.
+  G.ctx.remoteNewVars = new Set(G.ctx.remoteInstanceVars);
+  for (const d of actor.stateVarDecls || []) if (d?.name && d.remote) G.ctx.remoteInstanceVars.add(d.name);
 
   // Pre-register lambdas from state init body (before dispatch, so handlers are included)
   const _preInitLambdas = [];
@@ -736,7 +740,7 @@ ${sourceArms}
         stateInitLines.push(`    {\n${lines.replace(/\bself\./g, 'actor.')}\n    }`);
         continue;
       }
-      if (s.type === 'StateAssign' && G.ctx.remoteInstanceVars.has(s.name)) {
+      if (s.type === 'StateAssign' && G.ctx.remoteNewVars.has(s.name)) {
         // Remote construction: send `new`, await reply, extract from
         const callee = remoteNewTo(s.value, rustSsaResolve);
         stateInitLines.push(`    {`);
@@ -1049,7 +1053,7 @@ ${[...G.ctx.stateVarNames].map(n => {
     }`;
 
   // Receive method — handle cam messages before dispatch
-  const allNewVars = new Set(G.ctx.remoteInstanceVars);
+  const allNewVars = new Set(G.ctx.remoteNewVars);
   const remoteNewChecks = [...allNewVars].map(name => {
     return `if let Some(pending_id) = self.state.get("_pending_new_${name}") {
                 if message.get("id") == Some(pending_id) {
@@ -4908,7 +4912,7 @@ export { genRustProgram, codegenRust, createRustContext };
 // Whether the file's body reads a cell it made by \`$new\`, after making it: it waits for the reply.
 function fileNewsAwaited(actor) {
   const body = actor.initBody || [];
-  return body.some((s, i) => s.type === 'StateAssign' && G.ctx.remoteInstanceVars.has(s.name) && body.slice(i + 1).some(t => readsCell(t, s.name, actor.functions || [])));
+  return body.some((s, i) => s.type === 'StateAssign' && G.ctx.remoteNewVars.has(s.name) && body.slice(i + 1).some(t => readsCell(t, s.name, actor.functions || [])));
 }
 
 // An op's function's own cells (src/codegen/own_cells.js): handle_op saves what their places held

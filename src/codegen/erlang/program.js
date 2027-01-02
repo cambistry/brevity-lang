@@ -2635,18 +2635,20 @@ bv_grant_at_(Addr, Op, Args) ->
 ` : '';
   if (ctx.usesGrantLocal) ctx.usesHeldSend = true;
   const heldSendFn = ctx.usesHeldSend ? `
-bv_held_send_(To, Op, Ty) ->
-    case bv_held_reply_(To, Op, Ty) of
+bv_held_send_(To, Op, Ty) -> bv_held_send_(To, Op, Ty, null).
+%% \`From\`: the scope the call is made in, the request's \`fr\` when it goes out (null: none).
+bv_held_send_(To, Op, Ty, From) ->
+    case bv_held_reply_(To, Op, Ty, From) of
         R_ -> bv_object_pack(R_)
     end.
 
 %% A value that is an actor's pid (one a function of ours built and returned) is
 %% called directly.
-bv_held_reply_({bv_dyn, V_, _}, Op, Ty) -> bv_held_reply_(V_, Op, Ty);
-bv_held_reply_(To, Op, Ty) when is_pid(To) ->
+bv_held_reply_({bv_dyn, V_, _}, Op, Ty, From) -> bv_held_reply_(V_, Op, Ty, From);
+bv_held_reply_(To, Op, Ty, _From) when is_pid(To) ->
     {OpName_, Payload_} = bv_held_arg_(Op, Ty),
     bv_inst_call_(To, OpName_, Payload_);
-bv_held_reply_(To, Op, Ty) ->
+bv_held_reply_(To, Op, Ty, From) ->
     Addr_ = bv_to_addr_(To),
     {OpName_, Payload_} = bv_held_arg_(Op, Ty),
     case Addr_ of
@@ -2664,7 +2666,8 @@ bv_held_reply_(To, Op, Ty) ->
             end;
         _ ->
             Seq_ = bv_next_seq_(),
-            Out_ = #{<<"id">> => integer_to_binary(Seq_), <<"op">> => Op, <<"to">> => Addr_},
+            Out0_ = #{<<"id">> => integer_to_binary(Seq_), <<"op">> => Op, <<"to">> => Addr_},
+            Out_ = case From of null -> Out0_; _ -> Out0_#{<<"fr">> => From} end,
             io:put_chars([json_line_(bv_reply_from_(case Ty of null -> Out_; _ -> bv_op_msg_(Out_#{<<"ty">> => Ty}) end)), $\n]),
             await_response_(integer_to_binary(Seq_))
     end.

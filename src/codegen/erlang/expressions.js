@@ -441,10 +441,15 @@ export function erlCallScope(ctx) {
 // A request's `fr` entry, for the map being built: the scope it's sent from, or
 // nothing for the actor's own code.
 export function erlFrom(ctx) {
+  const from = erlFromValue(ctx);
+  return from === 'null' ? '' : `, <<"fr">> => ${from}`;
+}
+// That scope as a value: a binary, or \`null\` for the actor's own code.
+function erlFromValue(ctx) {
   // An instance's scope is under the address it was made with.
-  if (ctx.scopeAtRuntime) return `, <<"fr">> => bv_from_(${erlString(ctx.sendFrom ?? '')})`;
+  if (ctx.scopeAtRuntime) return `bv_from_(${erlString(ctx.sendFrom ?? '')})`;
   const from = ctx.scopeAt === undefined ? ctx.sendFrom : ctx.scopeAt + (ctx.sendFrom ?? '');
-  return from === undefined ? '' : `, <<"fr">> => ${erlString(from)}`;
+  return from === undefined ? 'null' : erlString(from);
 }
 
 function genExprBody(ctx, expr, typeEnv, sCtx) {
@@ -1518,9 +1523,11 @@ function genHeldSend(ctx, expr, to, typeEnv, sCtx) {
   const method = erlString(memberOp(expr.method));
   const named = expr.args.filter(a => !a.positional);
   const positional = expr.args.filter(a => a.positional);
-  if (positional.length === 0 && named.length === 0) return packed(expr, 'call', `bv_held_send_(${to}, ${method}, null)`);
+  // Sent out, the request is from where the call is made, as any send's is.
+  const fr = erlFromValue(ctx);
+  if (positional.length === 0 && named.length === 0) return packed(expr, 'call', `bv_held_send_(${to}, ${method}, null, ${fr})`);
   const { opExpr, tyExpr } = erlArgSlots(positional, named, method, erlArgHelpers(ctx, typeEnv, sCtx));
-  return packed(expr, 'call', `bv_held_send_(${to}, ${opExpr}, ${tyExpr})`);
+  return packed(expr, 'call', `bv_held_send_(${to}, ${opExpr}, ${tyExpr}, ${fr})`);
 }
 
 // A name holding an actor's address, a call on it going to its value: a dependency's construction

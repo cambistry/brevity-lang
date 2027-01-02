@@ -1339,8 +1339,10 @@ export function genExpr(ctx, expr) {
           op = `[[${posVals}], ${JSON.stringify(wireMethod)}]`;
         }
       }
-      if (expr.method.endsWith('.') || expr.launched) return `this.#childFire(${resolved}, ${op}, ${selfScope(ctx, expr)}, ${named.length > 0})`;
-      return `this.#childSend(${resolved}, ${op}, ${selfScope(ctx, expr)}, ${named.length > 0})`;
+      // Sent on to an address it holds, the request is from where the call is made (\`sendFrom\`).
+      const from = sendFromOf(expr) === undefined ? '' : `, ${JSON.stringify(sendFromOf(expr))}`;
+      if (expr.method.endsWith('.') || expr.launched) return `this.#childFire(${resolved}, ${op}, ${selfScope(ctx, expr)}, ${named.length > 0}${from})`;
+      return `this.#childSend(${resolved}, ${op}, ${selfScope(ctx, expr)}, ${named.length > 0}${from && `, undefined${from}`})`;
     }
   }
   if (expr.type === 'SelfValue') return '"#<:>"';

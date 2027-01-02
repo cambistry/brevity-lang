@@ -100,7 +100,7 @@ export const CONTRACT = {
   // an overload clause's making a class): the wire tag its value goes with, by its type, where it's
   // replied, published or read inside; a notice to a cell's subscribers carries its cell's.
   // One written in place (src/in_place_writes.js): `inPlace`.
-  Cell: { slotTag: 'values/slot_tags.front.test.js', inPlace: 'core_types/in_place_writes.front.test.js' },
+  Cell: { slotTag: 'values/slot_tags.front.test.js', inPlace: 'core_types/in_place_writes.front.test.js', remote: 'classes/remote_cells.front.test.js' },
   Param: { slotTag: 'values/slot_tags.front.test.js' },
   CellNotify: { slotTag: 'values/slot_tags.front.test.js' },
   // A message's arg (\`{ expr | name, positional }\`, a member call's, a set's): its tag, read off
