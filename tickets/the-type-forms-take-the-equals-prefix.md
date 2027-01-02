@@ -83,6 +83,6 @@ read back, a bare clause list refused.
 Not probed: an address token led by `=` at runtime (no Brevity form makes one; unit-tested on js), the browser
 and dom targets (the suite runs them).
 
-Found, a gap `main` has too (not this ticket's): a call of a remote overloaded op types its reply as the union
+Found, a gap `main` has too, filed as `fix-a-remote-overload-s-call-is-typed-by-every-profile-s-reply` (Exterminate): a call of a remote overloaded op types its reply as the union
 of all its profiles' replies, not the matched profile's (`S.f(1)` with a `(Text, Text) -> (Text, Integer)`
 profile beside it is refused as several values).
