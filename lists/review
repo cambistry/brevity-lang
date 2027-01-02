@@ -20,3 +20,4 @@ fix-a-constructor-block-failure-test-and-the-markdown-dom-tests-fail-under-the-f
 fix-an-own-function-s-integer-reply-as-a-list-function-s-arg-fails-to-build-on-rust
 fix-a-read-of-a-field-a-list-hasn-t-says-only-that-it-has-no-type
 fix-a-call-form-on-a-cell-s-namespace-function-is-a-parse-error
+fix-a-used-file-s-term-named-bare-passes-the-type-check-and-fails-untyped
