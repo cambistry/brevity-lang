@@ -1,5 +1,6 @@
 ---
 created: 2026-12-30
+branch: t/fix-a-launched-call-on-a-coerced-actor-in-a-lambda-goes-out-on-the-wire
 ---
 # Fix: a launched call on a coerced actor in a lambda goes out on the wire, and the same statement is refused in a handler
 
