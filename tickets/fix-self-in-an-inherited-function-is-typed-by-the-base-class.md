@@ -39,3 +39,11 @@ Decide:
   fault: it should say `a` is a `Base`, and how to reach `two` (`a as Sub`).
 
 Tests: a `front` test of the slot's type; a runtime test, every target.
+
+## Blocked
+
+Waits on the user's answer to the ticket's Decide. notes/self-is-typed-by-its-class-2026-12-30.md leaves it open.
+
+**Leaning: by the receiver.** notes/class-of-and-self-return-2026-11-23.md already types a whole `self` reply as "the receiver's class wherever the op is called, so an op `Node` declares and `Element` inherits gives an Element on an Element" (`":*"`). A `self` slot typed the same way keeps one rule for `self` in a reply, whole or a slot. Against it: the slot's type would depend on the call's receiver, not the function, so an inherited function's reply type varies by caller, as `returnsSelf` already does.
+
+**Done:** nothing on a branch. **Next (by the receiver):** in src/typing.js, where a call's reply is read, a `self` slot (typed by the declaring class, `fix-a-self-slot-in-a-reply-is-typed-actor-not-its-class`) becomes the receiver's class, as `returnsSelf` does for a whole reply. Then a `front` test of the slot's type, and the ticket's runtime test on every target. **Next (by the declaring class):** the refusal's message names `a` as a `Base` and suggests `a as Sub`.
