@@ -229,3 +229,18 @@ Before readying again (a fixup of this child's commit on `t/a-send-is-checked-ag
    replies 30 and `n=3` for the shapes above, each alone in its file, as js and erlang do.
 2. Why it's lowered in one file and not the other found, and made one rule.
 3. `operand` and `interp` in `types/a_send_needs_a_shape`, every target.
+
+## Done again (2027-01-01)
+
+1. **A coerced read is its op's call wherever it stands.** Rust reads an op on an instance two ways. Where it knows the instance's class, it calls the instance's dispatch directly (`child_<class>_dispatch_at`, `src/codegen/rust/expressions.js`). Otherwise it sends by the value's address, through `bv_as`. The direct read returned the packed reply, `[3]`, and left each caller to take its one value. A bind did; an operand (`0`, a packed list read as a number) and an interpolation (`n=[3]`) didn't. It takes the one value itself now (`ONE_TAKEN`, `BvObject::pack(&_r).one()`), as the read of an instance held in a cell, just above it, already did. Rust replies 30 and `n=3`, as js and erlang do.
+2. **Why one file and not the other.** `x = pass(@Box(5)) as { count () -> (Integer) }` binds `x` to `pass`'s reply, and the coercion doesn't retype it. `pass`'s reply takes the type its callers give it (its arg `argHeld`). With `@Box` the only thing passed, `x` is `:Box`, so rust knows the class and reads directly. In `types/a_send_needs_a_shape`'s script, `pass` is given a singleton too, `x` is `Anything`, and the read goes by address, which took its one value. The one rule: a read on an instance is its reply's one value, either way; which way rust reads it is its own choice, and now gives the same value. Whether a coerced value should be typed by its shape (so the route no longer depends on the file) is a question for `notes/a-send-needs-a-shape-2026-12-29.md`, which types the sends, not the value.
+3. **Test:** `__tests__/types/a_send_needs_a_shape.test.js`, a script of its own, where `@Box` is the only class passed: `operand` (30) and `interp` (`n=3`). It fails on rust without the fix and passes on js, erlang, rust and browser. In the file's main script, the cases would go by address, and wouldn't reach the direct read.
+
+### Probed
+
+| Probe | Before | After |
+|---|---|---|
+| the send-back's `operand`, alone in its file, rust | `0` | `30` |
+| the send-back's `interp`, alone in its file, rust | `n=[3]` | `n=3` |
+| the same, js | `30`, `n=3` | the same |
+| `x`'s type, alone vs in the test's script (`compileTree`) | `:Box` vs `Anything`; the rust read direct vs `bv_as` by address | the same routes, one value either way |
