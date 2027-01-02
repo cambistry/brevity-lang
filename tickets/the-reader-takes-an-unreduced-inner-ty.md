@@ -1,6 +1,5 @@
 ---
 created: 2026-12-12
-branch: t/the-reader-takes-an-unreduced-inner-ty
 ---
 # Fix: the reader takes an unreduced `[T]` inside a `ty`
 
