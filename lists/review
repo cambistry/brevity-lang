@@ -2,8 +2,4 @@ a-direct-call-keeps-what-a-message-means
 the-lowered-tree-marks-each-direct-call
 own-function-calls-are-direct
 js-calls-a-lambda-directly
-fix-a-function-value-from-another-actor-or-the-wire-held-as-anything-goes-out-as-text-on-js
-fix-a-function-value-in-a-map-of-anything-goes-out-as-text-on-js
-fix-a-lambda-that-writes-nothing-given-to-another-file-s-writing-param-errors
-fix-an-overload-added-to-a-typed-function-bind-fails
 fix-js-and-erlang-refuse-a-cell-declared-in-a-loop-s-body

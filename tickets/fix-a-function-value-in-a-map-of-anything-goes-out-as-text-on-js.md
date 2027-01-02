@@ -46,3 +46,32 @@ Commit cd1eb71b5 on `t/fix-a-function-value-in-a-map-of-anything-goes-out-as-tex
 | bound to Anything (`&a`), given to an Anything param | `%f`, main and branch | same | same |
 | an element taken out and called, main and branch | 3 | 3 | 3 |
 | tests: the new test on 4 targets; front; wire; js; erlang; rust | 12; 6053; 272; 5139; 5139; 5139 passed, shuffled but wire | | |
+
+## Sent back from review (2027-01-02)
+
+`elementsHeld` / `entriesHeld` are set only for a literal in an `Assign`. The same literal where it
+meets any other slot of Anything still goes out as Text, on every target, main and branch alike:
+```brevity
+mk = () : List[Anything] -> [(x Integer) : Integer -> x]
+idL = (l List[Anything]) -> l
+c *List[Anything] = [(x Integer) : Integer -> x]
+@cell = { return c }
+@ret = { return mk() }
+@arg = { return idL([(x Integer) : Integer -> x]) }
+@nested = {
+  l List[List[Anything]] = [[(x Integer) : Integer -> x]]
+  return l
+}
+```
+```
+→ { id: '3', op: 'cell', fr: 'c' }   ← { id: '3', re: '\\#<:@0>', ty: ['%t', 'List', 'Text'], to: 'c' }
+→ op 'ret'                          ← re: '\\#<:~mk:@0>', ty: ['%t', 'List', 'Text']
+→ op 'arg'                          ← re: '\\#<:arg:@0>', ty: ['%t', 'List', 'Text']
+→ op 'nested'                       ← ty: ['%t', 'List', ['%t', 'List', 'Text']]
+```
+A local bind, `&own` in a literal, and a rebind `l = [...]` give `%f` on every target.
+
+Before readying again:
+1. A List or Map literal holds its function values wherever it meets a slot of Anything: a cell, a
+   declared reply, an arg, a nested literal, one rule in the front end.
+2. Runtime tests of each row above, List and Map, on every target.

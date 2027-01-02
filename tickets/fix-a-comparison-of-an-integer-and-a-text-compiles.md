@@ -68,3 +68,16 @@ Before readying again:
 4. Check `__tests__/` for an ordering of anything else; a test that uses one is reported, not dropped.
 
 A canonical order for terms is a separate design question: `design-a-canonical-order-for-terms` (Inbox).
+
+### Added (2027-01-02): a union
+
+An operand that's a union is ordered only if every member is a number (or every member a Text,
+against a Text). From the review of `fix-less-than-of-a-union-of-numbers-errors-on-js` (accepted):
+```brevity
+@go = (a Integer | Text) -> {
+  r Boolean = a < 3
+  return r
+}
+```
+compiles on main and the branch; Expect: refused. `(a Integer | Float) -> a < 3` still compiles.
+5. Front tests of both.

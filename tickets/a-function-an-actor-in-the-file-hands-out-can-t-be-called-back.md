@@ -266,3 +266,21 @@ Before readying again:
 1. Erlang answers a singleton's lambda at its address.
 2. The admission rule and the self-reply tag decided once, in the front end, and read by each runtime.
 3. A test of the program above in `rooted_requests.test.js`, on every target.
+
+## Note from `fix-a-lambda-that-writes-nothing-given-to-another-file-s-writing-param-errors` (accepted 2027-01-02)
+
+That ticket lets a lambda that writes nothing fill another file's writing param; the instance case
+it names waits on this one. With `s.bv`: `@w! = (f () => (Integer)) -> { return f() }`,
+`@f = (f () -> (Integer)) -> { return f() }`, and `m.bv`:
+```brevity
+use S = "/model/s"
+@Box = () -> *{
+  @run! = () : Integer -> S.w!(() -> 7)
+  @read = () : Integer -> S.f(() -> 5)
+}
+@inst! = () : Integer -> @Box().run!()
+@instRead = () : Integer -> @Box().read()
+```
+js: `ex: error` for both, main and that branch. erlang: `instRead` times out on both; `inst!`
+errors on main and times out on that branch. Expect `inst!` to reply 7 and `instRead` 5, on every
+target, with a test.

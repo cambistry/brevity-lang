@@ -48,3 +48,33 @@ Commit 069b230d7 on `t/fix-a-function-value-from-another-actor-or-the-wire-held-
 | tests: the new test on 4 targets; front; js; erlang; rust | 8; 6049; 5138; 5138; 5138 passed, shuffled | | |
 | the wire `callback` test's five calls, first try / now | errors / 5, 5, 5, 3, 4 | 5, 5, 5, 3, 4 | 5, 5, 5, 3, 4 |
 | after the fix: wire; the new test on 4 targets; js | 272; 8; 5138 passed | | |
+
+## Sent back from review (2027-01-02)
+
+The ticket's two cases are fixed on every target. But `heldAsOf` also catches a call's reply of a
+function's type, and js now sends its packed reply whole; and a typed bind of Anything still goes
+out as Text everywhere:
+```brevity
+own = () : Integer -> { 6 }
+give = () -> &own
+idA = (a Anything) -> a
+@fromCall = { return idA(give()) }
+@local = {
+  x Anything = give()
+  return x
+}
+```
+```
+→ { id: '2', op: 'fromCall', fr: 'c' }
+← main, js:            { id: '2', re: '\\#<:~own>', ty: 'Text', to: 'c' }
+← branch, js:          { id: '2', re: { positional: ['#<:~own>'], named: {}, positional_types: null, named_types: null }, ty: ['%f', { re: ['Integer'], writes: false }], to: 'c' }
+← branch, erlang/rust: { id: '2', re: '#<:~own>', ty: ['%f', { re: ['Integer'], writes: false }], to: 'c' }
+→ { id: '3', op: 'local', fr: 'c' }
+← main and branch, js/erlang/rust: { id: '3', re: '\\#<:~own>', ty: 'Text', to: 'c' }
+```
+`x Anything = A.give()` (another actor's) is the same as `@local`.
+
+Before readying again:
+1. js takes a held call's reply out of its packing, as erlang and rust do: `fromCall` replies `re: '#<:~own>'` with its `%f` tag.
+2. A typed bind of Anything holds a function value as one, own and another actor's: `local` replies the same.
+3. Runtime tests of `fromCall`, `local` and the other actor's bind, on every target.
