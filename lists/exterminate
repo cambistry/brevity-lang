@@ -1,3 +1,4 @@
+fix-rust-grapheme-text-splits-graphemes-into-scalars
 fix-a-list-s-append-copies-the-whole-list
 fix-rust-reads-a-cell-s-map-or-list-by-cloning-it
 fix-a-constructor-block-failure-test-and-the-markdown-dom-tests-fail-under-the-full-suite
