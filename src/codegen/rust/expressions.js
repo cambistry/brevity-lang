@@ -217,9 +217,10 @@ export function rustLambdaValue(fnNode, typeEnv, selfName = null) {
   const selector = existing?.selector ?? armOf(fnNode);
   // What it captures, as the front end settled it (src/captures.js).
   if (!fnNode.captures) throw new Error(`rust: a function value with no captures settled (line ${fnNode.loc?.line ?? '?'})`);
-  // A cell of the body it's written in (`m *Integer = 0`) is read and written in its place, as the
-  // body's own are (refs): not captured.
-  const uniqueFreeVars = fnNode.captures.map(c => c.name).filter(v => !G.ctx.refNames?.has(v));
+  // A cell of the body it's written in (`m *Integer = 0`, a loop's included), captured by cell, is
+  // read and written in its place, as the body's own are (refs): not captured.
+  const uniqueFreeVars = fnNode.captures.filter(c => c.by !== 'cell').map(c => c.name);
+  const cellCaptures = fnNode.captures.filter(c => c.by === 'cell').map(c => c.name);
   const capJsonOf = (v) => {
     const capType = rustNameTy({ binding: findBinding(fnNode, v) });
     const capVal = rustSsaResolve(v);
@@ -230,7 +231,7 @@ export function rustLambdaValue(fnNode, typeEnv, selfName = null) {
   // A captured function value is a handler's name, not a number.
   // Its own name in its body is its value, at its root path too.
   const self = selfName && fnNode.readsItself ? { selfName, selfValue: rustOwnFn(lambdaValue(fnNode)) } : {};
-  if (!existing) G.ctx.lambdaHandlers.push({ name: lambdaName, selector, fn: fnNode, ...self, refs: [...(G.ctx.refNames ?? [])], captures: uniqueFreeVars.map(v => ({ name: v, lambdaName, isFn: G.ctx.lambdaVarNames.has(v), ty: rustNameTy({ binding: findBinding(fnNode, v) }) })) });
+  if (!existing) G.ctx.lambdaHandlers.push({ name: lambdaName, selector, fn: fnNode, ...self, refs: [...new Set([...(G.ctx.refNames ?? []), ...cellCaptures])], captures: uniqueFreeVars.map(v => ({ name: v, lambdaName, isFn: G.ctx.lambdaVarNames.has(v), ty: rustNameTy({ binding: findBinding(fnNode, v) }) })) });
   // At its root path, as the actor's own functions are (bv_own_fn); one that's each construction its
   // own (src/captures.js perConstruction), a construction (bv_cap_new), the values it captures
   // kept under its id.

@@ -650,6 +650,10 @@ function genWhileBody(ctx, body, inner, counters) {
       } else {
         code += `\n${inner}${jsIdent(s.name)}.value = ${genSetValue(ctx, s)};`;
       }
+    } else if (s.type === 'RefDecl') {
+      // A cell of the body's own, made anew each time round, as in a function's body.
+      const rhs = s.value ? genExpr(ctx, s.value) : 'undefined';
+      code += `\n${inner}const ${jsIdent(s.name)} = ${cellBox(s, rhs)};`;
     } else if (s.type === 'WhileStatement') {
       code += genWhileStatement(ctx, s, inner, counters);
     } else if (s.type === 'Return') {

@@ -1090,6 +1090,10 @@ function genWhileStatement(ctx, node, typeEnv, sCtx, indent) {
       bodyLines.push(`${I}            ${erlActorSet(ctx, s, scope, env, (e) => genExpr(ctx, e, env, scope))}`);
     } else if (s.type === 'StateAssign') {
       bodyLines.push(`${I}            put(${erlStateKey(ctx, s.name)}, ${genExpr(ctx, s.value, env, scope)})`);
+    } else if (s.type === 'RefDecl') {
+      // A cell of the body's own, set anew each time round, as in a function's body.
+      if (sCtx.refVars) sCtx.refVars.add(s.name);
+      bodyLines.push(`${I}            put(${erlSetTarget(ctx, s.name)}, ${s.value ? genExpr(ctx, s.value, env, scope) : 'null'})`);
     } else if (s.type === 'Assign') {
       const bind = genLocals(ctx, [s], env, { ...scope, inBranch: true }, '');
       bodyLines.push(`${I}            ${bind.map(l => l.trim()).join(' ').replace(/,$/, '')}`);
