@@ -4528,11 +4528,19 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   function cellDestructureAhead() {
     let i = pos, items = 0, cells = 0;
     while (true) {
-      const c = cellItemLength(i);
-      if (c > 0) { cells++; i += c; }
-      else if (tokens[i]?.type === 'DISCARD') i++;
-      else if (tokens[i]?.type === 'IDENT') i += 1 + typeLength(i + 1);
-      else return false;
+      // A named item: \`:n\` or \`n: m\`, binding a name, typed or not, or a cell.
+      if (tokens[i]?.type === 'SIGIL') {
+        const t = tokens[i + 1]?.type === 'STAR' ? typeLength(i + 2) : 0;
+        if (t > 0) { cells++; i += 2 + t; } else i += 1 + typeLength(i + 1);
+      }
+      else {
+        if (tokens[i]?.type === 'IDENT' && tokens[i + 1]?.type === 'COLON') i += 2;
+        const c = cellItemLength(i);
+        if (c > 0) { cells++; i += c; }
+        else if (tokens[i]?.type === 'DISCARD') i++;
+        else if (tokens[i]?.type === 'IDENT') i += 1 + typeLength(i + 1);
+        else return false;
+      }
       items++;
       if (tokens[i]?.type === 'COMMA') { i++; continue; }
       return tokens[i]?.type === 'EQUALS' && items > 1 && cells > 0;
@@ -4562,15 +4570,28 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         // \`:name\` binds the local \`name\`: a keyword can't be one (\`over: n = …\` can).
         if (KEYWORDS.has(peek().value)) throw keywordNameError(peek().value, 'a local', peek().line, `take it under another name, '${peek().value}: other'`);
         const name = take().value;
-        let typeName = null;
-        if (isTypeAttestation()) typeName = consumeTypeAttestation();
-        else if (peek().type === 'IDENT') typeName = parseType();
-        pattern.push({ named: true, name, type: typeName });
+        // \`:n *Integer\`: a cell, under its key (the body's lowering renames the name it binds).
+        if (peek().type === 'STAR' && typeLength(pos + 1) > 0) {
+          take(); // *
+          const type = parseType();
+          pattern.push({ key: name, name, type, cell: true, shown: `:${name} *${typeof type === 'string' ? type : '…'}` });
+        } else {
+          let typeName = null;
+          if (isTypeAttestation()) typeName = consumeTypeAttestation();
+          else if (peek().type === 'IDENT') typeName = parseType();
+          pattern.push({ named: true, name, type: typeName });
+        }
       } else if (peek().type === 'IDENT' && tokens[pos + 1]?.type === 'COLON') {
         // key-mapped: key: local [Type]  OR  named: key: Type  OR  key: _  (discard)
         const first = take().value;
         take(); // COLON
-        if (isLoneNameAfterColon()) {
+        if (cellItemLength(pos) > 0 && peek().type === 'IDENT') {
+          // \`key: local *Type\`: a cell.
+          const name = take().value;
+          take(); // *
+          const type = parseType();
+          pattern.push({ key: first, name, type, cell: true, shown: `${first}: ${name} *${typeof type === 'string' ? type : '…'}` });
+        } else if (isLoneNameAfterColon()) {
           // key: X — X is a type if one is in scope (named field, typed),
           // else the local the field binds to (resolved after parsing: see
           // resolveLoneNames)
