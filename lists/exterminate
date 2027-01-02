@@ -1,3 +1,13 @@
+fix-rust-runs-an-overload-s-decimal-clause-for-an-integer-held-as-anything
+fix-a-file-instance-passed-to-a-class-s-function-and-granted-from-there-fails
+fix-a-class-s-cell-granted-to-another-file-s-function-goes-as-an-address-no-one-answers
+fix-a-node-kind-as-a-cast-s-type-or-a-destructure-s-typed-name-gets-past-the-type-name-check
+fix-a-coercion-s-interface-types-aren-t-checked-as-type-names
+fix-a-pointer-param-of-a-public-class-doesn-t-parse
+fix-a-field-of-a-dependency-s-term-read-off-an-untyped-bind-doesn-t-compile-on-erlang-or-rust
+fix-a-list-function-given-a-term-or-a-map-compiles
+fix-a-writer-lambda-forwarding-an-instance-s-writer-s-self-replies-the-file-s-self
+fix-an-error-in-an-interpolation-s-part-on-a-string-s-later-line-names-the-string-s-first-line
 fix-a-coerced-bind-s-reply-is-read-as-a-value-named-by-its-type
 fix-a-cell-passed-bare-to-another-file-s-ref-param-goes-as-its-value
 fix-an-element-s-value-child-of-a-union-is-tagged-with-the-union-s-text

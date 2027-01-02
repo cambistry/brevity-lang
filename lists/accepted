@@ -47,3 +47,12 @@ fix-a-builtin-s-arg-that-is-a-call-given-a-lambda-fails-as-it-runs-on-js-and-erl
 fix-erlang-a-call-on-a-self-carried-out-of-a-lambda-fails
 fix-rust-a-lambda-in-a-class-s-function-given-an-instance-as-anything-doesn-t-build
 fix-a-write-from-outside-an-actor-to-one-of-its-private-cells-compiles-and-is-lost
+a-literal-arg-to-an-overloaded-function-picks-its-clause-differently-per-target
+fix-a-grant-from-a-class-s-function-to-a-file-instance-s-entry-doesn-t-build
+fix-a-cell-granted-to-another-file-s-function-fails-as-it-runs
+fix-value-is-read-as-a-type
+fix-a-pointer-cell-to-a-public-class-is-refused-as-a-value
+fix-a-field-of-a-written-document-s-term-on-an-untyped-bind-has-no-type
+fix-a-list-function-given-a-value-that-isn-t-a-list-is-typed-anything
+fix-rust-a-writer-forwarding-an-instance-s-self-errors
+fix-a-read-of-a-field-a-list-hasn-t-says-only-that-it-has-no-type
