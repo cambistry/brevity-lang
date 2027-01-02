@@ -12,3 +12,4 @@ fix-less-than-of-a-union-of-numbers-errors-on-js
 fix-a-call-replying-one-named-value-given-to-a-builtin-compiles-and-fails-as-it-runs
 fix-a-lambda-that-writes-nothing-given-to-another-file-s-writing-param-errors
 fix-an-overload-added-to-a-typed-function-bind-fails
+fix-js-refuses-a-value-catch-bound-in-a-loop-s-body
