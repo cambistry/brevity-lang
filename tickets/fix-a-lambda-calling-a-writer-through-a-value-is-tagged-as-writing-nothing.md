@@ -1,5 +1,6 @@
 ---
 created: 2026-12-31
+after: a-local-named-function-s-type-settles-its-writes
 ---
 # Fix: a lambda calling a writer through a value is tagged as writing nothing
 
